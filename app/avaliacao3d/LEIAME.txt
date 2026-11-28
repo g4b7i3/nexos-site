@@ -1,0 +1,8 @@
+Avatar 3D da avaliação física (Nexos)
+
+avatar-f.bin e avatar-m.bin são gerados por scripts/avatar3d/gerar-avatar.py a partir do MakeHuman
+(https://github.com/makehumancommunity/makehuman): malha base (base.obj), ajustes de sexo, idade e músculo
+(targets/macrodetails) e pesos do esqueleto (rigs/default_weights.mhw), usados para baixar os braços.
+Esses arquivos do MakeHuman foram liberados em CC0 (domínio público) em setembro de 2020.
+Formato: número de vértices e de índices (uint32), posições em int16 (altura 1 = 30000), índices uint16,
+peso do braço de cada vértice (uint8).

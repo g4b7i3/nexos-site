@@ -674,6 +674,7 @@ async function viewRelatorio(avId) {
     <div class="no-print row between"><a class="back" href="${voltar}" style="margin:0">${I.back} Voltar</a><div class="row" style="gap:8px">${S.staff ? `<a class="btn ghost sm" href="#/aluno/${av.aluno_id}/avaliacao/${av.id}">Editar</a>` : ''}<button class="btn ghost sm" id="imprimir">Salvar PDF</button></div></div>
     <div class="rel-head"><img src="${LOGO.s()}" alt=""><div><p class="eyebrow">Relatório de avaliação física</p><h1 class="h1" style="margin-top:4px">${esc(nome)}</h1>
       <p class="small muted">${fmtDia(av.data)}${av.idade ? ` · ${av.idade} anos` : ''}${av.altura ? ` · ${altM(av.altura)} m` : ''} · ${av.metodo === 'bioimpedancia' ? 'Bioimpedância' : av.metodo === 'perimetros' ? `Perímetros (Marinha americana)${av.avaliador_id === av.aluno_id ? ' · medidas feitas pelo aluno' : ''}` : esc((PROTOCOLOS[av.protocolo] || {}).nome || '')}${ant ? ` · comparado a ${fmtDia(ant.data)}` : ''}</p></div></div>
+    ${av3dHTML()}
     ${composicaoHTML(av, r, ant && ant.metodo === av.metodo ? ra : {})}
     ${metasHTML(av, r)}
     <div class="metrics">
@@ -727,6 +728,7 @@ async function viewRelatorio(avId) {
     <p class="tiny dim" style="margin-top:16px">Os percentuais de gordura são estimativas por equações de referência (Jackson & Pollock, Petroski, Faulkner, conversão de Siri) ou pela balança de bioimpedância. Servem para acompanhar a sua evolução ao longo do tempo e não são diagnóstico. Classificações de IMC, cintura e cintura/quadril seguem a OMS; pressão arterial, a Diretriz Brasileira de Hipertensão Arterial (2025), que passou a chamar de pré-hipertensão a pressão de 120/80 a 139/89. FC máxima por Tanaka (2001); zonas por Karvonen; metabolismo basal por Katch-McArdle ou Mifflin-St Jeor.</p>
     <p class="tiny dim" style="margin-top:6px">Nexos Performance e Saúde · São Luís–MA</p>`;
   document.getElementById('imprimir').onclick = () => window.print();
+  av3dMontar(av, ant).catch((e) => console.error(e));
   const sgA = document.getElementById('sug-aval');
   if (sgA)
     cartaoSugestao(sgA, {
