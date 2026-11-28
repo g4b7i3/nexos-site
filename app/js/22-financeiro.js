@@ -1332,7 +1332,7 @@ function cartaoCobrancaHTML(c) {
   const s = statusCob(c);
   if (s.k === 'informada')
     return `<div class="card cob-card info"><div class="row" style="gap:12px"><span class="go">${I.check}</span><div class="grow"><b>Pagamento informado</b><div class="small muted">Mensalidade de ${esc(nomeMes(c.competencia).split(' ')[0])} · ${c.comprovante_path ? 'comprovante enviado · ' : ''}aguardando confirmação do treinador</div></div>${c.comprovante_path ? '' : `<button class="btn sm ghost" id="mandar-comp" data-cob="${c.id}">Enviar comprovante</button>`}</div></div>`;
-  return `<div class="card cob-card ${s.k === 'atrasada' ? 'atraso' : ''}"><div class="row" style="gap:12px"><span class="go">${I.money}</span><div class="grow"><b>Mensalidade de ${esc(nomeMes(c.competencia).split(' ')[0])} · ${brl(c.valor)}</b><div class="small muted">${quandoVence(c)}</div></div><button class="btn sm" id="pagar-pix" data-cob="${c.id}">Pagar</button></div></div>`;
+  return `<div class="card cob-card ${s.k === 'atrasada' ? 'atraso' : ''}"><div class="row" style="gap:12px"><span class="go">${I.money}</span><div class="grow"><b>Mensalidade de ${esc(nomeMes(c.competencia).split(' ')[0])} · ${brl(c.valor)}</b><div class="small muted">${quandoVence(c)}</div></div><div style="display:flex;flex-direction:column;gap:6px;flex:none"><button class="btn sm" id="pagar-pix" data-cob="${c.id}">Pagar</button><button class="btn sm ghost" id="mandar-comp" data-cob="${c.id}">Já paguei</button></div></div></div>`;
 }
 async function pagarComPix(c) {
   const { data: org } = await sb.from('nx_orgs').select('config').eq('id', S.org.id).maybeSingle();
