@@ -1332,7 +1332,7 @@ function cartaoCobrancaHTML(c) {
   const s = statusCob(c);
   if (s.k === 'informada')
     return `<div class="card cob-card info"><div class="row" style="gap:12px"><span class="go">${I.check}</span><div class="grow"><b>Pagamento informado</b><div class="small muted">Mensalidade de ${esc(nomeMes(c.competencia).split(' ')[0])} · ${c.comprovante_path ? 'comprovante enviado · ' : ''}aguardando confirmação do treinador</div></div>${c.comprovante_path ? '' : `<button class="btn sm ghost" id="mandar-comp" data-cob="${c.id}">Enviar comprovante</button>`}</div></div>`;
-  return `<div class="card cob-card ${s.k === 'atrasada' ? 'atraso' : ''}"><div class="row" style="gap:12px"><span class="go">${I.money}</span><div class="grow"><b>Mensalidade de ${esc(nomeMes(c.competencia).split(' ')[0])} · ${brl(c.valor)}</b><div class="small muted">${quandoVence(c)}</div></div><div style="display:flex;flex-direction:column;gap:6px;flex:none"><button class="btn sm" id="pagar-pix" data-cob="${c.id}">Pagar</button><button class="btn sm ghost" id="mandar-comp" data-cob="${c.id}">Já paguei</button></div></div></div>`;
+  return `<div class="card cob-card ${s.k === 'atrasada' ? 'atraso' : ''}"><div class="row" style="gap:12px"><span class="go">${I.money}</span><div class="grow"><b>Mensalidade de ${esc(nomeMes(c.competencia).split(' ')[0])} · ${brl(c.valor)}</b><div class="small muted">${quandoVence(c)}</div></div><button class="btn sm" id="pagar-pix" data-cob="${c.id}">Pagar</button></div></div>`;
 }
 async function pagarComPix(c) {
   const { data: org } = await sb.from('nx_orgs').select('config').eq('id', S.org.id).maybeSingle();
@@ -1346,33 +1346,81 @@ async function pagarComPix(c) {
     return openSheet(
       '<div class="h2">Pix ainda não configurado</div><p class="muted" style="margin:10px 0 18px">Fale com o seu treinador para combinar o pagamento.</p><button class="btn block" data-close>Entendi</button>',
     );
-  const codigo = pixCopiaECola({ ...pix, valor: c.valor, txid: 'NX' + c.competencia.replace('-', '') });
-  openSheet(
-    `<p class="eyebrow">Pagar com Pix</p><div class="h2" style="margin-top:4px">${brl(c.valor)}</div><p class="small muted">${esc(c.descricao || '')} · para ${esc(pix.nome)}</p>
-    <div class="qr-box" id="qr"><div class="boot-bar"><i></i></div></div>
+  // a partir do toque em Pagar, o app fica na tela de pagamento até o comprovante ser enviado
+  try {
+    localStorage.setItem(TRAVA_PAG(), c.id);
+  } catch {}
+  closeSheet(true);
+  return viewPagamentoTrava(c, pix);
+}
+const TRAVA_PAG = () => 'nx-pag-trava-' + (S.user && S.user.id);
+/** cobrança que o aluno começou a pagar e ainda não mandou o comprovante (ou null) */
+async function travaPagamento() {
+  let id = null;
+  try {
+    id = localStorage.getItem(TRAVA_PAG());
+  } catch {}
+  if (!id) return null;
+  const { data: c, error } = await sb.from('nx_cobrancas').select('*').eq('id', id).maybeSingle();
+  if (error) return null;
+  if (!c || c.aluno_id !== S.user.id || c.status !== 'aberta') {
+    try {
+      localStorage.removeItem(TRAVA_PAG());
+    } catch {}
+    return null;
+  }
+  return c;
+}
+/** tela cheia de pagamento: sem menu e sem saída, só libera o app depois do comprovante */
+async function viewPagamentoTrava(c, pix) {
+  $dock.hidden = true;
+  layout('bare');
+  if (!pix)
+    pix =
+      (await sb.rpc('nx_meu_pix').then(
+        (r) => r.data,
+        () => null,
+      )) || {};
+  const codigo = pix.chave
+    ? pixCopiaECola({ ...pix, valor: c.valor, txid: 'NX' + c.competencia.replace('-', '') })
+    : '';
+  $app.innerHTML = `<section class="login pag-trava" style="justify-content:flex-start;padding-top:10px">
+    <div class="row" style="gap:12px;margin-bottom:14px"><img src="${LOGO.s()}" alt="" style="width:44px">${slashes}</div>
+    <p class="eyebrow">Mensalidade de ${esc(nomeMes(c.competencia).split(' ')[0])}</p>
+    <h1 class="h1" style="margin-top:4px">${brl(c.valor)}</h1>
+    <p class="small muted">${esc(c.descricao || '')}${pix.nome ? ` · para ${esc(pix.nome)}` : ''}</p>
+    <p class="small" style="margin:12px 0 4px">Pague pelo Pix e envie o comprovante aqui. O app volta ao normal assim que o comprovante for enviado.</p>
+    ${
+      codigo
+        ? `<div class="qr-box" id="qr"><div class="boot-bar"><i></i></div></div>
     <label class="field"><span>Pix copia e cola</span><textarea class="textarea mono" id="pix-cod" readonly rows="3">${esc(codigo)}</textarea></label>
     <button class="btn block" id="copiar-pix">Copiar código Pix</button>
-    <p class="tiny dim center" style="margin-top:8px">No app do banco: Pix → Pagar → Pix copia e cola (ou ler QR Code).</p>
-    ${comprovanteBlocoHTML()}`,
-    async (r) => {
+    <p class="tiny dim center" style="margin-top:8px">No app do banco: Pix → Pagar → Pix copia e cola (ou ler QR Code).</p>`
+        : '<p class="small muted" style="margin:10px 0">Fale com o seu treinador para receber os dados do Pix.</p>'
+    }
+    ${comprovanteBlocoHTML()}
+  </section>`;
+  const r = $app;
+  if (codigo) {
+    try {
+      r.querySelector('#qr').innerHTML = await qrSVG(codigo);
+    } catch {
+      const q = r.querySelector('#qr');
+      if (q) q.remove();
+    }
+    r.querySelector('#copiar-pix').onclick = async () => {
       try {
-        r.querySelector('#qr').innerHTML = await qrSVG(codigo);
+        await navigator.clipboard.writeText(codigo);
+        toast('Código copiado! Cole no app do banco.');
       } catch {
-        r.querySelector('#qr').remove();
+        r.querySelector('#pix-cod').select();
+        toast('Selecione e copie o código.', true);
       }
-      r.querySelector('#copiar-pix').onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(codigo);
-          toast('Código copiado! Cole no app do banco.');
-        } catch {
-          r.querySelector('#pix-cod').select();
-          toast('Selecione e copie o código.', true);
-        }
-      };
-      bindComprovante(r, c);
-    },
-  );
+    };
+  }
+  bindComprovante(r, c);
 }
+
 /* ---------- comprovante do Pix: o aluno anexa antes de avisar que pagou ---------- */
 const COMP_IC =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
@@ -1429,6 +1477,9 @@ function bindComprovante(r, c) {
   const avisar = async (path) => {
     const { data, error } = await sb.rpc('nx_informar_pagamento', { cobranca: c.id, comprovante: path });
     if (error || data === false) throw new Error('Não foi possível avisar agora.');
+    try {
+      localStorage.removeItem(TRAVA_PAG());
+    } catch {}
     notificar('pagamento', c.id);
     closeSheet();
     toast('Comprovante enviado! Seu treinador vai confirmar.');
