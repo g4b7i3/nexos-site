@@ -436,6 +436,7 @@ async function staffFichaEntrevista(alunoId) {
         return;
       } catch (er) {
         if (er && er.name === 'AbortError') return;
+        reportarErro(er, 'Relatório para entrevista: compartilhar o PDF');
       }
     }
     const a = document.createElement('a');
@@ -471,20 +472,38 @@ async function staffFichaEntrevista(alunoId) {
     b.textContent = 'Gerando…';
     try {
       arqPronto = await fichaEntrevistaPdf($app.querySelector('.fe-folha'), nomeArq);
+      // o arquivo sobe para o armazenamento da Nexos e vira um link de download comum: funciona em qualquer celular,
+      // inclusive no app instalado, onde o download direto do arquivo gerado na tela às vezes não abre
+      let url = '';
+      try {
+        const cam = `${S.org.id}/relatorios/${alunoId}/${Date.now()}.pdf`;
+        const up = await sb.storage
+          .from('nx-fotos')
+          .upload(cam, arqPronto, { contentType: 'application/pdf', upsert: true });
+        if (up.error) throw up.error;
+        const { data: sg, error: es } = await sb.storage
+          .from('nx-fotos')
+          .createSignedUrl(cam, 3600, { download: nomeArq });
+        if (es) throw es;
+        url = sg && sg.signedUrl;
+      } catch (eu) {
+        reportarErro(eu, 'Relatório para entrevista: envio do PDF');
+      }
       b.disabled = false;
-      b.innerHTML = `${icT(BAIXAR_IC)}Salvar o PDF`;
-      // link direto como reserva, caso o compartilhar não abra
+      b.innerHTML = `${icT(BAIXAR_IC)}${url ? 'Compartilhar o PDF' : 'Salvar o PDF'}`;
       const link = document.createElement('a');
-      link.className = 'btn ghost';
-      link.href = URL.createObjectURL(arqPronto);
+      link.className = url ? 'btn' : 'btn ghost';
+      link.href = url || URL.createObjectURL(arqPronto);
       link.download = arqPronto.name;
       link.target = '_blank';
       link.rel = 'noopener';
-      link.textContent = 'Abrir o PDF';
-      b.after(link);
-      toast('PDF pronto. Toque em Salvar o PDF.');
+      link.innerHTML = `${icT(BAIXAR_IC)}Baixar o PDF`;
+      if (url) b.before(link);
+      else b.after(link);
+      toast(url ? 'PDF pronto. Toque em Baixar o PDF.' : 'PDF pronto. Toque em Salvar o PDF.');
     } catch (er) {
       console.error(er);
+      reportarErro(er, 'Relatório para entrevista: gerar o PDF');
       toast('Não deu para gerar o PDF aqui. Use Imprimir ou salvar em PDF.', true);
       b.disabled = false;
       b.innerHTML = h0;
