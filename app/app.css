@@ -5057,3 +5057,9 @@ details.voltas-sec>summary::-webkit-details-marker{display:none}
 .rz-nums small{display:block;font-size:11px;opacity:.65}
 .rz-nums b{font-size:18px}
 .loc-est{margin-top:8px}
+@media print{
+  body.fe-imprime *{visibility:hidden!important}
+  body.fe-imprime .fe-tela,body.fe-imprime .fe-tela *{visibility:visible!important}
+  body.fe-imprime .fe-tela{position:absolute;left:0;top:0;width:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.fe-imprime .fe-sec,body.fe-imprime .fe-l,body.fe-imprime .fe-bloco li{break-inside:avoid}
+}

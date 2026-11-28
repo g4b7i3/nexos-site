@@ -388,7 +388,8 @@ async function fichaEntrevistaPdf(folha, nomeArq) {
         filename: nomeArq,
         image: { type: 'jpeg', quality: 0.95 },
         html2canvas: {
-          scale: 2,
+          // celular tem limite de tamanho de imagem (cerca de 16 milhões de pixels): relatório comprido baixa a escala
+          scale: Math.max(1, Math.min(2, Math.sqrt(14e6 / (W * Math.max(1, copia.scrollHeight))))),
           useCORS: true,
           backgroundColor: '#ffffff',
           width: W,
@@ -423,7 +424,7 @@ async function staffFichaEntrevista(alunoId) {
   const nomeArq = `Relatorio-entrevista-Nexos-${firstName(D.m.nome).replace(/[^\p{L}\d]/gu, '')}.pdf`;
   $app.innerHTML = `<a class="back" href="#/aluno/${alunoId}/dados">${I.back} ${esc(firstName(D.m.nome))}</a><p class="eyebrow">Equipe</p><h1 class="h1">Relatório para entrevista</h1>
     <p class="small muted" style="margin-top:6px">Tudo o que o aluno respondeu na ficha de entrada e já fez no app, com o roteiro da conversa de início. Baixe o PDF antes da chamada.</p>
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin:14px 0"><button class="btn" id="fe-pdf">${icT(BAIXAR_IC)}Baixar PDF</button>${D.m.telefone ? `<a class="btn ghost" href="https://wa.me/${telWa(D.m.telefone)}" target="_blank" rel="noopener">WhatsApp do aluno</a>` : ''}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin:14px 0"><button class="btn" id="fe-pdf">${icT(BAIXAR_IC)}Baixar PDF</button><button class="btn ghost" id="fe-imp">Imprimir ou salvar em PDF</button>${D.m.telefone ? `<a class="btn ghost" href="https://wa.me/${telWa(D.m.telefone)}" target="_blank" rel="noopener">WhatsApp do aluno</a>` : ''}</div>
     <div class="fe-tela">${fichaEntrevistaHTML(D, enc)}</div>`;
   // o PDF leva alguns segundos para ficar pronto. No celular, o compartilhar só abre se vier de um toque recente,
   // por isso o primeiro toque gera o arquivo e o segundo (no botão que aparece) salva ou compartilha.
@@ -444,6 +445,24 @@ async function staffFichaEntrevista(alunoId) {
     a.click();
     a.remove();
   };
+  // caminho de reserva: a impressão do próprio navegador, que no celular tem a opção Salvar como PDF
+  const imprimir = () => {
+    document.body.classList.add('fe-imprime');
+    const fim = () => {
+      document.body.classList.remove('fe-imprime');
+      window.removeEventListener('afterprint', fim);
+    };
+    window.addEventListener('afterprint', fim);
+    setTimeout(() => {
+      try {
+        window.print();
+      } catch {
+        fim();
+        toast('Não deu para abrir a impressão neste aparelho.', true);
+      }
+    }, 60);
+  };
+  document.getElementById('fe-imp').onclick = imprimir;
   document.getElementById('fe-pdf').onclick = async (e) => {
     const b = e.currentTarget,
       h0 = b.innerHTML;
@@ -466,7 +485,7 @@ async function staffFichaEntrevista(alunoId) {
       toast('PDF pronto. Toque em Salvar o PDF.');
     } catch (er) {
       console.error(er);
-      toast('Não foi possível gerar o PDF.', true);
+      toast('Não deu para gerar o PDF aqui. Use Imprimir ou salvar em PDF.', true);
       b.disabled = false;
       b.innerHTML = h0;
     }
