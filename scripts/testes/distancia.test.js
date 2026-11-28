@@ -70,5 +70,21 @@ const dezk = {
   analise: { serie: { d: [9900, 10050, 10120], t: [3000, 3045, 3066] } },
 };
 ok(tempoOficial(dezk, true).t === 3030 && tempoOficial(dezk, true).nome === '10 km', '10 km: interpolação certa');
+// prova de 5 km na planilha cujo percurso mediu 5,9 km: vale a passagem nos 5 km
+const cincoLongo = {
+  titulo: 'São Luís - Prova',
+  distancia_m: 5908,
+  analise: { serie: { d: [4800, 4980, 5020, 5908], t: [930, 964, 972, 1146] } },
+};
+ok(tempoOficial(cincoLongo, true) === null, 'sem a distância da planilha, 18% a mais não vira tempo oficial');
+const p5 = tempoOficial(cincoLongo, true, 5);
+ok(p5 && p5.t === 968 && p5.nome === '5 km', 'com a prova de 5 km na planilha: passagem nos 5 km');
+ok(tempoOficial({ ...cincoLongo, distancia_m: 7000 }, true, 5) === null, 'mais de 35% acima da prova: outra coisa');
+const p8 = tempoOficial(
+  { ...cincoLongo, distancia_m: 8300, analise: { serie: { d: [7900, 8100, 8300], t: [2000, 2050, 2100] } } },
+  true,
+  8,
+);
+ok(p8 && p8.nome === '8 km' && p8.t === 2025, 'distância fora da lista oficial usa o nome da planilha');
 if (falhas) process.exit(1);
 console.log('Distância corrigida: tiros e parciais conferidos.');

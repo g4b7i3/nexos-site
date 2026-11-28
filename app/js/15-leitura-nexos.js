@@ -841,6 +841,37 @@ const buscarHist90 = (alunoId, ate) =>
       () => [],
     );
 
+// prova: tempo na distância da prova (passagem) e se ele é recorde pessoal
+function oficialHTML(c, plano, antes) {
+  const of = ehCorr(c)
+    ? tempoOficial(c, ehProvaC(c, plano), plano && plano.tipo === 'prova' ? +plano.distancia_km : 0)
+    : null;
+  if (!of) return '';
+  const dRec = (DIST_REC.find(([d]) => Math.abs(d * 1000 - of.m) < 1) || [])[0];
+  const rp = dRec && antes ? (antes[dRec] == null ? 'primeiro' : of.t < antes[dRec] ? 'rp' : '') : '';
+  return `<div class="card oficial-card${rp === 'rp' ? ' rp' : ''}"><div class="row between" style="gap:8px"><span class="eyebrow">Tempo na distância da prova</span>${rp === 'rp' ? `<span class="tag ok">${I.check} Recorde pessoal</span>` : ''}</div><div class="row between" style="align-items:baseline;margin-top:6px"><b class="h2">${fmtDurLongo(of.t)}</b><span class="tag">${of.nome} · ${fmtPace(of.pace)}</span></div><p class="small muted" style="margin-top:8px">O relógio marcou ${fmtKm(c.distancia_m)} no total, ${Math.round(c.distancia_m - of.m)} m a mais que os ${of.nome}. A prova inteira deu ${fmtDurLongo(c.duracao_s)}, e a passagem nos ${of.nome} foi em ${fmtDurLongo(of.t)}, no ritmo de ${fmtPace(of.pace)}.${rp === 'rp' ? ` O melhor anterior era ${fmtDurLongo(antes[dRec])}.` : rp === 'primeiro' ? ' É o primeiro registro nessa distância.' : dRec && antes ? ` O recorde segue em ${fmtDurLongo(antes[dRec])}.` : ''}</p></div>`;
+}
+async function oficialRP(c, plano) {
+  const box = document.getElementById('oficial-box');
+  if (!box || !box.innerHTML) return;
+  const { data } = await sb
+    .from('nx_corridas')
+    .select('id,data,tipo,distancia_m,duracao_s,parciais')
+    .eq('aluno_id', c.aluno_id)
+    .lt('data', c.data)
+    .then(
+      (r) => r,
+      () => ({ data: null }),
+    );
+  if (!data || !box.isConnected) return;
+  const antes = {};
+  data.filter(ehCorr).forEach((h) =>
+    Object.entries(melhoresDaCorrida(h)).forEach(([d, t]) => {
+      if (antes[d] == null || t < antes[d]) antes[d] = t;
+    }),
+  );
+  box.innerHTML = oficialHTML(c, plano, antes);
+}
 async function viewCorrida(id) {
   loading();
   const { data: c } = await sb.from('nx_corridas').select('*').eq('id', id).maybeSingle();
@@ -912,12 +943,7 @@ async function viewCorrida(id) {
       ${c.cadencia ? `<div class="metric"><span>Cadência</span><b>${c.cadencia}<small>ppm</small></b></div>` : ''}
       ${c.rpe != null ? `<div class="metric"><span>Esforço</span><b>${c.rpe}<small>/10</small></b><em>${rpeTxt(c.rpe)}</em></div>` : ''}
     </div>
-    ${(() => {
-      const of = ehCorr(c) ? tempoOficial(c, ehProvaC(c, plano)) : null;
-      return of
-        ? `<div class="card oficial-card"><span class="eyebrow">Tempo na distância oficial</span><div class="row between" style="align-items:baseline;margin-top:6px"><b class="h2">${fmtDurLongo(of.t)}</b><span class="tag">${of.nome} · ${fmtPace(of.pace)}</span></div><p class="small muted" style="margin-top:8px">O relógio marcou ${fmtKm(c.distancia_m)} no total, ${Math.round(c.distancia_m - of.m)} m a mais que os ${of.nome}. Quando ele marcou ${of.nome}, o tempo era ${fmtDurLongo(of.t)}, no ritmo de ${fmtPace(of.pace)}.</p></div>`
-        : '';
-    })()}
+    <div id="oficial-box">${oficialHTML(c, plano, null)}</div>
     ${ehCorr(c) ? nexosIntHTML(niR) : ''}
     <div id="tn-corr"></div>
     ${S.staff && !c.comentario_treinador ? '<div id="sug-corr"></div>' : ''}
@@ -963,6 +989,7 @@ async function viewCorrida(id) {
     <p class="tiny dim" style="margin-top:16px">Fonte: ${c.fonte === 'garmin' ? 'Garmin' : c.fonte === 'arquivo' ? 'arquivo do relógio' : c.fonte === 'celular' ? 'GPS do celular' : c.fonte === 'intervals' ? 'Intervals.icu' : 'digitado'} · <button class="link-btn tiny" id="apagar-c">Apagar corrida</button></p>`;
   const gc = document.getElementById('gerar-card');
   if (gc) gc.onclick = () => abrirCardCorrida(c, plano);
+  oficialRP(c, plano);
   tnCorrida(c).catch((e) => console.error(e));
   const rp = document.getElementById('replay');
   if (rp) rp.onclick = () => abrirReplay(c, pc);

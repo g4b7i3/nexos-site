@@ -5063,3 +5063,4 @@ details.voltas-sec>summary::-webkit-details-marker{display:none}
   body.fe-imprime .fe-tela{position:absolute;left:0;top:0;width:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.fe-imprime .fe-sec,body.fe-imprime .fe-l,body.fe-imprime .fe-bloco li{break-inside:avoid}
 }
+.oficial-card.rp{border-color:rgba(61,220,151,.55);background:linear-gradient(180deg,rgba(61,220,151,.08),transparent)}

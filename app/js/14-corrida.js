@@ -678,11 +678,16 @@ const DIST_OFICIAIS = [
 ];
 const ehProvaC = (c, plano) =>
   !!((plano && plano.tipo === 'prova') || /\bprova\b|maratona|\bmeia\b/i.test((c && c.titulo) || ''));
-function tempoOficial(c, ehProva) {
+function tempoOficial(c, ehProva, distKm) {
   const s = c && c.analise && c.analise.serie;
   if (!ehProva || !s || !s.d || !s.t || !c.distancia_m || s.d.length !== s.t.length) return null;
-  // GPS entre a distância oficial e 5% acima dela (mais que isso não é a mesma prova)
-  const alvo = DIST_OFICIAIS.find(([m]) => c.distancia_m >= m + 20 && c.distancia_m <= m * 1.05);
+  // com a distância da prova na planilha, vale a passagem nela mesmo que o percurso tenha saído bem mais longo
+  // (prova de 5 km que mediu 5,9 km); sem ela, só GPS entre a distância oficial e 5% acima (mais que isso é outra prova)
+  const mP = distKm > 0 ? distKm * 1000 : 0;
+  const alvo =
+    mP && c.distancia_m >= mP + 20 && c.distancia_m <= mP * 1.35
+      ? DIST_OFICIAIS.find(([m]) => Math.abs(m - mP) < 1) || [mP, `${String(+distKm).replace('.', ',')} km`]
+      : DIST_OFICIAIS.find(([m]) => c.distancia_m >= m + 20 && c.distancia_m <= m * 1.05);
   if (!alvo) return null;
   const [m, nome] = alvo;
   for (let i = 1; i < s.d.length; i++) {
@@ -1028,7 +1033,7 @@ function cardValores(c) {
           : null,
     tempo: c.duracao_s ? { l: 'Tempo', v: fmtDurLongo(c.duracao_s), u: '' } : null,
     oficial: (() => {
-      const o = tempoOficial(c, c._prova != null ? c._prova : ehProvaC(c));
+      const o = tempoOficial(c, c._prova != null ? c._prova : ehProvaC(c), c._distProva);
       return o ? { l: `Tempo nos ${o.nome}`, v: fmtDurLongo(o.t), u: '' } : null;
     })(),
     fc: c.fc_media ? { l: 'FC média', v: String(c.fc_media), u: 'bpm' } : null,
@@ -3714,6 +3719,7 @@ async function abrirCardCorrida(c, plano) {
   c._ativ = !c._forca && !ehCorr(c) && !c._bike;
   c._serie = serieDe(c, plano);
   c._prova = ehProvaC(c, plano);
+  c._distProva = plano && plano.tipo === 'prova' ? +plano.distancia_km || 0 : 0;
   try {
     await Promise.all(
       ["800 100px 'Unbounded'", "400 100px 'Unbounded'", "700 40px 'Manrope'", "500 40px 'Manrope'"].map((f) =>
