@@ -470,7 +470,11 @@ void main(){
     r += det * lim * re * 0.9 * (1.0 - 0.7 * m);
     r *= 1.0 + 0.05 * re;
     float L = dot(r, vec3(0.299, 0.587, 0.114));
-    r = mix(vec3(L), r, 1.0 + 0.14 * re);
+    // cor viva sem deixar a pele laranja: aumenta mais onde a cor está apagada (como o "vibrance" do celular)
+    float sat = max(r.r, max(r.g, r.b)) - min(r.r, min(r.g, r.b));
+    r = mix(vec3(L), r, 1.0 + 0.22 * re * (1.0 - smoothstep(0.08, 0.45, sat)) * (1.0 - 0.6 * pele));
+    // luz suave no rosto: abre um pouco a pele mais escura, sem mexer no fundo
+    r = mix(r, r + (1.0 - r) * 0.07 * re, pele * (1.0 - smoothstep(0.55, 0.85, L)));
     r = clamp(r, 0.0, 1.0);
     r = mix(r, r * r * (3.0 - 2.0 * r), 0.18 * re);
     r += 0.035 * re * pow(1.0 - r, vec3(3.0));
@@ -478,6 +482,25 @@ void main(){
   gl_FragColor = vec4(clamp(r, 0.0, 1.0), 1.0);
 }`;
 let fx = null;
+// teto de resolução do filtro neste aparelho: começa na cheia e só desce se os quadros atrasarem (fica guardado)
+const CAPS = [1920, 1600, 1280];
+const fxCap = () => { const c = ler('nx-tp-fxcap', 1920); return CAPS.includes(c) ? c : 1920; };
+// compara os quadros que a câmera entregou com os que o filtro conseguiu tratar
+// (com pouca luz a câmera já manda menos quadros; isso não conta como aparelho lento)
+let medIni = null, medN = 0, medRuins = 0;
+function fxMedir(meta) {
+  if (!meta || typeof meta.presentedFrames !== 'number') return;
+  if (gravador && gravador.state === 'recording') { medIni = null; return; } // nunca troca no meio da gravação
+  if (!medIni) { medIni = { t: performance.now(), f: meta.presentedFrames }; medN = 0; return; }
+  medN++;
+  if (performance.now() - medIni.t < 3000) return;
+  const entregues = meta.presentedFrames - medIni.f;
+  medIni = null;
+  // só desce depois de duas medidas ruins seguidas (a primeira pode pegar a câmera ainda esquentando)
+  medRuins = entregues > 20 && medN / entregues < 0.8 ? medRuins + 1 : 0;
+  const i = CAPS.indexOf(fxCap());
+  if (medRuins >= 2 && i < CAPS.length - 1) { gravar('nx-tp-fxcap', CAPS[i + 1]); medRuins = 0; }
+}
 function fxCriar() {
   if (fx !== null) return fx;
   try {
@@ -498,13 +521,13 @@ function fxCriar() {
   } catch (e) { console.error(e); fx = false; }
   return fx;
 }
-function fxQuadro() {
+function fxQuadro(_agora, meta) {
   const v = $('cam');
   if (!fx || !fx.rodando) return;
   if (v.videoWidth) {
     const { cv, gl, u } = fx;
-    // com a pele suave o filtro trabalha em até 1280 px (é mais pesado); só com o realce, na resolução cheia
-    const esc = Math.min(1, (conf.pele > 0 ? 1280 : 1920) / Math.max(v.videoWidth, v.videoHeight)), w = Math.round(v.videoWidth * esc), h = Math.round(v.videoHeight * esc);
+    // o filtro trabalha na resolução cheia da câmera; se o aparelho não aguentar, desce um degrau (fxMedir)
+    const esc = Math.min(1, fxCap() / Math.max(v.videoWidth, v.videoHeight)), w = Math.round(v.videoWidth * esc), h = Math.round(v.videoHeight * esc);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
     try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); } catch {}
     gl.uniform2f(u.px, 1 / cv.width, 1 / cv.height);
@@ -512,6 +535,7 @@ function fxQuadro() {
     gl.uniform1f(u.raio, Math.max(cv.width, cv.height) / 110);
     gl.uniform1f(u.re, Math.min(1, conf.realce / 10));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    fxMedir(meta);
   }
   v.requestVideoFrameCallback ? v.requestVideoFrameCallback(fxQuadro) : requestAnimationFrame(fxQuadro);
 }
@@ -709,7 +733,7 @@ async function comecarGravacao() {
     const tipo = tipoVideo();
     // com realce ou pele suave, grava a imagem filtrada junto com o som do microfone
     const fonte = fxLigado() ? new MediaStream([...fx.cv.captureStream(30).getVideoTracks(), ...fluxo.getAudioTracks()]) : fluxo;
-    try { gravador = new MediaRecorder(fonte, tipo ? { mimeType: tipo, videoBitsPerSecond: 12e6, audioBitsPerSecond: 192000 } : undefined); }
+    try { gravador = new MediaRecorder(fonte, tipo ? { mimeType: tipo, videoBitsPerSecond: 16e6, audioBitsPerSecond: 192000 } : undefined); }
     catch { gravador = new MediaRecorder(fonte); }
     gravador.ondataavailable = (e) => e.data && e.data.size && pedacos.push(e.data);
     gravador.onstop = mostrarVideo;
@@ -742,7 +766,7 @@ async function mostrarVideo() {
   // mostra a resolução que a câmera entregou de verdade (ajuda a entender um vídeo com pouca definição)
   let res = '';
   try { const st = fluxo.getVideoTracks()[0].getSettings(); if (st.width) res = ` · ${Math.max(st.width, st.height)}x${Math.min(st.width, st.height)}${st.zoom ? ` · zoom ${st.zoom}` : ''}`; } catch {}
-  $('rv-info').textContent = `${mmss((Date.now() - inicioRec) / 1000)} · ${(blob.size / 1048576).toFixed(1)} MB · ${ext.toUpperCase()}${res}${fxLigado() && conf.pele > 0 ? ' · pele suave ligada (reduz a definição)' : ''}. Salve o vídeo antes de gravar de novo. Depois é só mandar para editar.`;
+  $('rv-info').textContent = `${mmss((Date.now() - inicioRec) / 1000)} · ${(blob.size / 1048576).toFixed(1)} MB · ${ext.toUpperCase()}${res}${fxLigado() && fxCap() < 1920 ? ' · filtro em ' + fxCap() + ' px para o aparelho dar conta' : ''}. Salve o vídeo antes de gravar de novo. Depois é só mandar para editar.`;
   rotuloRec('Toque para gravar'); $('rv-fechar').textContent = 'Gravar de novo';
   abrirFolha('rv', true);
 }
