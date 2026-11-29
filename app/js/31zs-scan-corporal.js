@@ -429,7 +429,7 @@ function scAchados(m) {
 const SC_FOTO_INFO = {
   frente: {
     nome: 'De frente',
-    dica: 'De frente para o celular, olhando para a frente. Pés afastados na largura do quadril, braços um pouco afastados do corpo, sem encostar na cintura.',
+    dica: 'Com short de compressão e top (ou sem camisa). De frente para o celular, olhando para a frente. Pés afastados na largura do quadril, braços um pouco afastados do corpo, sem encostar na cintura.',
   },
   esq: {
     nome: 'Lado esquerdo',
@@ -977,8 +977,10 @@ const SC_CLASSE_G = (g, sx) => {
 };
 
 /* ---------- relatório do scan (o mesmo para o aluno e para o treinador, e para baixar em PDF) ---------- */
+const SC_ROUPA_IC =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10l1 6-3 1v11H9V10L6 9z"/><path d="M10 3a2 2 0 0 0 4 0"/></svg>';
 const SC_AVISO =
-  'Este relatório é informativo. As medidas são estimadas por inteligência artificial a partir de fotos feitas com o celular e podem variar com a roupa, a luz, a postura e a posição da câmera. Servem como referência para acompanhar a sua evolução de um scan para o outro. Não são diagnóstico e não substituem a avaliação de um profissional de Educação Física ou de saúde. A composição corporal estimada tem margem de erro de alguns pontos percentuais; a medida de referência é a avaliação física feita pelo seu treinador.';
+  'Este relatório é informativo. As medidas são estimadas por inteligência artificial a partir de fotos feitas com o celular e dependem das condições das fotos. Para uma análise mais precisa, use roupa adequada (short de compressão e top, ou sem camisa), boa luz e o celular apoiado e reto; roupa larga, sombra e mudança de postura alteram o resultado. Servem como referência para acompanhar a sua evolução de um scan para o outro. Não são diagnóstico e não substituem a avaliação de um profissional de Educação Física ou de saúde. A composição corporal estimada tem margem de erro de alguns pontos percentuais; a medida de referência é a avaliação física feita pelo seu treinador.';
 // faixas de gordura do ACE, para a régua colorida
 const SC_FAIXAS_G = {
   F: {
@@ -1052,7 +1054,7 @@ function scRelatorioHTML(x, o = {}) {
       ? `<p class="sc-rel-ref">Avaliação física de ${fmtDia(c.data)}: ${[c.gordura != null ? f1(c.gordura, 1) + '% de gordura' : '', c.magra != null ? f1(c.magra, 1) + ' kg de massa magra' : '', c.peso != null ? f1(c.peso, 1) + ' kg' : ''].filter(Boolean).join(', ')}. É a medida de referência.</p>`
       : '';
   if (k && k.duvidosa)
-    comp = `<section class="sc-rel-sec"><h3>Composição corporal</h3><p class="small">A medida da cintura nas fotos deste scan não ficou confiável${k.gordura != null ? ` (deu ${f1(k.gordura, 0)}% de gordura, longe do esperado para a altura e o peso)` : ''}, então a composição ficou de fora da nota. Costuma ser roupa larga, braço encostado na cintura ou o pé cortado da foto. Repita o scan seguindo as dicas.</p>${S.staff && k.cintura ? `<p class="tiny dim" style="margin-top:6px">Medido: cintura ${f1(k.cintura, 0)} cm e quadril ${f1(k.quadril, 0)} cm.</p>` : ''}${aval}</section>`;
+    comp = `<section class="sc-rel-sec"><h3>Composição corporal</h3><p class="small">A medida da cintura nas fotos deste scan não ficou confiável${k.gordura != null ? ` (deu ${f1(k.gordura, 0)}% de gordura, longe do esperado para a altura e o peso)` : ''}, então a composição ficou de fora da nota. Costuma ser roupa larga (o ideal é short de compressão e top), braço encostado na cintura ou o pé cortado da foto. Repita o scan seguindo as dicas.</p>${S.staff && k.cintura ? `<p class="tiny dim" style="margin-top:6px">Medido: cintura ${f1(k.cintura, 0)} cm e quadril ${f1(k.quadril, 0)} cm.</p>` : ''}${aval}</section>`;
   else if (k) {
     const fx = SC_FAIXAS_G[k.sexo] || SC_FAIXAS_G.F;
     const tile = (rot, v, sub) =>
@@ -1234,8 +1236,8 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno, nascAluno) {
   const topo = `<a class="back" href="${voltar}">${I.back} Scan corporal</a><p class="eyebrow">Novo scan${nomeAluno ? ' · ' + esc(firstName(nomeAluno)) : ''}</p>`;
   const inicio = () => {
     $app.innerHTML = `${topo}<h1 class="h1">Antes de começar</h1>
+      <div class="card sc-roupa"><span class="sc-roupa-ic">${SC_ROUPA_IC}</span><div><b>Roupa adequada</b><p class="small">${st.sexo === 'M' ? 'Short de compressão e sem camisa (ou com camisa de compressão).' : st.sexo === 'F' ? 'Short de compressão e top.' : 'Short de compressão e top, ou sem camisa.'} A roupa colada ao corpo deixa a silhueta, os ombros, o quadril e os joelhos à mostra. Roupa larga muda a medida da cintura e do quadril e deixa a análise imprecisa.</p></div></div>
       <ol class="ps-dicas">
-        <li>Roupa justa: top ou camiseta justa e short ou legging. Roupa larga esconde ombro, quadril e joelho.</li>
         <li>Pés descalços, afastados na largura do quadril, braços um pouco afastados sem encostar na cintura. Fique em pé do seu jeito normal, sem se arrumar.</li>
         <li>Celular em pé, apoiado (numa estante ou cadeira), na altura do umbigo, a uns 2,5 a 3 metros.</li>
         <li>Parede lisa atrás e boa luz. O corpo inteiro na foto, com um pouco de espaço acima da cabeça e abaixo dos pés.</li>
@@ -1367,7 +1369,7 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno, nascAluno) {
     if (corpo) an.m.corpo = corpo;
     if (corpo && corpo.duvidosa)
       an.avisos.push(
-        'A medida da cintura nas fotos não ficou boa: o resultado ficou longe do esperado para a sua altura e o seu peso. A composição corporal ficou de fora da nota. Para medir, refaça com roupa justa, os braços afastados da cintura e o corpo inteiro na foto, da cabeça aos pés.',
+        'A medida da cintura nas fotos não ficou boa: o resultado ficou longe do esperado para a sua altura e o seu peso. A composição corporal ficou de fora da nota. Para medir, refaça com short de compressão e top (ou sem camisa), os braços afastados da cintura e o corpo inteiro na foto, da cabeça aos pés.',
       );
     else if (!corpo && st.altura && st.sexo)
       an.avisos.push(

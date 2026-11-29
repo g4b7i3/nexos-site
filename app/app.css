@@ -5198,10 +5198,13 @@ details.voltas-sec>summary::-webkit-details-marker{display:none}
 .sc-rel-aviso p{font-size:.75rem;line-height:1.5;color:#b8c6e3}
 @media print{
   body.sc-imprime>*:not(#sc-print){display:none!important}
-  html,body.sc-imprime{background:#050c1c!important}
+  html:has(body.sc-imprime),body.sc-imprime{background:#050c1c!important}
   body.sc-imprime{margin:0!important;padding:0!important;display:block!important;min-height:0!important;height:auto!important}
   body.sc-imprime #sc-print{margin:0;border-radius:0;box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body.sc-imprime .sc-rel-sec,body.sc-imprime .sc-rel-fotos figure,body.sc-imprime .sc-rel-aviso,body.sc-imprime .sc-med{break-inside:avoid}
   body.sc-imprime .sc-rel-fotos{grid-template-columns:repeat(4,1fr)}
 }
-}
+.card.sc-roupa{display:flex!important;flex-direction:row!important;gap:12px;align-items:flex-start;margin-top:12px;border:1px solid rgba(70,214,255,.45)!important;background:linear-gradient(180deg,rgba(70,214,255,.12),rgba(70,214,255,.02))!important}
+.sc-roupa-ic{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;background:rgba(70,214,255,.16);color:#0284c7}
+.sc-roupa-ic svg{width:22px;height:22px}
+.sc-roupa b{display:block;margin-bottom:4px}
