@@ -193,7 +193,7 @@ function scNotas(m) {
   // simetria: diferença entre os dois joelhos de frente
   const dj = m.joelhoE != null && m.joelhoD != null ? Math.abs(m.joelhoE - m.joelhoD) : null;
   const simetria = dj == null ? null : Math.round(Math.max(30, Math.min(100, 100 - Math.max(0, dj - 3) * 7)));
-  const c = m.corpo || {};
+  const c = m.corpo && !m.corpo.duvidosa ? m.corpo : {};
   const gordura = c.gordura != null ? scNotaGordura(c.gordura, c.sexo) : null;
   const musculo = c.ffmi != null ? scNotaMusculo(c.ffmi, c.sexo) : null;
   const postura = [frontal, lateral, simetria].filter((x) => x != null);
@@ -206,7 +206,30 @@ function scNotas(m) {
    dá a escala (cm por pixel). Cintura e quadril viram elipses (Ramanujan) e a gordura sai da Massa Gorda Relativa,
    RFM = 64 − 20 × altura/cintura (+12 nas mulheres), validada contra DXA (Woolcott e Bergman, 2018). Com o peso, sai a
    massa magra e o índice de massa magra (FFMI, kg/m²). mk: { d: 0/1 por pixel, w, h } */
-function scTrecho(mk, y, cx) {
+// distância de um ponto ao segmento a-b
+function scDistSeg(x, y, a, b) {
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1];
+  const t = dx || dy ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))) : 0;
+  return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy);
+}
+// braços da foto (ombro-cotovelo e cotovelo-punho), para não somar braço na cintura
+function scBracos(f, raio) {
+  const P = PS_P,
+    seg = [];
+  [
+    [P.ombroE, P.cotoveloE, P.punhoE],
+    [P.ombroD, P.cotoveloD, P.punhoD],
+  ].forEach(([o, c, pu]) => {
+    const O = scPt(f, o, 0.2),
+      C = scPt(f, c, 0.2),
+      U = scPt(f, pu, 0.2);
+    if (O && C) seg.push([O, C]);
+    if (C && U) seg.push([C, U]);
+  });
+  return { seg, raio };
+}
+function scTrecho(mk, y, cx, br) {
   y = Math.round(y);
   let x = Math.round(cx);
   if (!mk || y < 0 || y >= mk.h || x < 0 || x >= mk.w) return null;
@@ -223,7 +246,25 @@ function scTrecho(mk, y, cx) {
     b = x;
   while (a > 0 && mk.d[o + a - 1]) a--;
   while (b < mk.w - 1 && mk.d[o + b + 1]) b++;
+  // braço encostado ou cotovelo para fora do tronco: corta das pontas o que é braço
+  if (br && br.seg.length) {
+    const ehBraco = (x) => br.seg.some(([p, q]) => scDistSeg(x, y, p, q) < br.raio);
+    while (a < b && ehBraco(a)) a++;
+    while (b > a && ehBraco(b)) b--;
+  }
   return { y, a, b, l: b - a + 1 };
+}
+// altura da pessoa na foto, em pixels: do alto da cabeça (máscara) até o calcanhar ou a ponta do pé (pontos do corpo).
+// O pé some da máscara em piso escuro; por isso o chão vem dos pontos, e a máscara só dá o topo da cabeça.
+function scEstaturaPx(f) {
+  const e = scEstatura(f.mk);
+  if (!e) return null;
+  const pes = [29, 30, 31, 32].map((i) => scPt(f, i, 0.3)).filter(Boolean);
+  const chao = pes.length ? Math.max(...pes.map((q) => q[1])) : null;
+  if (e.top <= 2) return null; // cabeça cortada na foto
+  const bot = chao != null ? Math.max(chao, e.bot) : e.bot;
+  if (chao == null || bot >= f.mk.h - 2) return null; // pé fora da foto
+  return { top: e.top, bot, px: bot - e.top + 1 };
 }
 function scEstatura(mk) {
   let top = -1,
@@ -253,10 +294,10 @@ function scTorso(f) {
   return o && q && q[1] > o[1] ? { yO: o[1], yQ: q[1], L: q[1] - o[1], x: q[0], xO: o[0] } : null;
 }
 // cintura: a parte mais fina entre 45% e 95% do caminho ombro-quadril; quadril: a parte mais larga perto da articulação
-function scFaixas(mk, t, cxFn, fixo) {
+function scFaixas(mk, t, cxFn, fixo, br) {
   const linha = (fr) => {
     const y = t.yO + fr * t.L;
-    return { fr, r: scTrecho(mk, y, cxFn(fr)) };
+    return { fr, r: scTrecho(mk, y, cxFn(fr), br) };
   };
   let cint = null,
     quad = null;
@@ -279,25 +320,45 @@ function scFaixas(mk, t, cxFn, fixo) {
   }
   return { cint, quad };
 }
-/** fr: { p, mk } de frente; lados: [{ p, mk }]; altura em cm; sexo 'F' | 'M'; peso em kg (opcional) */
-function scCorpo(fr, lados, altura, sexo, peso) {
+// gordura pelo IMC (Deurenberg et al., 1991), só para conferir se a medida das fotos faz sentido
+function scDeurenberg(peso, altura, idade, sexo) {
+  if (!peso || !altura) return null;
+  const imc = peso / (altura / 100) ** 2;
+  return 1.2 * imc + 0.23 * (idade || 30) - 10.8 * (sexo === 'M' ? 1 : 0) - 5.4;
+}
+/** confere a composição: cintura ÷ altura fora do possível, ou gordura muito longe da esperada pelo IMC, é medida ruim */
+function scConfere(c) {
+  if (!c) return { ok: false };
+  if (c.rcest < 0.33 || c.rcest > 0.85) return { ok: false, motivo: 'cintura' };
+  const esp = scDeurenberg(c.peso, c.altura, c.idade, c.sexo);
+  if (esp != null && Math.abs(c.gordura - esp) > 12) return { ok: false, motivo: 'imc', esperado: esp };
+  return { ok: true, esperado: esp };
+}
+/** fr: { p, mk } de frente; lados: [{ p, mk }]; altura em cm; sexo 'F' | 'M'; peso em kg e idade (opcionais) */
+function scCorpo(fr, lados, altura, sexo, peso, idade) {
   if (!fr || !fr.mk || !altura || !(sexo === 'F' || sexo === 'M')) return null;
   const tF = scTorso(fr),
-    eF = scEstatura(fr.mk);
+    eF = scEstaturaPx(fr);
   if (!tF || !eF) return null;
   const cmF = altura / eF.px;
   const xF = (fx) => tF.xO + (tF.x - tF.xO) * Math.min(1, fx);
-  const fF = scFaixas(fr.mk, tF, xF);
+  const fF = scFaixas(fr.mk, tF, xF, null, scBracos(fr, eF.px * 0.028));
   if (!fF.cint || !fF.quad) return null;
   const linhas = { frente: { cint: fF.cint.r, quad: fF.quad.r } };
   const profC = [],
     profQ = [];
   (lados || []).forEach((l, i) => {
     const t = l && l.mk ? scTorso(l) : null,
-      e = l && l.mk ? scEstatura(l.mk) : null;
+      e = l && l.mk ? scEstaturaPx(l) : null;
     if (!t || !e) return;
     const cm = altura / e.px;
-    const f = scFaixas(l.mk, t, (fx) => t.xO + (t.x - t.xO) * Math.min(1, fx), { cint: fF.cint.fr, quad: fF.quad.fr });
+    const f = scFaixas(
+      l.mk,
+      t,
+      (fx) => t.xO + (t.x - t.xO) * Math.min(1, fx),
+      { cint: fF.cint.fr, quad: fF.quad.fr },
+      scBracos(l, e.px * 0.028),
+    );
     if (f.cint) profC.push(f.cint.r.l * cm);
     if (f.quad) profQ.push(f.quad.r.l * cm);
     linhas['lado' + i] = { cint: f.cint ? f.cint.r : null, quad: f.quad ? f.quad.r : null };
@@ -311,6 +372,8 @@ function scCorpo(fr, lados, altura, sexo, peso) {
     sexo,
     altura,
     peso: peso || null,
+    idade: idade || null,
+    estaturaPx: eF.px,
     cintura,
     quadril,
     gordura: g,
@@ -327,6 +390,8 @@ function scCorpo(fr, lados, altura, sexo, peso) {
   }
   Object.keys(r).forEach((k) => typeof r[k] === 'number' && (r[k] = Math.round(r[k] * 100) / 100));
   r.linhas = linhas;
+  const cf = scConfere(r);
+  r.duvidosa = !cf.ok;
   return r;
 }
 // faixas de gordura do ACE (atleta, em forma, média, acima): 100 até "em forma", cai até 70 na média e até 30 depois
@@ -564,7 +629,7 @@ function scDesenha(cv, f, vista, an) {
         b = (t.b + 1) * sc;
       psLinha(ctx, [a, y], [b, y], '#c084fc', 4);
       [a, b].forEach((x) => psLinha(ctx, [x, y - 9], [x, y + 9], '#c084fc', 4));
-      if (vista === 'frente') psEtiqueta(ctx, 8, y - 20, `${rot} ${f1(cm, 0)} cm`, '#c084fc');
+      if (vista === 'frente' && !corpo.duvidosa) psEtiqueta(ctx, 8, y - 20, `${rot} ${f1(cm, 0)} cm`, '#c084fc');
     });
   const branco = 'rgba(255,255,255,.75)';
   if (vista === 'frente' || vista === 'costas') {
@@ -836,6 +901,15 @@ async function scCamera(vista) {
 }
 
 /* ---------- telas ---------- */
+// scans antigos sem a conferência da composição: confere agora e tira da nota se a medida não faz sentido
+function scPrepara(x) {
+  const c = x && x.metricas && x.metricas.corpo;
+  if (c && c.duvidosa == null) {
+    c.duvidosa = !scConfere(c).ok;
+    if (c.duvidosa) x.pontuacao = scNotas(x.metricas);
+  }
+  return x;
+}
 async function scListar(alunoId) {
   const { data } = await sb
     .from('nx_scan')
@@ -843,7 +917,7 @@ async function scListar(alunoId) {
     .eq('aluno_id', alunoId)
     .order('criado_em', { ascending: false })
     .limit(40);
-  return data || [];
+  return (data || []).map(scPrepara);
 }
 async function scUrls(x) {
   const urls = {};
@@ -930,6 +1004,8 @@ function scCompHTML(x, c) {
     c && (c.gordura != null || c.magra != null)
       ? `<p class="small" style="margin-top:10px"><b>Avaliação física de ${fmtDia(c.data)}</b>: ${[c.gordura != null ? f1(c.gordura, 1) + '% de gordura' : '', c.magra != null ? f1(c.magra, 1) + ' kg de massa magra' : '', c.peso != null ? f1(c.peso, 1) + ' kg' : ''].filter(Boolean).join(', ')}. A avaliação com o treinador (dobras ou bioimpedância) é a medida de referência.</p>`
       : '';
+  if (k && k.duvidosa)
+    return `<div class="card sc-comp" style="border-color:rgba(214,120,0,.35)"><span class="eyebrow">Composição corporal</span><p class="small" style="margin-top:6px">A medida da cintura nas fotos deste scan não ficou confiável${k.gordura != null ? ` (deu ${f1(k.gordura, 0)}% de gordura, longe do esperado para a altura e o peso)` : ''}, então a composição ficou de fora da nota. Costuma ser roupa larga, braço encostado na cintura ou o pé cortado da foto.</p>${S.staff && k.cintura ? `<p class="tiny dim" style="margin-top:6px">Medido: cintura ${f1(k.cintura, 0)} cm, quadril ${f1(k.quadril, 0)} cm, com ${f1(k.altura, 0)} cm${k.peso ? ' e ' + f1(k.peso, 1) + ' kg' : ''}.</p>` : ''}${aval}</div>`;
   if (!k) return aval ? `<div class="card sc-comp"><span class="eyebrow">Composição corporal</span>${aval}</div>` : '';
   return `<div class="card sc-comp"><span class="eyebrow">Composição corporal estimada pelo scan</span><div class="sc-comp-g">
     ${it('Gordura · ' + SC_CLASSE_G(k.gordura, k.sexo), f1(k.gordura, 1) + '%')}${it('Massa magra', k.magra != null ? f1(k.magra, 1) + ' kg' : null)}${it('Massa gorda', k.gorda != null ? f1(k.gorda, 1) + ' kg' : null)}${it('Índice de massa magra', k.ffmi != null ? f1(k.ffmi, 1) + ' kg/m²' : null)}
@@ -1007,7 +1083,7 @@ function scListaHTML(lista, base) {
 }
 
 /* ---------- novo scan (aluno ou treinador) ---------- */
-async function scNova(alunoId, voltar, nomeAluno, sexoAluno) {
+async function scNova(alunoId, voltar, nomeAluno, sexoAluno, nascAluno) {
   const st = {
     i: 0,
     fotos: {},
@@ -1016,6 +1092,7 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno) {
     altura: null,
     peso: null,
     sexo: sexoAluno || (S.staff ? null : S.me.sexo),
+    idade: idadeEm(nascAluno || (S.staff ? null : S.me.nascimento)),
   };
   // altura e peso da última avaliação física, para já vir preenchido
   try {
@@ -1039,7 +1116,7 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno) {
         <li>Roupa justa: top ou camiseta justa e short ou legging. Roupa larga esconde ombro, quadril e joelho.</li>
         <li>Pés descalços, afastados na largura do quadril, braços um pouco afastados sem encostar na cintura. Fique em pé do seu jeito normal, sem se arrumar.</li>
         <li>Celular em pé, apoiado (numa estante ou cadeira), na altura do umbigo, a uns 2,5 a 3 metros.</li>
-        <li>Parede lisa atrás e boa luz. O corpo inteiro na foto, da cabeça aos pés.</li>
+        <li>Parede lisa atrás e boa luz. O corpo inteiro na foto, com um pouco de espaço acima da cabeça e abaixo dos pés.</li>
         <li>Sozinho, use o temporizador. Com alguém, ela tira a foto sem mexer o celular de lugar.</li>
       </ol>
       <p class="sec-lbl" style="margin-top:16px">Para a composição corporal</p>
@@ -1164,11 +1241,15 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno) {
     window.scrollTo(0, 0);
     const t0 = Date.now();
     const an = scAnalisar(st.fotos);
-    const corpo = scCorpo(st.fotos.frente, [st.fotos.esq, st.fotos.dir], st.altura, st.sexo, st.peso);
+    const corpo = scCorpo(st.fotos.frente, [st.fotos.esq, st.fotos.dir], st.altura, st.sexo, st.peso, st.idade);
     if (corpo) an.m.corpo = corpo;
-    else if (st.altura && st.sexo)
+    if (corpo && corpo.duvidosa)
       an.avisos.push(
-        'Não deu para medir a cintura e o quadril nas fotos. Para a composição, use roupa justa e deixe os braços sem encostar na cintura.',
+        'A medida da cintura nas fotos não ficou boa: o resultado ficou longe do esperado para a sua altura e o seu peso. A composição corporal ficou de fora da nota. Para medir, refaça com roupa justa, os braços afastados da cintura e o corpo inteiro na foto, da cabeça aos pés.',
+      );
+    else if (!corpo && st.altura && st.sexo)
+      an.avisos.push(
+        'Não deu para medir a cintura e o quadril nas fotos. Para a composição, o corpo inteiro precisa aparecer, da cabeça aos pés, com roupa justa e os braços sem encostar na cintura.',
       );
     const notas = scNotas(an.m);
     const quadros = SC_FOTOS.map((v) => ({ vista: v, cv: scDesenha(st.cv[v], st.fotos[v], v, an) }));
@@ -1264,7 +1345,7 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno) {
 async function scTreinador(box, m, sub) {
   const alunoId = m.user_id;
   const base = `#/aluno/${alunoId}/scan`;
-  if (sub === 'nova') return scNova(alunoId, base, m.nome, m.sexo);
+  if (sub === 'nova') return scNova(alunoId, base, m.nome, m.sexo, m.nascimento);
   const lista = await scListar(alunoId);
   if (!sub) {
     box.innerHTML = `<p class="small muted">Quatro fotos de corpo inteiro (frente, lados e costas): o app mede a postura, estima gordura, massa magra, cintura e quadril e dá uma nota de 0 a 100. O aluno faz em Mais › Scan corporal, ou você tira aqui.</p>
@@ -1332,7 +1413,7 @@ function scSugestao(x, nome, ant) {
     ant && ant.pontuacao && ant.pontuacao.total != null && p.total != null
       ? ` A nota foi de ${ant.pontuacao.total} para ${p.total} desde o último scan.`
       : '';
-  const k = m.corpo;
+  const k = m.corpo && !m.corpo.duvidosa ? m.corpo : null;
   const comp = k
     ? ` Pelas fotos, a gordura ficou em uns ${f1(k.gordura, 0)}% (${SC_CLASSE_G(k.gordura, k.sexo).toLowerCase()}), com cintura de ${f1(k.cintura, 0)} cm${k.magra != null ? ' e ' + f1(k.magra, 1) + ' kg de massa magra' : ''}.`
     : '';

@@ -14,10 +14,22 @@ const corta = (s, a, b) => {
 const api = new Function(
   corta(ps, '/* passada:puro:inicio', '/* passada:puro:fim */') +
     corta(sc, '/* scan:puro:inicio', '/* scan:puro:fim */') +
-    ';return {scAnalisar, scNotas, scNivel, scAchados, scInclina, scCorpo, scElipse, scNotaGordura, scNotaMusculo, PS_P};',
+    ';return {scAnalisar, scNotas, scNivel, scAchados, scInclina, scCorpo, scElipse, scNotaGordura, scNotaMusculo, scConfere, scTrecho, PS_P};',
 )();
-const { scAnalisar, scNotas, scNivel, scAchados, scInclina, scCorpo, scElipse, scNotaGordura, scNotaMusculo, PS_P } =
-  api;
+const {
+  scAnalisar,
+  scNotas,
+  scNivel,
+  scAchados,
+  scInclina,
+  scCorpo,
+  scElipse,
+  scNotaGordura,
+  scNotaMusculo,
+  scConfere,
+  scTrecho,
+  PS_P,
+} = api;
 const erros = [];
 const ok = (c, m) => c || erros.push(m);
 const perto = (a, b, t = 0.3) => a != null && Math.abs(a - b) <= t;
@@ -148,6 +160,8 @@ const pose = () => {
   p[P.ombroD] = [160, 225, 1];
   p[P.quadrilE] = [215, 425, 1];
   p[P.quadrilD] = [185, 425, 1];
+  p[29] = [190, 874, 1];
+  p[30] = [210, 874, 1];
   return p;
 };
 const frenteC = { p: pose(), mk: mascara(perfil(30, 36)) };
@@ -186,6 +200,44 @@ ok(
   'nota geral soma postura, gordura e músculo: ' + JSON.stringify(nC),
 );
 ok(scAchados({ corpo: { gordura: 35, ffmi: 15, sexo: 'F' } }).includes('composicao'), 'gordura alta entra no plano');
+// 8) pé sumido da máscara (piso escuro): o chão vem dos pontos do pé, e a medida não muda
+const semPe = mascara(perfil(30, 36));
+for (let y = 760; y < 900; y++) for (let x = 0; x < 400; x++) semPe.d[y * 400 + x] = 0;
+const corpoSemPe = scCorpo({ p: pose(), mk: semPe }, [ladoC, ladoC], 170, 'F', 65);
+ok(
+  corpoSemPe && perto(corpoSemPe.cintura, corpo.cintura, 0.5),
+  'pé fora da máscara não muda a cintura: ' + (corpoSemPe && corpoSemPe.cintura),
+);
+// 9) cabeça cortada na foto: não estima
+const cortada = mascara(perfil(30, 36));
+for (let x = 180; x < 220; x++) cortada.d[x] = 1;
+ok(scCorpo({ p: pose(), mk: cortada }, [ladoC], 170, 'F', 65) === null, 'cabeça cortada não estima');
+// 10) braço encostado na cintura: o pedaço do braço sai da medida
+const comBraco = mascara(perfil(30, 36));
+for (let y = 230; y < 470; y++) for (let x = 275; x < 285; x++) comBraco.d[y * 400 + x] = 1;
+const tr = scTrecho(comBraco, 350, 200, {
+  seg: [
+    [
+      [280, 230],
+      [280, 470],
+    ],
+  ],
+  raio: 8,
+});
+ok(tr && perto(tr.l * 0.2, 30, 0.6), 'braço encostado sai da largura da cintura: ' + (tr && tr.l * 0.2));
+// 11) conferência pelo IMC: cintura enorme para o peso vira medida duvidosa
+ok(
+  !scConfere({ sexo: 'F', altura: 166, peso: 74.7, idade: 30, gordura: 48.5, rcest: 0.73 }).ok,
+  'gordura muito acima do esperado pelo IMC fica de fora',
+);
+ok(
+  scConfere({ sexo: 'F', altura: 166, peso: 74.7, idade: 30, gordura: 36, rcest: 0.52 }).ok,
+  'gordura perto do esperado pelo IMC passa',
+);
+ok(
+  scNotas({ corpo: { gordura: 48, ffmi: 13, sexo: 'F', duvidosa: true }, ombros: 0 }).gordura == null,
+  'medida duvidosa não entra na nota',
+);
 if (erros.length) {
   console.error('Scan corporal: ' + erros.length + ' conta(s) errada(s):\n - ' + erros.join('\n - '));
   process.exit(1);
