@@ -1,0 +1,919 @@
+/* Nexos App · Scan corporal (arquivo 31zs-scan-corporal)
+   O aluno tira 4 fotos (frente, lado esquerdo, lado direito e costas). O app acha os pontos do corpo no próprio celular
+   (MediaPipe Pose, o mesmo motor da análise da corrida), mede a postura, dá uma nota de 0 a 100 e manda para o treinador,
+   que confere, monta o plano de exercícios e envia de volta.
+   Truque das fotos opostas: celular torto entra igual nas fotos de frente e de costas (e nas duas de lado), e a postura
+   entra com o sinal trocado. Juntando as duas, o app separa a inclinação do corpo da inclinação do celular.
+   Referências: Kendall (linha de prumo); Singla e Veqar (2017) para a medida da cabeça à frente em foto; Mahmoud et al.
+   (2019) para a ligação entre cabeça à frente e dor no pescoço; Sheikhhoseini et al. (2018) para os exercícios de
+   correção; Swain et al. (2020) para os limites da postura como causa de dor nas costas. */
+
+/* scan:puro:inicio (contas sem tela: testadas em scripts/testes/scan.test.js) */
+const SC_FOTOS = ['frente', 'esq', 'dir', 'costas'];
+const SC_ORELHA = { E: 7, D: 8 };
+// faixas: ok até a, atenção até b, depois fora. centro: valor de referência (a distância conta a partir dele)
+const SC_REF = {
+  ombros: { nome: 'Ombros desnivelados', un: '°', a: 2, b: 4, grupo: 'frontal' },
+  pelve: { nome: 'Quadril desnivelado', un: '°', a: 2, b: 4, grupo: 'frontal' },
+  cabecaLat: { nome: 'Cabeça inclinada para o lado', un: '°', a: 3, b: 6, grupo: 'frontal' },
+  desvio: { nome: 'Tronco deslocado para o lado', un: '%', a: 5, b: 10, grupo: 'frontal' },
+  joelhoE: { nome: 'Joelho esquerdo', un: '°', a: 5, b: 10, grupo: 'frontal' },
+  joelhoD: { nome: 'Joelho direito', un: '°', a: 5, b: 10, grupo: 'frontal' },
+  cabecaFrente: { nome: 'Cabeça à frente', un: '°', a: 20, b: 30, grupo: 'lateral' },
+  tronco: { nome: 'Tronco inclinado', un: '°', a: 5, b: 10, grupo: 'lateral' },
+  quadrilFrente: { nome: 'Quadril à frente dos pés', un: '°', a: 4, b: 8, centro: 3, grupo: 'lateral' },
+  joelhoLado: { nome: 'Joelho em pé (de lado)', un: '°', a: 5, b: 10, grupo: 'lateral' },
+};
+const SC_ORDEM = [
+  'ombros',
+  'pelve',
+  'cabecaLat',
+  'desvio',
+  'joelhoE',
+  'joelhoD',
+  'cabecaFrente',
+  'tronco',
+  'quadrilFrente',
+  'joelhoLado',
+];
+const SC_PONTOS = { ok: 100, atencao: 65, fora: 30 };
+function scNivel(k, v) {
+  const r = SC_REF[k];
+  if (!r || v == null || !isFinite(v)) return 'info';
+  const x = Math.abs(v - (r.centro || 0));
+  return x <= r.a ? 'ok' : x <= r.b ? 'atencao' : 'fora';
+}
+const scGraus = (r) => (r * 180) / Math.PI;
+// pontos de uma foto: { p: [[x, y, vis]...] }
+const scPt = (f, i, vis = 0.3) => (f && f.p && f.p[i] && (f.p[i][2] == null || f.p[i][2] >= vis) ? f.p[i] : null);
+const scMeio = (a, b) => (a && b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : a || b || null);
+/** inclinação de uma linha na imagem (graus): positivo quando o ponto da direita da imagem está mais alto */
+function scInclina(a, b) {
+  if (!a || !b) return null;
+  const [e, d] = a[0] <= b[0] ? [a, b] : [b, a];
+  if (d[0] - e[0] < 1) return null;
+  return scGraus(Math.atan2(e[1] - d[1], d[0] - e[0]));
+}
+/** separa o corpo do celular torto: na foto de frente a direita da imagem é o lado esquerdo da pessoa, na de costas é o
+ *  direito. Devolve { v: inclinação real (positivo = lado esquerdo da pessoa mais alto), cam: inclinação do celular } */
+function scCombina(aFrente, aCostas) {
+  if (aFrente != null && aCostas != null) return { v: (aFrente - aCostas) / 2, cam: (aFrente + aCostas) / 2 };
+  if (aFrente != null) return { v: aFrente, cam: null };
+  if (aCostas != null) return { v: -aCostas, cam: null };
+  return { v: null, cam: null };
+}
+/** joelho em pé visto de frente (FPPA): positivo = para dentro, negativo = para fora */
+function scFppa(q, j, t, meioX) {
+  if (!q || !j || !t || t[1] === q[1]) return null;
+  const v1 = [q[0] - j[0], q[1] - j[1]],
+    v2 = [t[0] - j[0], t[1] - j[1]];
+  const n = Math.hypot(...v1) * Math.hypot(...v2);
+  if (!n) return null;
+  const ang = scGraus(Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / n))));
+  const xLinha = q[0] + ((t[0] - q[0]) * (j[1] - q[1])) / (t[1] - q[1]);
+  const lado = Math.sign(meioX - q[0]) || 1;
+  return ((j[0] - xLinha) * lado > 0 ? 1 : -1) * (180 - ang);
+}
+/** medidas de uma foto de frente ou de costas (em termos da imagem) */
+function scFrontal(f, vista) {
+  const P = PS_P;
+  const oE = scPt(f, P.ombroE),
+    oD = scPt(f, P.ombroD),
+    qE = scPt(f, P.quadrilE),
+    qD = scPt(f, P.quadrilD),
+    tE = scPt(f, P.tornE),
+    tD = scPt(f, P.tornD),
+    orE = scPt(f, SC_ORELHA.E, 0.2),
+    orD = scPt(f, SC_ORELHA.D, 0.2);
+  const r = { ombros: scInclina(oE, oD), pelve: scInclina(qE, qD), cabecaLat: scInclina(orE, orD), desvio: null };
+  const mo = oE && oD ? scMeio(oE, oD) : null,
+    mt = tE && tD ? scMeio(tE, tD) : null;
+  if (mo && mt) {
+    const larg = Math.abs(oE[0] - oD[0]);
+    // positivo = tronco para a direita da imagem
+    if (larg > 1) r.desvio = ((mo[0] - mt[0]) / larg) * 100;
+  }
+  if (vista === 'frente' && qE && qD) {
+    const meio = (qE[0] + qD[0]) / 2;
+    // cada perna pelos pontos dela; o nome vem da posição na imagem (de frente, a direita da imagem é a perna esquerda)
+    const pernas = [
+      [qE, scPt(f, P.joelhoE), tE],
+      [qD, scPt(f, P.joelhoD), tD],
+    ].map(([q, j, t]) => ({ x: q[0], v: scFppa(q, j, t, meio) }));
+    pernas.forEach((p) => (r[p.x > meio ? 'joelhoE' : 'joelhoD'] = p.v));
+  }
+  const ok = [oE, oD, qE, qD, tE, tD].filter(Boolean).length;
+  return { ...r, vis: ok / 6 };
+}
+/** medidas de uma foto de lado, com o sinal "para a frente" (para onde o nariz aponta) */
+function scLateral(f) {
+  const P = PS_P;
+  const nariz = scPt(f, P.nariz, 0.2);
+  const orelha = scMeio(scPt(f, SC_ORELHA.E, 0.2), scPt(f, SC_ORELHA.D, 0.2));
+  const ombro = scMeio(scPt(f, P.ombroE), scPt(f, P.ombroD));
+  const quadril = scMeio(scPt(f, P.quadrilE), scPt(f, P.quadrilD));
+  const joelho = scMeio(scPt(f, P.joelhoE), scPt(f, P.joelhoD));
+  const torn = scMeio(scPt(f, P.tornE), scPt(f, P.tornD));
+  const r = { cabecaFrente: null, tronco: null, quadrilFrente: null, joelhoLado: null, dir: 0 };
+  if (!nariz || !orelha) return { ...r, vis: 0 };
+  const dir = Math.sign(nariz[0] - orelha[0]) || 1;
+  r.dir = dir;
+  // ângulo de baixo para cima com a vertical, positivo quando o ponto de cima está à frente
+  const frente = (baixo, cima) =>
+    baixo && cima && baixo[1] > cima[1] ? scGraus(Math.atan2((cima[0] - baixo[0]) * dir, baixo[1] - cima[1])) : null;
+  r.cabecaFrente = frente(ombro, orelha);
+  r.tronco = frente(quadril, ombro);
+  r.quadrilFrente = frente(torn, quadril);
+  if (quadril && joelho && torn && torn[1] !== quadril[1]) {
+    const v1 = [quadril[0] - joelho[0], quadril[1] - joelho[1]],
+      v2 = [torn[0] - joelho[0], torn[1] - joelho[1]];
+    const n = Math.hypot(...v1) * Math.hypot(...v2);
+    if (n) {
+      const ang = scGraus(Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / n))));
+      const xLinha = quadril[0] + ((torn[0] - quadril[0]) * (joelho[1] - quadril[1])) / (torn[1] - quadril[1]);
+      // joelho atrás da linha quadril-tornozelo = estendido demais (positivo); à frente = dobrado (negativo)
+      r.joelhoLado = ((joelho[0] - xLinha) * dir < 0 ? 1 : -1) * (180 - ang);
+    }
+  }
+  const ok = [orelha, ombro, quadril, joelho, torn].filter(Boolean).length;
+  return { ...r, vis: ok / 5 };
+}
+const scMedia = (...v) => {
+  const a = v.filter((x) => x != null && isFinite(x));
+  return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+};
+/** junta as 4 fotos. fotos: { frente, esq, dir, costas } com { p }. Devolve { m, por, cam, avisos } */
+function scAnalisar(fotos) {
+  const fr = fotos.frente ? scFrontal(fotos.frente, 'frente') : null;
+  const co = fotos.costas ? scFrontal(fotos.costas, 'costas') : null;
+  const le = fotos.esq ? scLateral(fotos.esq) : null;
+  const ld = fotos.dir ? scLateral(fotos.dir) : null;
+  const m = {};
+  const avisos = [];
+  const ombros = scCombina(fr && fr.ombros, co && co.ombros);
+  const pelve = scCombina(fr && fr.pelve, co && co.pelve);
+  const cab = scCombina(fr && fr.cabecaLat, co && co.cabecaLat);
+  m.ombros = ombros.v;
+  m.pelve = pelve.v;
+  m.cabecaLat = cab.v;
+  // deslocamento: de frente, direita da imagem = esquerda da pessoa; de costas, o contrário. Positivo = para a esquerda
+  m.desvio = scMedia(fr && fr.desvio, co && co.desvio != null ? -co.desvio : null);
+  m.joelhoE = fr ? (fr.joelhoE ?? null) : null;
+  m.joelhoD = fr ? (fr.joelhoD ?? null) : null;
+  // nas fotos de lado a pessoa olha para lados opostos: a média cancela o celular torto
+  ['cabecaFrente', 'tronco', 'quadrilFrente', 'joelhoLado'].forEach((k) => (m[k] = scMedia(le && le[k], ld && ld[k])));
+  const cam = scMedia(ombros.cam, pelve.cam);
+  if (cam != null && Math.abs(cam) > 3)
+    avisos.push(
+      `O celular estava inclinado uns ${Math.round(Math.abs(cam))}° nas fotos de frente e de costas. O app descontou isso, mas da próxima vez deixe o celular reto, apoiado.`,
+    );
+  if (le && ld && le.dir && ld.dir && le.dir === ld.dir)
+    avisos.push('As duas fotos de lado parecem viradas para o mesmo lado. Confira se trocou uma pela outra.');
+  if (!fr || fr.vis < 0.8) avisos.push('Na foto de frente o app não achou o corpo inteiro, dos ombros aos tornozelos.');
+  if (!co || co.vis < 0.8) avisos.push('Na foto de costas o app não achou o corpo inteiro, dos ombros aos tornozelos.');
+  if ((le ? le.vis : 0) < 0.8 && (ld ? ld.vis : 0) < 0.8)
+    avisos.push('Nas fotos de lado o app não achou o corpo inteiro, da orelha ao tornozelo.');
+  Object.keys(m).forEach((k) => typeof m[k] === 'number' && (m[k] = Math.round(m[k] * 10) / 10));
+  return {
+    m,
+    por: { frente: fr, costas: co, esq: le, dir: ld },
+    cam: cam == null ? null : Math.round(cam * 10) / 10,
+    avisos,
+  };
+}
+/** nota de 0 a 100: média dos pontos das medidas de cada grupo (ok 100, atenção 65, fora 30) */
+function scNotas(m) {
+  const grupo = (g) => {
+    const ks = SC_ORDEM.filter((k) => SC_REF[k].grupo === g && m[k] != null && isFinite(m[k]));
+    if (!ks.length) return null;
+    return Math.round(ks.reduce((s, k) => s + SC_PONTOS[scNivel(k, m[k])], 0) / ks.length);
+  };
+  const frontal = grupo('frontal'),
+    lateral = grupo('lateral');
+  // simetria: diferença entre os dois joelhos de frente
+  const dj = m.joelhoE != null && m.joelhoD != null ? Math.abs(m.joelhoE - m.joelhoD) : null;
+  const simetria = dj == null ? null : Math.round(Math.max(30, Math.min(100, 100 - Math.max(0, dj - 3) * 7)));
+  const partes = [frontal, lateral, simetria].filter((x) => x != null);
+  const total = partes.length ? Math.round(partes.reduce((s, x) => s + x, 0) / partes.length) : null;
+  return { total, frontal, lateral, simetria };
+}
+// achados que pedem exercício, em ordem de importância
+function scAchados(m) {
+  const ruim = (k) => ['atencao', 'fora'].includes(scNivel(k, m[k]));
+  const a = [];
+  if (ruim('cabecaFrente') && m.cabecaFrente > 0) a.push('cabeca');
+  if (ruim('tronco') && m.tronco > 0) a.push('ombroFrente');
+  if (ruim('ombros')) a.push('ombros');
+  if (ruim('pelve') || ruim('desvio')) a.push('pelve');
+  if ((ruim('joelhoE') && m.joelhoE > 0) || (ruim('joelhoD') && m.joelhoD > 0)) a.push('valgo');
+  if (ruim('joelhoLado') && m.joelhoLado > 0) a.push('hiper');
+  if (ruim('quadrilFrente') || (ruim('tronco') && m.tronco < 0)) a.push('sway');
+  return a;
+}
+/* scan:puro:fim */
+
+const SC_FOTO_INFO = {
+  frente: {
+    nome: 'De frente',
+    dica: 'De frente para o celular, olhando para a frente. Pés afastados na largura do quadril, braços soltos ao lado do corpo.',
+  },
+  esq: {
+    nome: 'Lado esquerdo',
+    dica: 'Vire o lado esquerdo do corpo para o celular. Olhe para a frente (não para o celular), braços soltos.',
+  },
+  dir: {
+    nome: 'Lado direito',
+    dica: 'Vire o lado direito do corpo para o celular. Olhe para a frente (não para o celular), braços soltos.',
+  },
+  costas: {
+    nome: 'De costas',
+    dica: 'De costas para o celular, mesma posição da foto de frente. Cabelo preso, se for comprido.',
+  },
+};
+const SC_EXPLICA = {
+  ombros:
+    'Diferença de altura entre os dois ombros. Um pouco de diferença é comum, principalmente no lado do braço dominante.',
+  pelve:
+    'Diferença de altura entre os dois lados do quadril. Pode vir de diferença de força entre os lados, do jeito de ficar em pé ou de diferença no comprimento das pernas.',
+  cabecaLat: 'Quanto a cabeça pende para um dos ombros.',
+  desvio: 'Quanto o tronco fica deslocado para um lado em relação aos pés, em % da largura dos ombros.',
+  joelhoE: 'Alinhamento do joelho esquerdo visto de frente, em pé. Para dentro é o joelho em X; para fora, em O.',
+  joelhoD: 'Alinhamento do joelho direito visto de frente, em pé. Para dentro é o joelho em X; para fora, em O.',
+  cabecaFrente:
+    'Quanto a orelha fica à frente do ombro, visto de lado (média dos dois lados). A cabeça à frente aumenta a carga no pescoço e se associa a dor no pescoço.',
+  tronco:
+    'Quanto o ombro fica à frente (ou atrás) do quadril, visto de lado. Ombro à frente costuma vir junto com costas arredondadas.',
+  quadrilFrente:
+    'Quanto o quadril fica à frente do tornozelo. Um pouco à frente é o normal; muito à frente é a postura de "quadril empurrado", com o tronco jogado para trás.',
+  joelhoLado:
+    'Visto de lado, em pé. Estendido demais (para trás) sobrecarrega a parte de trás do joelho; dobrado pode indicar encurtamento.',
+};
+const SC_NIVEL_TXT = { ok: 'Dentro do comum', atencao: 'Atenção', fora: 'Fora do comum', info: 'Informativo' };
+const SC_COR = { ok: '#22c55e', atencao: '#f59e0b', fora: '#ef4444', info: '#46d6ff' };
+const scFmt = (k, v) => {
+  if (v == null || !isFinite(v)) return '–';
+  const a = f1(Math.abs(v), 1) + SC_REF[k].un;
+  // positivo = lado esquerdo mais alto (na cabeça, orelha esquerda mais alta = cabeça pendendo para a direita)
+  if (k === 'cabecaLat') return Math.abs(v) < 0.5 ? 'Reta' : `${a} para a ${v > 0 ? 'direita' : 'esquerda'}`;
+  if (k === 'ombros' || k === 'pelve')
+    return Math.abs(v) < 0.5 ? 'Nivelado' : `${a}, ${v > 0 ? 'esquerdo mais alto' : 'direito mais alto'}`;
+  if (k === 'desvio') return Math.abs(v) < 1 ? 'Centrado' : `${a} para a ${v > 0 ? 'esquerda' : 'direita'}`;
+  if (k === 'joelhoE' || k === 'joelhoD')
+    return Math.abs(v) < 1 ? 'Alinhado' : `${a} ${v > 0 ? 'para dentro' : 'para fora'}`;
+  if (k === 'cabecaFrente') return `${a} ${v >= 0 ? 'à frente' : 'atrás'}`;
+  if (k === 'tronco') return `${a} ${v >= 0 ? 'ombro à frente' : 'ombro atrás'}`;
+  if (k === 'quadrilFrente') return `${a} ${v >= 0 ? 'à frente' : 'atrás'}`;
+  if (k === 'joelhoLado') return Math.abs(v) < 1 ? 'Reto' : `${a} ${v > 0 ? 'estendido demais' : 'dobrado'}`;
+  return a;
+};
+// exercícios do plano, por achado (o treinador escolhe e edita antes de enviar)
+const SC_EXERCICIOS = {
+  cabeca: {
+    titulo: 'Cabeça à frente',
+    itens: [
+      ['Retração do queixo (queixo para trás, sem olhar para baixo)', '3 × 10, segurando 5 s'],
+      ['Extensão da coluna torácica no rolo de espuma', '2 × 10'],
+      ['Remada com faixa elástica', '3 × 15'],
+    ],
+  },
+  ombroFrente: {
+    titulo: 'Ombros e costas arredondados',
+    itens: [
+      ['Alongamento de peitoral no batente da porta', '3 × 30 s'],
+      ['Y-T-W deitado de bruços', '2 × 8 de cada'],
+      ['Face pull com faixa elástica', '3 × 15'],
+    ],
+  },
+  ombros: {
+    titulo: 'Ombros desnivelados',
+    itens: [
+      ['Remada unilateral com halter, começando pelo lado mais fraco', '3 × 12'],
+      ['Caminhada do fazendeiro com peso em uma mão', '3 × 30 m de cada lado'],
+    ],
+  },
+  pelve: {
+    titulo: 'Quadril desnivelado e tronco para o lado',
+    itens: [
+      ['Prancha lateral', '3 × 30 s de cada lado'],
+      ['Abdução de quadril deitado de lado', '3 × 15 de cada lado'],
+      ['Ponte de glúteo em uma perna', '3 × 10 de cada lado'],
+    ],
+  },
+  valgo: {
+    titulo: 'Joelho para dentro',
+    itens: [
+      ['Agachamento com mini band nos joelhos', '3 × 12'],
+      ['Caminhada lateral com mini band', '3 × 12 passos para cada lado'],
+      ['Descida do degrau em uma perna, devagar, com o joelho alinhado ao pé', '3 × 8 de cada lado'],
+    ],
+  },
+  hiper: {
+    titulo: 'Joelho estendido demais',
+    itens: [
+      ['Stiff com halteres, leve', '3 × 10'],
+      ['Ficar em pé com o joelho destravado (leve dobra), no dia a dia', 'Lembrete'],
+    ],
+  },
+  sway: {
+    titulo: 'Quadril empurrado para a frente',
+    itens: [
+      ['Dead bug', '3 × 8 de cada lado'],
+      ['Prancha frontal', '3 × 30 s'],
+      ['Ponte de glúteo', '3 × 12'],
+    ],
+  },
+};
+const SC_IC =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><circle cx="12" cy="7.5" r="1.6"/><path d="M12 10v5M9 18l3-3 3 3M8.5 11.5h7"/></svg>';
+const SC_RODAPE =
+  '<p class="tiny dim" style="margin-top:14px">Medidas feitas pelo celular a partir de fotos (2D), aproximadas e sensíveis à posição da câmera e da roupa. A postura em pé é um retrato do momento, não um diagnóstico, e sozinha explica pouco das dores nas costas (Swain et al., 2020). Quem interpreta é o seu treinador. Baseado na linha de prumo de Kendall, em Singla e Veqar (2017), Mahmoud et al. (2019) e Sheikhhoseini et al. (2018).</p>';
+
+/* ---------- pontos do corpo numa foto ---------- */
+async function scImagem(arq) {
+  const img = await new Promise((ok, erro) => {
+    const im = new Image();
+    im.onload = () => ok(im);
+    im.onerror = () => erro(new Error('Não foi possível abrir a foto.'));
+    im.src = typeof arq === 'string' ? arq : URL.createObjectURL(arq);
+  });
+  const W = img.naturalWidth,
+    H = img.naturalHeight;
+  const sc = Math.min(1, 1280 / Math.max(W, H));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(W * sc);
+  cv.height = Math.round(H * sc);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return cv;
+}
+async function scDetectar(cv) {
+  const motor = await psMotor();
+  let r = null;
+  try {
+    // foto solta: modo de imagem (no modo de vídeo o motor seguiria a pessoa da foto anterior)
+    await motor.setOptions({ runningMode: 'IMAGE' });
+    r = motor.detect(cv);
+  } finally {
+    await motor.setOptions({ runningMode: 'VIDEO' }).catch(() => {});
+  }
+  const lm = r && r.landmarks && r.landmarks[0];
+  return lm ? { p: lm.map((q) => [q.x * cv.width, q.y * cv.height, q.visibility ?? 1]) } : null;
+}
+/* ---------- foto marcada com as linhas ---------- */
+function scDesenha(cv, f, vista, an) {
+  const W = Math.min(720, cv.width),
+    sc = W / cv.width;
+  const out = document.createElement('canvas');
+  out.width = W;
+  out.height = Math.round(cv.height * sc);
+  const ctx = out.getContext('2d');
+  ctx.drawImage(cv, 0, 0, out.width, out.height);
+  ctx.fillStyle = 'rgba(4,10,24,.28)';
+  ctx.fillRect(0, 0, out.width, out.height);
+  if (!f || !f.p) return out;
+  psEsqueleto(ctx, f.p, sc, null);
+  const pt = (i) => {
+    const p = scPt(f, i, 0.2);
+    return p ? [p[0] * sc, p[1] * sc] : null;
+  };
+  const P = PS_P,
+    m = an.m;
+  const cor = (k) => SC_COR[scNivel(k, m[k])];
+  const branco = 'rgba(255,255,255,.75)';
+  if (vista === 'frente' || vista === 'costas') {
+    const nivel = (a, b, k, rot) => {
+      if (!a || !b || m[k] == null) return;
+      const y = (a[1] + b[1]) / 2;
+      psLinha(ctx, [Math.min(a[0], b[0]) - 50, y], [Math.max(a[0], b[0]) + 50, y], branco, 2, [8, 8]);
+      psLinha(ctx, a, b, cor(k), 6);
+      psEtiqueta(ctx, Math.max(a[0], b[0]) + 20, y - 20, `${rot} ${f1(Math.abs(m[k]), 1)}°`, cor(k));
+    };
+    nivel(pt(P.ombroE), pt(P.ombroD), 'ombros', 'Ombros');
+    nivel(pt(P.quadrilE), pt(P.quadrilD), 'pelve', 'Quadril');
+    // linha de prumo: do meio dos tornozelos para cima
+    const mt = scMeio(pt(P.tornE), pt(P.tornD)),
+      mo = scMeio(pt(P.ombroE), pt(P.ombroD));
+    if (mt && mo) {
+      psLinha(ctx, [mt[0], mt[1] + 20], [mt[0], 20], 'rgba(70,214,255,.9)', 2, [10, 8]);
+      ctx.fillStyle = cor('desvio');
+      ctx.beginPath();
+      ctx.arc(mo[0], mo[1], 9, 0, 7);
+      ctx.fill();
+    }
+    if (vista === 'frente')
+      [
+        [P.quadrilE, P.joelhoE, P.tornE],
+        [P.quadrilD, P.joelhoD, P.tornD],
+      ].forEach(([qi, ji, ti]) => {
+        const q = pt(qi),
+          j = pt(ji),
+          t = pt(ti);
+        const meio = scMeio(pt(P.quadrilE), pt(P.quadrilD));
+        if (!q || !j || !t || !meio) return;
+        const k = q[0] > meio[0] ? 'joelhoE' : 'joelhoD';
+        if (m[k] == null) return;
+        psLinha(ctx, q, j, cor(k), 5);
+        psLinha(ctx, j, t, cor(k), 5);
+        psEtiqueta(ctx, j[0] + (j[0] > meio[0] ? 16 : -150), j[1] - 20, `Joelho ${f1(Math.abs(m[k]), 0)}°`, cor(k));
+      });
+  } else {
+    const orelha = scMeio(pt(SC_ORELHA.E), pt(SC_ORELHA.D)),
+      ombro = scMeio(pt(P.ombroE), pt(P.ombroD)),
+      quadril = scMeio(pt(P.quadrilE), pt(P.quadrilD)),
+      joelho = scMeio(pt(P.joelhoE), pt(P.joelhoD)),
+      torn = scMeio(pt(P.tornE), pt(P.tornD));
+    const por = an.por[vista] || {};
+    if (torn) psLinha(ctx, [torn[0], torn[1] + 20], [torn[0], 20], 'rgba(70,214,255,.9)', 2, [10, 8]);
+    const seg = (a, b, k) => a && b && psLinha(ctx, a, b, SC_COR[scNivel(k, por[k])], 6);
+    seg(ombro, orelha, 'cabecaFrente');
+    seg(quadril, ombro, 'tronco');
+    seg(joelho, quadril, 'joelhoLado');
+    seg(torn, joelho, 'joelhoLado');
+    [orelha, ombro, quadril, joelho, torn].forEach((p) => {
+      if (!p) return;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 8, 0, 7);
+      ctx.fill();
+    });
+    const lado = por.dir > 0 ? 18 : -210;
+    if (orelha && por.cabecaFrente != null)
+      psEtiqueta(
+        ctx,
+        orelha[0] + lado,
+        orelha[1] - 50,
+        `Cabeça ${f1(por.cabecaFrente, 0)}°`,
+        SC_COR[scNivel('cabecaFrente', por.cabecaFrente)],
+      );
+    if (ombro && por.tronco != null)
+      psEtiqueta(
+        ctx,
+        ombro[0] + lado,
+        ombro[1] + 10,
+        `Tronco ${f1(por.tronco, 0)}°`,
+        SC_COR[scNivel('tronco', por.tronco)],
+      );
+  }
+  return out;
+}
+const scBlob = (cv) => new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.85));
+
+/* ---------- câmera com temporizador e nível ---------- */
+async function scCamera(vista) {
+  return new Promise((pronto) => {
+    const ov = document.createElement('div');
+    ov.className = 'sc-cam';
+    ov.innerHTML = `<video playsinline muted autoplay></video><div class="sc-cam-guia"><i></i></div>
+      <div class="sc-cam-topo"><b>${SC_FOTO_INFO[vista].nome}</b><span id="sc-nivel">Deixe o celular em pé, apoiado</span></div>
+      <div class="sc-cam-cont" id="sc-cont"></div>
+      <div class="sc-cam-base"><button type="button" class="btn ghost" id="sc-c-x">Cancelar</button>
+        <div class="seg" id="sc-c-t" style="grid-template-columns:1fr 1fr 1fr"><button type="button" data-s="0">Agora</button><button type="button" data-s="5">5 s</button><button type="button" data-s="10" class="on">10 s</button></div>
+        <button type="button" class="btn" id="sc-c-ok">${I.cam} Tirar</button></div>`;
+    document.body.appendChild(ov);
+    const v = ov.querySelector('video');
+    let stream = null,
+      seg = 10,
+      timer = null;
+    const fim = (r) => {
+      clearInterval(timer);
+      window.removeEventListener('deviceorientation', nivel);
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      ov.remove();
+      pronto(r);
+    };
+    const nivel = (e) => {
+      const el = document.getElementById('sc-nivel');
+      if (!el || e.gamma == null) return;
+      // celular em pé: gamma é o quanto ele gira para os lados; beta perto de 90 é em pé
+      const g = Math.round(e.gamma),
+        b = Math.round(e.beta);
+      const torto = Math.abs(g) > 2 || Math.abs(b - 90) > 8;
+      el.textContent = torto ? `Endireite o celular (${Math.abs(g)}° de lado)` : 'Celular reto';
+      el.style.color = torto ? '#f59e0b' : '#22c55e';
+    };
+    window.addEventListener('deviceorientation', nivel);
+    navigator.mediaDevices
+      .getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false,
+      })
+      .then((s) => {
+        stream = s;
+        v.srcObject = s;
+      })
+      .catch(() => {
+        toast('Não foi possível abrir a câmera. Use a opção de foto da galeria.', true);
+        fim(null);
+      });
+    ov.querySelector('#sc-c-t').onclick = (e) => {
+      const b = e.target.closest('[data-s]');
+      if (!b) return;
+      seg = +b.dataset.s;
+      ov.querySelectorAll('#sc-c-t button').forEach((x) => x.classList.toggle('on', x === b));
+    };
+    ov.querySelector('#sc-c-x').onclick = () => fim(null);
+    ov.querySelector('#sc-c-ok').onclick = (e) => {
+      e.currentTarget.disabled = true;
+      const cont = document.getElementById('sc-cont');
+      let n = seg;
+      const bip = () => {
+        try {
+          const ac = new (window.AudioContext || window.webkitAudioContext)();
+          const o = ac.createOscillator();
+          o.frequency.value = n ? 880 : 1320;
+          o.connect(ac.destination);
+          o.start();
+          o.stop(ac.currentTime + 0.12);
+        } catch {}
+      };
+      const tirar = () => {
+        const cv = document.createElement('canvas');
+        cv.width = v.videoWidth;
+        cv.height = v.videoHeight;
+        cv.getContext('2d').drawImage(v, 0, 0);
+        cv.toBlob((b) => fim(b), 'image/jpeg', 0.92);
+      };
+      if (!n) return tirar();
+      cont.textContent = n;
+      bip();
+      timer = setInterval(() => {
+        n--;
+        cont.textContent = n || '';
+        bip();
+        if (n <= 0) {
+          clearInterval(timer);
+          tirar();
+        }
+      }, 1000);
+    };
+    // iPhone pede permissão para ler o nível
+    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission)
+      DeviceOrientationEvent.requestPermission().catch(() => {});
+  });
+}
+
+/* ---------- telas ---------- */
+async function scListar(alunoId) {
+  const { data } = await sb
+    .from('nx_scan')
+    .select('*')
+    .eq('aluno_id', alunoId)
+    .order('criado_em', { ascending: false })
+    .limit(40);
+  return data || [];
+}
+async function scUrls(x) {
+  const urls = {};
+  await Promise.all(
+    (x.fotos || []).map(async (q) => {
+      const { data } = await sb.storage.from('nx-fotos').createSignedUrl(q.path, 3600);
+      if (data && data.signedUrl) urls[q.path] = data.signedUrl;
+    }),
+  );
+  return urls;
+}
+// composição corporal da última avaliação física (o scan não estima gordura nem músculo por foto)
+async function scComposicao(alunoId) {
+  try {
+    const { data } = await sb
+      .from('nx_avaliacoes')
+      .select('*')
+      .eq('aluno_id', alunoId)
+      .order('data', { ascending: false })
+      .limit(1);
+    const a = data && data[0];
+    if (!a) return null;
+    const r = calcAval(a);
+    return {
+      data: a.data,
+      peso: num(a.peso),
+      gordura: r.gordura ?? null,
+      magra: r.massa_magra ?? null,
+      musculo: r.massa_muscular ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+function scAnel(n, tam = 132) {
+  const r = tam / 2 - 9,
+    c = 2 * Math.PI * r;
+  const cor = n == null ? '#46d6ff' : n >= 80 ? '#22c55e' : n >= 60 ? '#f59e0b' : '#ef4444';
+  return `<svg class="sc-anel" viewBox="0 0 ${tam} ${tam}" width="${tam}" height="${tam}"><circle cx="${tam / 2}" cy="${tam / 2}" r="${r}" fill="none" stroke="rgba(148,163,184,.22)" stroke-width="10"/>
+    <circle cx="${tam / 2}" cy="${tam / 2}" r="${r}" fill="none" stroke="${cor}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${n == null ? c : c * (1 - n / 100)}" transform="rotate(-90 ${tam / 2} ${tam / 2})"/>
+    <text x="50%" y="50%" text-anchor="middle" dominant-baseline="central" fill="currentColor" font-size="${tam * 0.3}" font-weight="800">${n == null ? '–' : n}</text></svg>`;
+}
+function scNotaHTML(x, ant) {
+  const p = x.pontuacao || {};
+  const barra = (rot, v) =>
+    v == null
+      ? ''
+      : `<div class="sc-sub"><div class="row between"><span>${rot}</span><b>${v}</b></div><div class="sc-barra"><i style="width:${v}%;background:${v >= 80 ? '#22c55e' : v >= 60 ? '#f59e0b' : '#ef4444'}"></i></div></div>`;
+  const dif =
+    ant && ant.pontuacao && ant.pontuacao.total != null && p.total != null ? p.total - ant.pontuacao.total : null;
+  return `<div class="card sc-nota"><div class="sc-nota-l">${scAnel(p.total)}<span class="tiny dim">Nota da postura</span>${dif != null ? `<span class="small" style="color:${dif >= 0 ? '#22c55e' : '#f59e0b'}">${dif >= 0 ? '+' : ''}${dif} desde ${fmtDia(ant.criado_em)}</span>` : ''}</div>
+    <div class="sc-nota-r">${barra('Frente e costas', p.frontal)}${barra('De lado', p.lateral)}${barra('Simetria dos joelhos', p.simetria)}</div></div>`;
+}
+function scMedidasHTML(x) {
+  const m = x.metricas || {};
+  const linha = (k) => {
+    if (m[k] == null) return '';
+    const n = scNivel(k, m[k]);
+    return `<div class="card mv-med"><div class="row between" style="gap:8px"><b>${SC_REF[k].nome}</b><span class="mv-niv ${n}">${SC_NIVEL_TXT[n]}</span></div>
+      <div class="mv-val">${scFmt(k, m[k])}</div><p class="small muted">${SC_EXPLICA[k]}</p></div>`;
+  };
+  const fr = SC_ORDEM.filter((k) => SC_REF[k].grupo === 'frontal')
+    .map(linha)
+    .join('');
+  const la = SC_ORDEM.filter((k) => SC_REF[k].grupo === 'lateral')
+    .map(linha)
+    .join('');
+  return `${fr ? `<p class="eyebrow" style="margin-top:18px">De frente e de costas</p><div class="stack" style="margin-top:8px">${fr}</div>` : ''}
+    ${la ? `<p class="eyebrow" style="margin-top:18px">De lado</p><div class="stack" style="margin-top:8px">${la}</div>` : ''}`;
+}
+function scFotosHTML(x, urls) {
+  const fs = (x.fotos || []).filter((q) => urls[q.path] || q.src);
+  if (!fs.length) return '';
+  return `<div class="sc-fotos">${fs.map((q) => `<figure class="mv-quadro"><img src="${q.src || urls[q.path]}" alt=""><figcaption>${esc((SC_FOTO_INFO[q.vista] || {}).nome || '')}</figcaption></figure>`).join('')}</div>`;
+}
+function scCompHTML(c) {
+  if (!c || (c.gordura == null && c.magra == null)) return '';
+  const it = (rot, v) => (v == null ? '' : `<div><b>${v}</b><span class="tiny dim">${rot}</span></div>`);
+  return `<div class="card sc-comp"><span class="eyebrow">Composição corporal · avaliação de ${fmtDia(c.data)}</span><div class="sc-comp-g">
+    ${it('Gordura', c.gordura != null ? f1(c.gordura, 1) + '%' : null)}${it('Massa magra', c.magra != null ? f1(c.magra, 1) + ' kg' : null)}${it('Músculo', c.musculo != null ? f1(c.musculo, 1) + ' kg' : null)}${it('Peso', c.peso != null ? f1(c.peso, 1) + ' kg' : null)}</div>
+    <p class="tiny dim" style="margin-top:6px">Gordura e músculo vêm da avaliação física com o treinador. Foto de celular não mede isso com precisão.</p></div>`;
+}
+function scPlanoHTML(pl) {
+  if (!pl || !pl.length) return '';
+  return `<p class="eyebrow" style="margin-top:18px">Seu plano</p><div class="stack" style="margin-top:8px">${pl
+    .map(
+      (g) =>
+        `<div class="card"><b>${esc(g.titulo)}</b><ul class="sc-plano">${g.itens.map((i) => `<li><span>${esc(i[0])}</span><small>${esc(i[1])}</small></li>`).join('')}</ul></div>`,
+    )
+    .join('')}</div>`;
+}
+
+async function viewScan(sub) {
+  loading();
+  dockAluno();
+  if (sub === 'nova') return scNova(S.user.id, '#/scan');
+  const lista = await scListar(S.user.id);
+  if (sub) {
+    const x = lista.find((y) => y.id === sub);
+    const topo = `<a class="back" href="#/scan">${I.back} Scan corporal</a>`;
+    if (!x) return ($app.innerHTML = `${topo}<p class="muted">Scan não encontrado.</p>`);
+    const cab = `${topo}<p class="eyebrow">${fmtDia(x.criado_em)}</p><h1 class="h1">Scan corporal</h1>`;
+    if (!x.enviado_em)
+      return ($app.innerHTML = `${cab}<div class="card ps-rel"><span class="eyebrow">Com o seu treinador</span><p style="margin-top:6px">Seu treinador está conferindo as fotos e montando o seu plano. Você recebe uma notificação quando chegar.</p></div>`);
+    const ant = lista.find((y) => y.enviado_em && y.criado_em < x.criado_em);
+    const [urls, comp] = await Promise.all([scUrls(x), scComposicao(S.user.id)]);
+    $app.innerHTML = `${cab}${scNotaHTML(x, ant)}
+      ${x.comentario ? `<div class="card ps-rel pronto"><span class="eyebrow">O que o seu treinador viu</span><p style="margin-top:8px;white-space:pre-line">${esc(x.comentario)}</p></div>` : ''}
+      ${scPlanoHTML(x.plano)}
+      ${x.proximo_em ? `<div class="card" style="margin-top:12px"><span class="eyebrow">Próximo scan</span><p style="margin-top:4px"><b>${fmtDia(x.proximo_em)}</b>. Repita com a mesma roupa, no mesmo lugar e na mesma hora do dia para comparar.</p></div>` : ''}
+      ${scFotosHTML(x, urls)}${scCompHTML(comp)}${scMedidasHTML(x)}${SC_RODAPE}`;
+    if (!x.visto_em)
+      sb.rpc('nx_scan_visto', { p_id: x.id }).then(
+        () => {},
+        () => {},
+      );
+    return;
+  }
+  const ult = lista.find((y) => y.enviado_em);
+  $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a><p class="eyebrow">Avaliações</p><h1 class="h1">Scan corporal</h1>
+    <p class="muted" style="margin-top:6px">Quatro fotos de corpo inteiro e o app mede a sua postura: ombros, quadril, joelhos, cabeça e tronco. O resultado vai para o seu treinador, que manda de volta a análise e o plano de exercícios.</p>
+    ${
+      ult
+        ? scNotaHTML(
+            ult,
+            lista.find((y) => y.enviado_em && y.criado_em < ult.criado_em),
+          )
+        : ''
+    }
+    ${ult && ult.proximo_em ? `<p class="small muted" style="margin-top:8px">Próximo scan: ${fmtDia(ult.proximo_em)}</p>` : ''}
+    <a class="btn block" href="#/scan/nova" style="margin-top:14px">${I.cam} Fazer um scan</a>
+    ${scListaHTML(lista, '#/scan/')}`;
+}
+function scListaHTML(lista, base) {
+  if (!lista.length) return '';
+  return `<p class="sec-lbl" style="margin-top:20px">${S.staff ? 'Scans' : 'Seus scans'}</p><div class="stack">${lista
+    .map((x) => {
+      const n = (x.pontuacao || {}).total;
+      const sub = !S.staff
+        ? x.enviado_em
+          ? 'Resultado do treinador'
+          : 'Com o treinador'
+        : x.enviado_em
+          ? 'Enviado ao aluno'
+          : 'Esperando a sua análise';
+      const tag = x.enviado_em
+        ? `<span class="tag ok">${!S.staff && !x.visto_em ? 'Novo' : 'Enviado'}</span>`
+        : `<span class="tag">${S.staff ? 'A enviar' : 'Aguardando'}</span>`;
+      return `<a class="list-item" href="${base}${x.id}" style="color:inherit"><span class="ativ-ic">${SC_IC}</span><div class="grow"><b>Scan corporal${S.staff || x.enviado_em ? ` · nota ${n ?? '–'}` : ''}</b><div class="small muted">${fmtDia(x.criado_em)} · ${sub}</div></div>${tag}${I.chev}</a>`;
+    })
+    .join('')}</div>`;
+}
+
+/* ---------- novo scan (aluno ou treinador) ---------- */
+async function scNova(alunoId, voltar, nomeAluno) {
+  const st = { i: 0, fotos: {}, cv: {}, det: {} };
+  const topo = `<a class="back" href="${voltar}">${I.back} Scan corporal</a><p class="eyebrow">Novo scan${nomeAluno ? ' · ' + esc(firstName(nomeAluno)) : ''}</p>`;
+  const inicio = () => {
+    $app.innerHTML = `${topo}<h1 class="h1">Antes de começar</h1>
+      <ol class="ps-dicas">
+        <li>Roupa justa: top ou camiseta justa e short ou legging. Roupa larga esconde ombro, quadril e joelho.</li>
+        <li>Pés descalços, afastados na largura do quadril. Fique em pé do seu jeito normal, sem se arrumar.</li>
+        <li>Celular em pé, apoiado (numa estante ou cadeira), na altura do umbigo, a uns 2,5 a 3 metros.</li>
+        <li>Parede lisa atrás e boa luz. O corpo inteiro na foto, da cabeça aos pés.</li>
+        <li>Sozinho, use o temporizador. Com alguém, ela tira a foto sem mexer o celular de lugar.</li>
+      </ol>
+      <p class="small muted" style="margin-top:10px">São 4 fotos: frente, lado esquerdo, lado direito e costas. As fotos ficam guardadas só para você e a equipe.</p>
+      <button class="btn block" id="sc-com" style="margin-top:14px">Começar</button>`;
+    document.getElementById('sc-com').onclick = () => foto(0);
+    window.scrollTo(0, 0);
+  };
+  const foto = (i) => {
+    st.i = i;
+    const v = SC_FOTOS[i],
+      info = SC_FOTO_INFO[v];
+    $app.innerHTML = `${topo}<div class="sc-passos">${SC_FOTOS.map((k, j) => `<i class="${st.fotos[k] ? 'ok' : j === i ? 'on' : ''}"></i>`).join('')}</div>
+      <h1 class="h1">${i + 1} de 4 · ${info.nome}</h1>
+      <p class="muted" style="margin-top:6px">${info.dica}</p>
+      <div class="sc-silh sc-silh-${v}"></div>
+      <input type="file" accept="image/*" id="sc-arq" hidden>
+      <div class="ps-envio" style="margin-top:14px">
+        <button type="button" class="ps-op" id="sc-b-cam"><span class="ps-op-ic">${I.cam}</span><b>Câmera com temporizador</b><small>Com aviso de celular reto</small></button>
+        <button type="button" class="ps-op" id="sc-b-arq"><span class="ps-op-ic">${PS_UP_IC}</span><b>Foto da galeria</b><small>Ou tirada por outra pessoa</small></button>
+      </div>
+      ${i > 0 ? '<button class="link-btn small" id="sc-volta" style="margin-top:12px">Voltar à foto anterior</button>' : ''}`;
+    let ocupado = false;
+    const usar = async (blob) => {
+      if (!blob || ocupado) return;
+      ocupado = true;
+      $app.querySelector('.ps-envio').innerHTML =
+        '<div class="card ps-prog"><p class="ps-pct">Procurando os pontos do corpo…</p><p class="tiny dim" id="sc-et">Na primeira vez, o celular baixa o modelo. Deixe esta tela aberta.</p></div>';
+      try {
+        await psMotor();
+        const cv = await scImagem(blob);
+        const det = await scDetectar(cv);
+        const vis = det ? (v === 'frente' || v === 'costas' ? scFrontal(det, v).vis : scLateral(det).vis) : 0;
+        if (vis < 0.6) {
+          toast('O app não achou o corpo inteiro nesta foto. Confira as dicas e tire de novo.', true);
+          return foto(i);
+        }
+        st.fotos[v] = det;
+        st.cv[v] = cv;
+        if (i < 3) foto(i + 1);
+        else analisar();
+      } catch (e) {
+        console.error(e);
+        if (typeof reportarErro === 'function') reportarErro(e, 'scan corporal');
+        toast('Não foi possível analisar a foto neste aparelho. Verifique a internet e tente de novo.', true);
+        foto(i);
+      }
+    };
+    const arq = document.getElementById('sc-arq');
+    document.getElementById('sc-b-arq').onclick = () => arq.click();
+    arq.onchange = () => usar(arq.files && arq.files[0]);
+    document.getElementById('sc-b-cam').onclick = async () => usar(await scCamera(v));
+    const vb = document.getElementById('sc-volta');
+    if (vb) vb.onclick = () => foto(i - 1);
+    window.scrollTo(0, 0);
+  };
+  const analisar = async () => {
+    const an = scAnalisar(st.fotos);
+    const notas = scNotas(an.m);
+    const quadros = SC_FOTOS.map((v) => ({ vista: v, cv: scDesenha(st.cv[v], st.fotos[v], v, an) }));
+    const x = {
+      metricas: an.m,
+      pontuacao: notas,
+      fotos: quadros.map((q) => ({ vista: q.vista, src: q.cv.toDataURL('image/jpeg', 0.8) })),
+    };
+    $app.innerHTML = `${topo}<h1 class="h1">Scan pronto</h1>
+      ${an.avisos.length ? `<div class="card" style="margin-top:10px;border-color:rgba(214,120,0,.35)">${an.avisos.map((a) => `<p class="small">${esc(a)}</p>`).join('')}</div>` : ''}
+      ${S.staff ? scNotaHTML(x) + scFotosHTML(x, {}) + scMedidasHTML(x) : `<div class="card ps-rel" style="margin-top:12px"><span class="eyebrow">Pronto para enviar</span><p style="margin-top:6px">O app mediu as 4 fotos. Envie para o seu treinador: a nota, a análise e o plano de exercícios chegam aqui depois que ele conferir.</p></div>${scFotosHTML(x, {})}`}
+      <button class="btn block" id="sc-salvar" style="margin-top:14px">${S.staff ? 'Salvar na ficha do aluno' : 'Enviar ao treinador'}</button>
+      <button class="link-btn small" id="sc-refazer" style="margin-top:10px">Tirar as fotos de novo</button>${S.staff ? SC_RODAPE : ''}`;
+    document.getElementById('sc-refazer').onclick = () => {
+      st.fotos = {};
+      st.cv = {};
+      foto(0);
+    };
+    document.getElementById('sc-salvar').onclick = async (e) => {
+      const bt = e.currentTarget;
+      bt.disabled = true;
+      bt.textContent = 'Enviando…';
+      try {
+        const id = crypto.randomUUID();
+        const fotos = [];
+        for (const q of quadros) {
+          const path = `${S.org.id}/${alunoId}/scan/${id}-${q.vista}.jpg`;
+          const up = await sb.storage.from('nx-fotos').upload(path, await scBlob(q.cv), { contentType: 'image/jpeg' });
+          if (up.error) throw up.error;
+          fotos.push({ vista: q.vista, path });
+        }
+        const pontos = {};
+        SC_FOTOS.forEach(
+          (v) => (pontos[v] = (st.fotos[v].p || []).map((p) => p.map((n) => Math.round(n * 100) / 100))),
+        );
+        const { error } = await sb.from('nx_scan').insert({
+          id,
+          org_id: S.org.id,
+          aluno_id: alunoId,
+          metricas: an.m,
+          pontuacao: notas,
+          fotos,
+          qualidade: { avisos: an.avisos, cam: an.cam, por: an.por, pontos },
+        });
+        if (error) throw error;
+        if (!S.staff) notificar('scan_novo', id);
+        toast(S.staff ? 'Salvo na ficha do aluno.' : 'Enviado! Seu treinador vai analisar.');
+        location.hash = voltar + '/' + id;
+      } catch (err) {
+        console.error(err);
+        if (typeof reportarErro === 'function') reportarErro(err, 'scan corporal');
+        bt.disabled = false;
+        bt.textContent = S.staff ? 'Salvar na ficha do aluno' : 'Enviar ao treinador';
+        toast('Não foi possível enviar. Verifique a internet e tente de novo.', true);
+      }
+    };
+    window.scrollTo(0, 0);
+  };
+  inicio();
+}
+
+/* ---------- ficha do aluno (treinador) ---------- */
+async function scTreinador(box, m, sub) {
+  const alunoId = m.user_id;
+  const base = `#/aluno/${alunoId}/scan`;
+  if (sub === 'nova') return scNova(alunoId, base, m.nome);
+  const lista = await scListar(alunoId);
+  if (!sub) {
+    box.innerHTML = `<p class="small muted">Quatro fotos de corpo inteiro (frente, lados e costas): o app mede a postura e dá uma nota de 0 a 100. O aluno faz em Mais › Scan corporal, ou você tira aqui.</p>
+      <a class="btn block" href="${base}/nova" style="margin-top:12px">${I.cam} Novo scan</a>${scListaHTML(lista, base + '/')}`;
+    return;
+  }
+  const x = lista.find((y) => y.id === sub);
+  if (!x) return (box.innerHTML = '<p class="muted">Scan não encontrado.</p>');
+  const ant = lista.find((y) => y.criado_em < x.criado_em);
+  const [urls, comp] = await Promise.all([scUrls(x), scComposicao(alunoId)]);
+  const achados = scAchados(x.metricas || {});
+  const escolhidos = x.plano ? new Set(x.plano.map((g) => g.chave)) : new Set(achados);
+  const prox = x.proximo_em || new Date(Date.now() + 28 * 864e5).toISOString().slice(0, 10);
+  const av = (x.qualidade && x.qualidade.avisos) || [];
+  box.innerHTML = `<a class="back" href="${base}">${I.back} Scan corporal</a><p class="eyebrow">${fmtDia(x.criado_em)}</p><h2 class="h2">Scan corporal</h2>
+    ${av.length ? `<div class="card" style="margin-top:10px;border-color:rgba(214,120,0,.35)">${av.map((a) => `<p class="small">${esc(a)}</p>`).join('')}</div>` : ''}
+    ${scNotaHTML(x, ant)}${scFotosHTML(x, urls)}${scCompHTML(comp)}${scMedidasHTML(x)}
+    <div class="card" style="margin-top:14px"><span class="eyebrow">Plano de exercícios</span>
+      <p class="tiny dim" style="margin-top:4px">${achados.length ? 'Marcados pelo que o scan achou. Tire ou acrescente.' : 'O scan não achou nada fora do comum. Marque se quiser mandar algum.'}</p>
+      <div class="stack" id="sc-pl" style="margin-top:8px">${Object.entries(SC_EXERCICIOS)
+        .map(
+          ([k, g]) =>
+            `<label class="sc-pl-it"><input type="checkbox" value="${k}" ${escolhidos.has(k) ? 'checked' : ''}><div><b>${g.titulo}</b><div class="tiny dim">${g.itens.map((i) => esc(i[0])).join(' · ')}</div></div></label>`,
+        )
+        .join('')}</div>
+      <label class="field" style="margin-top:12px"><span>Próximo scan</span><input type="date" class="input" id="sc-prox" value="${prox}"></label>
+    </div>
+    <div class="card" style="margin-top:12px"><span class="eyebrow">O que você viu</span>
+      <textarea class="textarea" id="sc-com" rows="6" style="margin-top:8px" placeholder="O que o aluno deve saber e o que vai mudar no treino.">${esc(x.comentario || scSugestao(x, m.nome, ant))}</textarea>
+      <button class="btn block" id="sc-enviar" style="margin-top:10px">${x.enviado_em ? 'Reenviar ao aluno' : 'Enviar ao aluno'}</button>
+      ${x.enviado_em ? `<p class="tiny dim" style="margin-top:6px">Enviado em ${fmtDia(x.enviado_em)} às ${fmtHora(x.enviado_em)}.</p>` : '<p class="tiny dim" style="margin-top:6px">O app sugeriu um texto a partir das medidas. Edite do seu jeito: o aluno só vê depois que você enviar.</p>'}
+    </div>${SC_RODAPE}`;
+  document.getElementById('sc-enviar').onclick = async (e) => {
+    const bt = e.currentTarget;
+    bt.disabled = true;
+    const plano = [...document.querySelectorAll('#sc-pl input:checked')].map((c) => ({
+      chave: c.value,
+      ...SC_EXERCICIOS[c.value],
+    }));
+    const { error } = await sb
+      .from('nx_scan')
+      .update({
+        comentario: document.getElementById('sc-com').value.trim() || null,
+        plano,
+        proximo_em: document.getElementById('sc-prox').value || null,
+        enviado_em: new Date().toISOString(),
+        visto_em: null,
+      })
+      .eq('id', x.id);
+    bt.disabled = false;
+    if (error) return toast('Não foi possível enviar.', true);
+    notificar('scan', x.id);
+    toast('Enviado. O aluno foi avisado.');
+    scTreinador(box, m, sub);
+  };
+}
+function scSugestao(x, nome, ant) {
+  const m = x.metricas || {};
+  const n = firstName(nome || '');
+  const p = x.pontuacao || {};
+  const ruins = SC_ORDEM.filter((k) => ['atencao', 'fora'].includes(scNivel(k, m[k]))).map(
+    (k) => `${SC_REF[k].nome.toLowerCase()} (${scFmt(k, m[k])})`,
+  );
+  const evo =
+    ant && ant.pontuacao && ant.pontuacao.total != null && p.total != null
+      ? ` A nota foi de ${ant.pontuacao.total} para ${p.total} desde o último scan.`
+      : '';
+  if (!ruins.length)
+    return `${n ? n + ', a' : 'A'} sua postura ficou dentro do comum em todas as medidas (nota ${p.total ?? '–'}).${evo} Vamos manter o trabalho de força para continuar assim.`;
+  return `${n ? n + ', o' : 'O'} seu scan mostrou ${ruins.join(', ')}.${evo} Coloquei no plano os exercícios para isso, e daqui a umas 4 semanas repetimos o scan para comparar.`;
+}

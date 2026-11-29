@@ -8,6 +8,7 @@ const aveNorm = (t) =>
 const AVE_TIPOS = {
   passada: { t: 'Análise da corrida', ic: () => PS_IC },
   movimento: { t: 'Avaliação do movimento', ic: () => MV_IC },
+  scan: { t: 'Scan corporal', ic: () => SC_IC },
   fisica: { t: 'Avaliação física', ic: () => I.check },
   postural: { t: 'Avaliação postural', ic: () => I.cam },
 };
@@ -16,7 +17,7 @@ async function viewAvaliacoesEquipe(filtro) {
   const st = S.cache.ave || (S.cache.ave = { f: 'todas', busca: '' });
   if (filtro) st.f = filtro;
   const org = S.org.id;
-  const [mem, eq, pa, mv, av, po] = await Promise.all([
+  const [mem, eq, pa, mv, av, po, scn] = await Promise.all([
     sb
       .from('nx_membros')
       .select('user_id,nome,foto_url,ativo,treinador_id,treinador_forca_id,treinador_corrida_id')
@@ -46,6 +47,12 @@ async function viewAvaliacoesEquipe(filtro) {
       .select('id,aluno_id,data,criado_em')
       .eq('org_id', org)
       .order('data', { ascending: false })
+      .limit(300),
+    sb
+      .from('nx_scan')
+      .select('id,aluno_id,criado_em,pontuacao,enviado_em,visto_em')
+      .eq('org_id', org)
+      .order('criado_em', { ascending: false })
       .limit(300),
   ]);
   // só os alunos deste treinador (responsável, força ou corrida)
@@ -87,6 +94,18 @@ async function viewAvaliacoesEquipe(filtro) {
         st: x.enviado_em ? (x.visto_em ? 'Visto pelo aluno' : 'Enviado ao aluno') : esperando(quemForca(x.aluno_id)),
         href: `#/aluno/${x.aluno_id}/movimento/${x.id}`,
       });
+  for (const x of scn.data || [])
+    if (meus.has(x.aluno_id))
+      itens.push({
+        tipo: 'scan',
+        aluno: x.aluno_id,
+        quando: x.criado_em,
+        sub: `Postura em 4 fotos · nota ${(x.pontuacao || {}).total ?? '–'}`,
+        pend: !x.enviado_em,
+        quem: quemForca(x.aluno_id),
+        st: x.enviado_em ? (x.visto_em ? 'Visto pelo aluno' : 'Enviado ao aluno') : esperando(quemForca(x.aluno_id)),
+        href: `#/aluno/${x.aluno_id}/scan/${x.id}`,
+      });
   for (const x of av.data || [])
     if (meus.has(x.aluno_id))
       itens.push({
@@ -126,6 +145,7 @@ async function viewAvaliacoesEquipe(filtro) {
     ...outros.map((q) => ['q:' + q, esperando(q), itens.filter((x) => x.pend && x.quem === q).length]),
     ['passada', 'Corrida', conta('passada')],
     ['movimento', 'Movimento', conta('movimento')],
+    ['scan', 'Scan', conta('scan')],
     ['fisica', 'Física', conta('fisica')],
     ['postural', 'Postural', conta('postural')],
   ];

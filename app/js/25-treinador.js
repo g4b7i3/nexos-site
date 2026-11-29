@@ -725,7 +725,7 @@ async function staffAluno(alunoId, aba, extra) {
         ? ['forca', 'corrida', 'historico', 'cargas', 'tenis']
         : ['corrida', 'forca', 'historico', 'cargas', 'tenis'],
     ],
-    ['Resultados', ['dossie', 'relmes', 'avaliacoes', 'passada', 'movimento', 'fotos']],
+    ['Resultados', ['dossie', 'relmes', 'avaliacoes', 'passada', 'movimento', 'scan', 'fotos']],
     ['Saúde', ['saude', 'energia', 'relogio']],
     ['Contato e cadastro', ['entrevista', 'conversa', 'dados']],
   ];
@@ -743,6 +743,7 @@ async function staffAluno(alunoId, aba, extra) {
     ['avaliacoes', 'Avaliações', I.check, 'Composição corporal e relatórios', true],
     ['passada', 'Análise biomecânica da corrida', PS_IC, 'Vídeo da corrida: passada, joelho, tronco e quadril', fC],
     ['movimento', 'Avaliação do movimento', MV_IC, 'Agachamento, salto e tornozelo por vídeo', true],
+    ['scan', 'Scan corporal', SC_IC, 'Postura em 4 fotos, nota e plano', true],
     ['fotos', 'Fotos e postura', I.cam, 'Progresso visual', true],
     ['saude', 'Saúde', I.bell, anamnese && anamnese.parq_positivo ? 'PAR-Q com “sim”' : 'Anamnese e PAR-Q', true],
     [
@@ -950,6 +951,8 @@ async function staffAluno(alunoId, aba, extra) {
     corpo = '<div id="passada-box" class="stack"></div>';
   } else if (aba === 'movimento') {
     corpo = '<div id="movimento-box" class="stack"></div>';
+  } else if (aba === 'scan') {
+    corpo = '<div id="scan-box" class="stack"></div>';
   } else if (aba === 'tenis') {
     corpo = '<div id="tenis-box" class="stack"></div>';
   } else if (aba === 'energia') {
@@ -1068,6 +1071,7 @@ async function staffAluno(alunoId, aba, extra) {
   if (aba === 'energia') viewSaudeAtleta(document.getElementById('saude-at'), m).catch((e) => console.error(e));
   if (aba === 'passada') psTreinador(document.getElementById('passada-box'), m, extra).catch((e) => console.error(e));
   if (aba === 'tenis') tnPainel(document.getElementById('tenis-box'), alunoId, true).catch((e) => console.error(e));
+  if (aba === 'scan') scTreinador(document.getElementById('scan-box'), m, extra).catch((e) => console.error(e));
   if (aba === 'movimento')
     mvTreinador(document.getElementById('movimento-box'), m, extra).catch((e) => console.error(e));
   if (aba === 'relogio')

@@ -909,6 +909,7 @@ function alunoMais() {
       ${it('#/historico/fotos', I.cam, 'Fotos de evolução', 'Antes e depois, avaliação postural')}
       ${fC ? it('#/historico/previsoes', I.hist, 'Testes e previsões', 'Tempos estimados e zonas de treino') : ''}
       ${it('#/movimento', MV_IC, 'Avaliação do movimento', fC ? 'Análise da corrida, agachamento, salto e tornozelo por vídeo' : 'Agachamento, salto e tornozelo por vídeo')}
+      ${it('#/scan', SC_IC, 'Scan corporal', 'Quatro fotos, nota da postura e plano de exercícios')}
     </div>
     <p class="sec-lbl">Saúde</p><div class="stack" id="mais-saude">
       ${it('#/agua', AGUA_IC, 'Hidratação', 'Sua semana, meta e lembretes')}
