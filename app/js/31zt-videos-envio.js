@@ -39,6 +39,78 @@ function veGrupo(it, g) {
     it.catAuto = !!it.cat;
   }
 }
+// quantas vezes o app saiu da tela (celular bloqueado, outro app): a conversão feita nesse meio é refeita
+let veOcultou = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) veOcultou++;
+});
+const veVisivel = () =>
+  new Promise((ok) => {
+    if (!document.hidden) return ok();
+    const f = () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', f);
+      ok();
+    };
+    document.addEventListener('visibilitychange', f);
+  });
+
+/** impressão digital do vídeo: duração e dois quadros reduzidos a 8x8 em tons de cinza.
+ *  Dois arquivos com a mesma duração e os mesmos quadros são o mesmo vídeo. */
+async function veDigital(file) {
+  const v = document.createElement('video');
+  const url = URL.createObjectURL(file);
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+  try {
+    v.src = url;
+    await new Promise((ok, erro) => {
+      v.onloadeddata = ok;
+      v.onerror = erro;
+      setTimeout(erro, 8000);
+    });
+    const dur = isFinite(v.duration) ? v.duration : 0;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 8;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    let bits = '';
+    for (const f of [0.3, 0.7]) {
+      await new Promise((ok) => {
+        const tm = setTimeout(ok, 2000);
+        v.onseeked = () => {
+          clearTimeout(tm);
+          ok();
+        };
+        v.currentTime = dur * f;
+      });
+      ctx.drawImage(v, 0, 0, 8, 8);
+      const d = ctx.getImageData(0, 0, 8, 8).data;
+      const cinza = [];
+      for (let i = 0; i < d.length; i += 4) cinza.push(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11);
+      const media = cinza.reduce((a, b) => a + b, 0) / cinza.length;
+      bits += cinza.map((g) => (g > media ? '1' : '0')).join('');
+    }
+    return { dur, bits };
+  } catch {
+    return null;
+  } finally {
+    v.removeAttribute('src');
+    v.load();
+    URL.revokeObjectURL(url);
+  }
+}
+function veMesmoVideo(a, b) {
+  const fa = a.file,
+    fb = b.file;
+  if (fa.name === fb.name && fa.size === fb.size && fa.lastModified === fb.lastModified) return true;
+  if (!a.dig || !b.dig || Math.abs(a.dig.dur - b.dig.dur) > 0.15) return false;
+  if (fa.size === fb.size) return true;
+  let dif = 0;
+  for (let i = 0; i < a.dig.bits.length; i++) if (a.dig.bits[i] !== b.dig.bits[i]) dif++;
+  return dif <= 10;
+}
+
 async function viewVideosEnvio() {
   loading();
   let exs = [];
@@ -49,10 +121,13 @@ async function viewVideosEnvio() {
   const grupos = ordenaPt([...GRUPOS_MUSC, ...exs.map((e) => e.grupo)]);
   const itens = []; // { id, file, nome, grupo, cat, estado, msg, url }
   let enviando = false;
+  let analisando = false;
+  const prog = { feitos: 0, total: 0, frac: 0, saiu: false };
   $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a><p class="eyebrow">Biblioteca de exercícios</p><h1 class="h1">Enviar vídeos</h1>
     <p class="muted" style="margin-top:6px">Escolha vários vídeos de uma vez, dê o nome e toque no grupo muscular de cada um. Ao enviar, eles entram direto na biblioteca. Se o nome já existir, o vídeo vai para aquele exercício.</p>
     <input type="file" id="ve-arq" accept="video/*" multiple hidden>
     <button class="btn block" id="ve-escolher" style="margin-top:14px">${VE_IC} Escolher vídeos</button>
+    <div id="ve-rep"></div>
     <div id="ve-todos" hidden></div>
     <div id="ve-lista" class="stack" style="margin-top:14px"></div>
     <div id="ve-rodape"></div>
@@ -73,6 +148,83 @@ async function viewVideosEnvio() {
     );
     arq.value = '';
     desenhar();
+    analisar();
+  };
+  // confere um vídeo por vez se ele é igual a outro da lista
+  const analisar = async () => {
+    if (analisando) return;
+    analisando = true;
+    for (;;) {
+      const it = itens.find((x) => x.dig === undefined);
+      if (!it) break;
+      avisos();
+      it.dig = await veDigital(it.file);
+    }
+    analisando = false;
+    atualizar();
+  };
+  // repetidos: o primeiro fica, os seguintes são marcados e não vão
+  const repetidos = () => {
+    itens.forEach((it, i) => {
+      it.rep = null;
+      if (it.estado === 'ok') return;
+      const n = veNorm(it.nome);
+      for (let j = 0; j < i; j++) {
+        const o = itens[j];
+        if (veMesmoVideo(it, o)) {
+          it.rep = { tipo: 'video', n: j + 1 };
+          return;
+        }
+      }
+      if (n.length > 1)
+        for (let j = 0; j < i; j++)
+          if (veNorm(itens[j].nome) === n) {
+            it.rep = { tipo: 'nome', n: j + 1 };
+            return;
+          }
+    });
+  };
+  const jaTem = (it) => {
+    const e = destino(it);
+    return it.estado !== 'ok' && !it.rep && e && e.video_url ? e : null;
+  };
+  const avisos = () => {
+    const box = document.getElementById('ve-rep');
+    if (!box) return;
+    if (enviando) return (box.innerHTML = '');
+    const pend = itens.filter((x) => x.estado !== 'ok');
+    const rv = pend.filter((x) => x.rep && x.rep.tipo === 'video').length;
+    const rn = pend.filter((x) => x.rep && x.rep.tipo === 'nome').length;
+    const jt = pend.filter(jaTem).length;
+    const falta = itens.filter((x) => x.dig === undefined).length;
+    const linhas = [];
+    if (falta)
+      linhas.push(
+        `<p class="small"><b>Conferindo vídeos repetidos…</b> faltam ${falta}. Pode ir dando nome e grupo enquanto isso.</p>`,
+      );
+    if (rv)
+      linhas.push(
+        `<p class="small"><b>${rv} vídeo${rv === 1 ? ' repetido' : 's repetidos'}.</b> ${rv === 1 ? 'É igual' : 'São iguais'} a outro da lista e não ${rv === 1 ? 'vai' : 'vão'} ser ${rv === 1 ? 'enviado' : 'enviados'}.</p><button type="button" class="btn ghost sm" data-tirar-rep="video" style="margin-top:6px">Tirar os repetidos</button>`,
+      );
+    if (rn)
+      linhas.push(
+        `<p class="small"><b>${rn} com nome repetido.</b> Mesmo nome de outro vídeo da lista. Mude o nome ou tire o vídeo.</p>`,
+      );
+    if (jt)
+      linhas.push(
+        `<p class="small"><b>${jt} já ${jt === 1 ? 'tem' : 'têm'} vídeo na biblioteca</b> com o mesmo nome. Se enviar, o vídeo de lá é trocado por este.</p><button type="button" class="btn ghost sm" data-tirar-rep="biblio" style="margin-top:6px">Tirar esses</button>`,
+      );
+    box.innerHTML = linhas.length ? `<div class="card ve-aviso" style="margin-top:14px">${linhas.join('')}</div>` : '';
+  };
+  // refaz etiquetas, avisos e botão sem redesenhar os cartões (o teclado não fecha)
+  const atualizar = () => {
+    repetidos();
+    itens.forEach((it, i) => {
+      const card = lista.querySelector(`[data-id="${it.id}"] .ve-est`);
+      if (card) card.innerHTML = etiquetas(it);
+    });
+    avisos();
+    rodape();
   };
   const chips = (sel, ops, attr) =>
     // o escolhido vai para o começo da fila, para aparecer sem rolar
@@ -81,8 +233,9 @@ async function viewVideosEnvio() {
     const e = it.nome.trim().length > 1 ? porNome.get(veNorm(it.nome)) : null;
     return e || null;
   };
-  const cartao = (it, i) => {
+  const etiquetas = (it) => {
     const e = destino(it);
+    const jt = jaTem(it);
     const est =
       it.estado === 'ok'
         ? `<span class="tag ok">Enviado</span>`
@@ -90,17 +243,27 @@ async function viewVideosEnvio() {
           ? `<span class="tag err">Não enviou</span>`
           : it.estado === 'indo'
             ? `<span class="tag acc">${esc(it.msg || 'Enviando…')}</span>`
-            : e
-              ? `<span class="tag">Vai para “${esc(e.nome)}”</span>`
-              : it.nome.trim().length > 1
-                ? `<span class="tag acc">Exercício novo</span>`
-                : '';
+            : it.rep
+              ? `<span class="tag err">${it.rep.tipo === 'video' ? 'Vídeo repetido' : 'Nome repetido'}, igual ao nº ${it.rep.n}</span>`
+              : jt
+                ? `<span class="tag warn">Já tem vídeo na biblioteca. Vai trocar</span>`
+                : e
+                  ? `<span class="tag">Vai para “${esc(e.nome)}”</span>`
+                  : it.nome.trim().length > 1
+                    ? `<span class="tag acc">Exercício novo</span>`
+                    : '';
+    return (
+      est + (it.corte ? `<span class="tag">Cortado de ${mmssC(it.corte.ini)} a ${mmssC(it.corte.fim)}</span>` : '')
+    );
+  };
+  const cartao = (it, i) => {
+    const e = destino(it);
     const trava = it.estado === 'ok' || it.estado === 'indo' || enviando;
-    return `<div class="card ve-item${it.estado === 'ok' ? ' feito' : ''}" data-id="${it.id}">
+    return `<div class="card ve-item${it.estado === 'ok' ? ' feito' : ''}${it.rep ? ' rep' : ''}" data-id="${it.id}">
       <div class="ve-topo"><button type="button" class="ve-prevb" data-ver="1" aria-label="Ver e cortar o vídeo" ${trava ? 'disabled' : ''}><video class="ve-prev" muted playsinline preload="metadata" src="${it.prev || (it.prev = URL.createObjectURL(it.file))}#t=${((it.corte ? it.corte.ini : 0) + 0.5).toFixed(1)}"></video><span class="ve-play">${I.play}</span>${trava ? '' : '<span class="ve-prevt">Ver e cortar</span>'}</button>
         <div class="ve-info"><span class="tiny dim">${i + 1} · ${(it.file.size / 1048576).toFixed(1).replace('.', ',')} MB</span>
           <input class="input ve-nome" list="ve-nomes" placeholder="Nome do exercício" value="${esc(it.nome)}" ${trava ? 'disabled' : ''}>
-          <div class="ve-est">${est}${it.corte ? `<span class="tag">Cortado de ${mmssC(it.corte.ini)} a ${mmssC(it.corte.fim)}</span>` : ''}</div></div>
+          <div class="ve-est">${etiquetas(it)}</div></div>
         ${trava ? '' : `<button type="button" class="ve-x" data-tirar="1" aria-label="Tirar">${I.x || '×'}</button>`}</div>
       ${
         it.estado === 'ok'
@@ -112,26 +275,35 @@ async function viewVideosEnvio() {
     </div>`;
   };
   const desenhar = () => {
+    repetidos();
     const pend = itens.filter((x) => x.estado !== 'ok');
     lista.innerHTML = itens.map(cartao).join('');
     const tds = document.getElementById('ve-todos');
     tds.hidden = pend.length < 2 || enviando;
     if (!tds.hidden)
       tds.innerHTML = `<div class="card" style="margin-top:14px"><b>Mesmo grupo para todos</b><p class="tiny dim" style="margin-top:2px">Marca em todos os vídeos de exercício novo que ainda não têm grupo.</p>${chips('', grupos, 'todos')}</div>`;
+    avisos();
     rodape();
   };
   const rodape = () => {
     const pend = itens.filter((x) => x.estado !== 'ok');
-    const prontos = pend.filter((x) => x.nome.trim().length > 1 && (x.grupo || destino(x)));
+    const prontos = pend.filter((x) => !x.rep && x.nome.trim().length > 1 && (x.grupo || destino(x)));
+    const reps = pend.filter((x) => x.rep).length;
     const feitos = itens.filter((x) => x.estado === 'ok').length;
     document.getElementById('ve-rodape').innerHTML = itens.length
       ? `<div class="ve-barra">${
           enviando
-            ? `<p class="small"><b>Enviando ${feitos + 1} de ${itens.length}.</b> Deixe esta tela aberta até terminar.</p>`
+            ? `<div class="ve-fique"><b>Não saia desta tela e não bloqueie o celular.</b> Se sair, o envio para e o vídeo não vai.</div>
+               <div class="row between" style="margin-top:10px"><b class="small" id="ve-pv">Vídeo ${Math.min(prog.feitos + 1, prog.total)} de ${prog.total}</b><b id="ve-pp" style="font-family:var(--f-m)">0%</b></div>
+               <div class="ve-prog"><i id="ve-pb"></i></div>`
             : pend.length
               ? `<button class="btn block" id="ve-enviar" ${prontos.length ? '' : 'disabled'}>Enviar ${prontos.length} vídeo${prontos.length === 1 ? '' : 's'}</button>${
-                  prontos.length < pend.length
-                    ? `<p class="tiny dim" style="margin-top:6px;text-align:center">${pend.length - prontos.length} ainda sem nome ou sem grupo</p>`
+                  prontos.length + reps < pend.length
+                    ? `<p class="tiny dim" style="margin-top:6px;text-align:center">${pend.length - prontos.length - reps} ainda sem nome ou sem grupo</p>`
+                    : ''
+                }${reps ? `<p class="tiny dim" style="margin-top:4px;text-align:center">${reps} repetido${reps === 1 ? '' : 's'} fora do envio</p>` : ''}${
+                  prontos.length
+                    ? `<p class="tiny" style="margin-top:6px;text-align:center"><b>Durante o envio, fique nesta tela com o celular desbloqueado.</b></p>`
                     : ''
                 }`
               : `<p class="small" style="text-align:center"><b>Pronto.</b> ${feitos} vídeo${feitos === 1 ? '' : 's'} na biblioteca.</p><a class="btn ghost block" href="#/biblioteca" style="margin-top:8px">Abrir a biblioteca</a>`
@@ -139,6 +311,16 @@ async function viewVideosEnvio() {
       : '';
     const bt = document.getElementById('ve-enviar');
     if (bt) bt.onclick = enviarTodos;
+    barra();
+  };
+  // barra geral: vídeos prontos mais a parte do vídeo atual
+  const barra = () => {
+    const b = document.getElementById('ve-pb');
+    if (!b || !prog.total) return;
+    const pc = Math.min(100, Math.floor(((prog.feitos + prog.frac) / prog.total) * 100));
+    b.style.width = pc + '%';
+    document.getElementById('ve-pp').textContent = pc + '%';
+    document.getElementById('ve-pv').textContent = `Vídeo ${Math.min(prog.feitos + 1, prog.total)} de ${prog.total}`;
   };
   // nome: atualiza sem redesenhar (para não perder o foco do teclado), só a etiqueta e o botão
   lista.addEventListener('input', (e) => {
@@ -150,14 +332,12 @@ async function viewVideosEnvio() {
     it.tm = setTimeout(() => {
       const card = inp.closest('.ve-item');
       if (!card) return;
-      const tmp = document.createElement('div');
-      tmp.innerHTML = cartao(it, itens.indexOf(it));
-      card.querySelector('.ve-est').innerHTML = tmp.querySelector('.ve-est').innerHTML;
+      atualizar();
+      card.classList.toggle('rep', !!it.rep);
       // sem grupo escolhido, os chips mostram o grupo do exercício que já existe
       const e = destino(it);
       if (!it.grupo)
         card.querySelectorAll('[data-g]').forEach((b) => b.classList.toggle('on', !!e && b.dataset.g === e.grupo));
-      rodape();
     }, 250);
   });
   lista.addEventListener('click', (e) => {
@@ -190,6 +370,19 @@ async function viewVideosEnvio() {
       window.scrollTo(0, y);
     }
   });
+  document.getElementById('ve-rep').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tirar-rep]');
+    if (!b || enviando) return;
+    const fora = itens.filter(
+      (x) => x.estado !== 'ok' && (b.dataset.tirarRep === 'video' ? x.rep && x.rep.tipo === 'video' : jaTem(x)),
+    );
+    fora.forEach((x) => {
+      URL.revokeObjectURL(x.prev);
+      itens.splice(itens.indexOf(x), 1);
+    });
+    toast(`${fora.length} vídeo${fora.length === 1 ? ' tirado' : 's tirados'} da lista.`);
+    desenhar();
+  });
   document.getElementById('ve-todos').addEventListener('click', (e) => {
     const b = e.target.closest('[data-todos]');
     if (!b) return;
@@ -201,9 +394,13 @@ async function viewVideosEnvio() {
     desenhar();
   });
   const enviarTodos = async () => {
-    const fila = itens.filter((x) => x.estado !== 'ok' && x.nome.trim().length > 1 && (x.grupo || destino(x)));
+    repetidos();
+    const fila = itens.filter(
+      (x) => x.estado !== 'ok' && !x.rep && x.nome.trim().length > 1 && (x.grupo || destino(x)),
+    );
     if (!fila.length) return;
     enviando = true;
+    Object.assign(prog, { feitos: 0, total: fila.length, frac: 0, saiu: false });
     let trava = null;
     try {
       if (navigator.wakeLock) trava = await navigator.wakeLock.request('screen');
@@ -213,12 +410,27 @@ async function viewVideosEnvio() {
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', sair);
+    // voltou para a tela: liga de novo o "não apagar a tela" e avisa
+    const voltou = async () => {
+      if (document.hidden) return void (prog.saiu = true);
+      try {
+        if (navigator.wakeLock && enviando) trava = await navigator.wakeLock.request('screen');
+      } catch {}
+      if (prog.saiu && enviando)
+        toast('Fique nesta tela até terminar. O vídeo que estava sendo preparado vai ser refeito.', true);
+    };
+    document.addEventListener('visibilitychange', voltou);
     desenhar();
     for (const it of fila) {
       it.estado = 'indo';
       it.msg = 'Preparando…';
       desenhar();
-      const passo = (m) => {
+      prog.frac = 0;
+      const passo = (m, f) => {
+        if (f != null) {
+          prog.frac = f;
+          barra();
+        }
         it.msg = m;
         const t = lista.querySelector(`[data-id="${it.id}"] .ve-est`);
         if (t) t.innerHTML = `<span class="tag acc">${esc(m)}</span>`;
@@ -233,9 +445,12 @@ async function viewVideosEnvio() {
         it.estado = 'erro';
         it.msg = err && err.aviso ? err.aviso : 'Confira a internet e toque em Enviar de novo.';
       }
+      prog.feitos++;
+      prog.frac = 0;
       desenhar();
     }
     enviando = false;
+    document.removeEventListener('visibilitychange', voltou);
     window.removeEventListener('beforeunload', sair);
     try {
       if (trava) await trava.release();
@@ -269,9 +484,17 @@ async function veEnviarUm(it, existente, passo) {
   const pesado = !!c || !ehMp4 || !(dur > 0) || (arq.size * 8) / dur > 2000000;
   if (pesado && fim > ini && fim - ini <= 300) {
     try {
-      const leve = await cortarVideo(arq, ini, fim, (p) =>
-        passo(`${c ? 'Cortando' : 'Deixando leve'}… ${Math.round(p * 100)}%`),
-      );
+      let leve = null;
+      // se o celular saiu da tela no meio, a gravação fica com buraco: espera voltar e refaz
+      for (let vez = 0; vez < 3; vez++) {
+        const n0 = veOcultou;
+        leve = await cortarVideo(arq, ini, fim, (p) =>
+          passo(`${c ? 'Cortando' : 'Deixando leve'}… ${Math.round(p * 100)}%`, p * 0.85),
+        );
+        if (veOcultou === n0) break;
+        passo('Você saiu da tela. Refazendo este vídeo…', 0);
+        await veVisivel();
+      }
       if (leve && leve.size > 50000 && (c || leve.size < arq.size)) arq = leve;
       else if (c) throw new Error('corte');
     } catch (e) {
@@ -289,7 +512,8 @@ async function veEnviarUm(it, existente, passo) {
       'O vídeo passa de 50 MB mesmo depois de ficar leve. Corte o vídeo no celular (deixe só o trecho do exercício) e escolha de novo.';
     throw e;
   }
-  const url = await enviarMidiaEx(arq, (p) => passo(`Enviando… ${Math.round(p * 100)}%`));
+  const base = arq === it.file ? 0 : 0.85;
+  const url = await enviarMidiaEx(arq, (p) => passo(`Enviando… ${Math.round(p * 100)}%`, base + p * (0.98 - base)));
   passo('Salvando…');
   const d = { video_url: url, com_audio: false, capa_url: null };
   let r;
