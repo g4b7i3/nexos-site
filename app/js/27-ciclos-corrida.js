@@ -1978,6 +1978,8 @@ const limitarCargas = (W, perfil) => {
 const cicCache = {};
 const cicSemanas = (c) =>
   cicCache[c.id] ||
+  // ciclos com progressão própria (Hyrox: corrida com estações e força em outros dias) não passam pelos ajustes de prova de corrida
+  (c.hyrox && (cicCache[c.id] = c.gen(c).map((w) => ({ ...w, sess: w.sess.map((x) => [...x]) })))) ||
   (cicCache[c.id] = limitarCargas(
     ajustarCiencia(
       (c.gen ? c.gen(c) : c.modo === 'modelo' ? gerarModelo(c) : gerarCiclo(c)).map((w) => ({
@@ -2067,6 +2069,7 @@ function viewCiclo(id) {
   const S2 = cicSemanas(c),
     perfil = perfilNiv(c.niv);
   const CIENCIA = {
+    hyrox: typeof HX_CIENCIA === 'string' ? HX_CIENCIA : '',
     corre:
       'Progressão de corrida e caminhada: o tempo correndo cresce aos poucos para o corpo (tendões e ossos) se adaptar ao impacto. Três treinos por semana, com um dia de descanso entre eles.',
     corre30:
@@ -2101,7 +2104,7 @@ function viewCiclo(id) {
     <div class="card" style="margin-top:14px"><div class="ck-res cic-res"><div><b>${c.sem}</b><span>semanas</span></div><div><b>${Math.round(S2.reduce((a, s) => a + s.sess.length, 0) / S2.length)}</b><span>treinos por semana</span></div><div><b>${Math.round(Math.max(...S2.map((s) => cicKm(s, perfil))))}</b><span>km na semana mais forte</span></div></div>${cicBarra(S2)}</div>
     <button class="btn block" id="cic-apl" style="margin-top:12px">${I.users} Aplicar a um aluno</button>
     ${c.mod ? `<div class="card mod-info" style="margin-top:12px"><span class="eyebrow">${MOD_INFO[c.mod].tipo}</span><p class="small" style="margin-top:6px">${MOD_INFO[c.mod].oque}</p><p class="small" style="margin-top:6px"><b>Quando usar:</b> ${MOD_INFO[c.mod].quando}</p><p class="small" style="margin-top:6px"><b>Base científica:</b> ${MOD_INFO[c.mod].ci}</p><p class="tiny dim" style="margin-top:6px">A última semana termina com um teste para medir a evolução. Se o aluno tiver prova, troque o teste pela prova.</p></div>` : ''}
-    <div class="card cic-ci" style="margin-top:12px"><span class="eyebrow">Base científica</span><p class="small" style="margin-top:6px">${c.mod ? 'Em todos os modelos: volume crescendo aos poucos, semana de recuperação a cada 4 e a maior parte do treino leve.' : CIENCIA[c.modo] || CIENCIA.prova}</p><p class="tiny dim" style="margin-top:8px">${slz ? SLZ_REFS : { trail: 'Scheer et al. 2020 (Int J Sports Med); Bontemps et al. 2020 (Sports Med); Urdampilleta et al. 2020 (Nutrients); Oliveira et al. 2024 (Sports Med); Giovanelli et al. 2016 (J Appl Physiol); Thomas, Erdman & Burke 2016 (Med Sci Sports Exerc).', retorno: 'Mujika & Padilla 2000 (Sports Med); Frandsen et al. 2025 (Br J Sports Med); Lauersen et al. 2014 (Br J Sports Med); Warden et al. 2014 (J Orthop Sports Phys Ther); Nielsen et al. 2014 (J Orthop Sports Phys Ther).', volta: 'Frandsen et al. 2025 (Br J Sports Med); Hoenig et al. 2023 (Br J Sports Med); Warden et al. 2021 (Curr Osteoporos Rep); Silbernagel et al. 2020 (J Athl Train); Warden et al. 2014 (J Orthop Sports Phys Ther); Silbernagel et al. 2007 (Am J Sports Med).' }[c.modo] || CIC_REFS}</p><p class="tiny dim" style="margin-top:6px">Os km são uma estimativa para um aluno típico deste nível. Os ritmos saem do perfil de corrida de cada aluno.</p></div>
+    <div class="card cic-ci" style="margin-top:12px"><span class="eyebrow">Base científica</span><p class="small" style="margin-top:6px">${c.mod ? 'Em todos os modelos: volume crescendo aos poucos, semana de recuperação a cada 4 e a maior parte do treino leve.' : CIENCIA[c.modo] || CIENCIA.prova}</p><p class="tiny dim" style="margin-top:8px">${slz ? SLZ_REFS : { hyrox: 'Brandt et al. 2025 (Front Physiol); Seiler 2010 (Int J Sports Physiol Perform); Stöggl & Sperlich 2014 (Front Physiol); Casado et al. 2022 (Int J Sports Physiol Perform); Wilson et al. 2012 (J Strength Cond Res); Egan & Sharples 2023 (Physiol Rev); Bosquet et al. 2007 (Med Sci Sports Exerc).', trail: 'Scheer et al. 2020 (Int J Sports Med); Bontemps et al. 2020 (Sports Med); Urdampilleta et al. 2020 (Nutrients); Oliveira et al. 2024 (Sports Med); Giovanelli et al. 2016 (J Appl Physiol); Thomas, Erdman & Burke 2016 (Med Sci Sports Exerc).', retorno: 'Mujika & Padilla 2000 (Sports Med); Frandsen et al. 2025 (Br J Sports Med); Lauersen et al. 2014 (Br J Sports Med); Warden et al. 2014 (J Orthop Sports Phys Ther); Nielsen et al. 2014 (J Orthop Sports Phys Ther).', volta: 'Frandsen et al. 2025 (Br J Sports Med); Hoenig et al. 2023 (Br J Sports Med); Warden et al. 2021 (Curr Osteoporos Rep); Silbernagel et al. 2020 (J Athl Train); Warden et al. 2014 (J Orthop Sports Phys Ther); Silbernagel et al. 2007 (Am J Sports Med).' }[c.modo] || CIC_REFS}</p><p class="tiny dim" style="margin-top:6px">Os km são uma estimativa para um aluno típico deste nível. Os ritmos saem do perfil de corrida de cada aluno.</p></div>
     ${seqHTML(proximosCorr(c), '#/treinos/ciclos/')}
     <p class="sec-lbl">Semana a semana</p><div class="stack">${S2.map(semHTML).join('')}</div>`;
   document.getElementById('cic-apl').onclick = () => cicAplicar(c, S2);

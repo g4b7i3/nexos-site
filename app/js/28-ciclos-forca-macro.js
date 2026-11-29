@@ -1576,6 +1576,7 @@ function ciclParaAluno(c, perfil, dL = 'pad') {
     }),
   }));
   W.forEach((w) => w.sess.sort((a, b) => a[0] - b[0]));
+  if (c.hyrox) return W;
   const trail = ['trail', 'ultra'].includes(c.obj) || c.modo === 'trail';
   if (proprio) ajustarCiencia(W, pf, c);
   separarFortes(W, pf, trail);

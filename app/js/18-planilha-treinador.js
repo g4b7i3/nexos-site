@@ -942,7 +942,7 @@ function editorTreino({ alunoId, perfil, sessao, data, modelo, aoSalvar, modelos
         .map(([k, l]) => `<option value="${k}" ${s.k === k ? 'selected' : ''}>${l}</option>`)
         .join('')}</select>
       <input class="input vin" data-cam="${cam}" data-f="v" data-mask="dec" data-int="4" inputmode="decimal" value="${esc(String(s.v).replace('.', ','))}">
-      ${s.k === 'dp' ? '<select class="input" disabled><option>min</option></select>' : medSel(s.med, cam)}${alvoLivre(s) ? '<span></span>' : zonaSel(s.z, cam)}
+      ${s.k === 'dp' || s.k === 'es' ? '<select class="input" disabled><option>min</option></select>' : medSel(s.med, cam)}${s.k === 'es' ? `<input class="input" data-cam="${cam}" data-f="t" maxlength="60" placeholder="Ex.: 20 afundos" value="${esc(s.t || '')}">` : alvoLivre(s) ? '<span></span>' : zonaSel(s.z, cam)}
       <em class="pace-dica">${alvoLivre(s) ? alvoLivre(s) : perfil.pse ? pseTxt(s.z, true) + ' <span>(modo adaptação)</span>' : `pace ${paceZonaTxt(s.z, perfil)}${perfil.paces && (perfil.paces[s.z] || s.z === 'rec') ? '' : ' <span>(média, sem teste)</span>'} · ${s.med === 'min' ? 'dist.' : 'tempo'} est. ≈ ${estimaPasso(s, perfil).txt}`}</em>
       <button type="button" class="x-passo" data-del="${cam}" aria-label="Remover">${I.x}</button></div>`;
   const desenhar = (r) => {
@@ -1047,6 +1047,13 @@ function editorTreino({ alunoId, perfil, sessao, data, modelo, aoSalvar, modelos
         const f = el.dataset.f;
         lista[i][f] = f === 'v' ? num(el.value) || 0 : el.value;
         if (f === 'k' && el.value === 'rc' && lista[i].z !== 'rec') lista[i].z = 'rec';
+        if (f === 'k' && el.value === 'es')
+          Object.assign(lista[i], {
+            z: 'rec',
+            med: 'min',
+            v: lista[i].med === 'min' ? lista[i].v : 1,
+            t: lista[i].t || '',
+          });
         if (f === 'k' && el.value === 'dp')
           Object.assign(lista[i], { z: 'rec', med: 'min', v: lista[i].med === 'min' ? lista[i].v : 1 });
         if (f === 'k' && (el.value === 'aq' || el.value === 'dq')) lista[i].z = 'leve';
@@ -1084,7 +1091,9 @@ function editorTreino({ alunoId, perfil, sessao, data, modelo, aoSalvar, modelos
                       ? passo('dp', 1, 'min', 'rec')
                       : k === 'lv'
                         ? passo('lv', 10, 'min', 'leve')
-                        : passo('co', 2, 'km', 'leve');
+                        : k === 'es'
+                          ? { ...passo('es', 1, 'min', 'rec'), t: '' }
+                          : passo('co', 2, 'km', 'leve');
         const iDq = t.estrutura.findIndex((s) => s.k === 'dq');
         if (k === 'aq') t.estrutura.unshift(novo);
         else if (k !== 'dq' && iDq >= 0) t.estrutura.splice(iDq, 0, novo);

@@ -130,6 +130,7 @@ function garminItem(p, perfil) {
     ca: 'Caminhada',
     dp: 'Descanso parado',
     lv: 'Livre',
+    es: 'Estação',
     dq: 'Desaquecimento',
   };
   const linhaPasso = (x) => {

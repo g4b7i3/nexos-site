@@ -38,6 +38,7 @@ const PASSOS = {
   ca: 'Caminhada',
   dp: 'Descanso parado',
   lv: 'Livre',
+  es: 'Estação',
   dq: 'Desaquecimento',
 };
 // caminhada e livre não têm ritmo-alvo: o aluno segue a orientação escrita
@@ -46,7 +47,8 @@ const PASSO_LIVRE = {
   dp: 'sem correr nem caminhar',
   lv: 'livre: no ritmo que quiser, pela sensação',
 };
-const alvoLivre = (s) => PASSO_LIVRE[s && s.k] || null;
+// estação (Hyrox e treinos combinados): exercício fora da corrida, descrito no próprio passo (ex.: 20 afundos)
+const alvoLivre = (s) => (s && s.k === 'es' ? s.t || 'exercício da estação, sem parar' : PASSO_LIVRE[s && s.k] || null);
 const passo = (k, v, med, z) => ({ k, v, med, z });
 const serie = (n, passos) => ({ k: 'rep', n, passos });
 /* ---------- biblioteca de corrida por nível (base: método norueguês + ciência atual) ---------- */
@@ -781,7 +783,7 @@ function achatar(estrutura, perfil) {
   const out = [];
   const add = (s, rep) => {
     // descanso parado: só tempo, sem distância
-    if (s.k === 'dp') return out.push({ ...s, metros: 0, seg: s.med === 'min' ? s.v * 60 : 0, rep });
+    if (s.k === 'dp' || s.k === 'es') return out.push({ ...s, metros: 0, seg: s.med === 'min' ? s.v * 60 : 0, rep });
     const pace = s.k === 'ca' ? 600 : paceZona(s.z, perfil);
     const m = s.med === 'km' ? s.v * 1000 : s.med === 'm' ? s.v : ((s.v * 60) / pace) * 1000;
     const seg = s.med === 'min' ? s.v * 60 : (m / 1000) * pace;
@@ -841,6 +843,13 @@ function estimaTotal(estrutura, perfil) {
     t1 = 0;
   const add = (s, n = 1) => {
     const [a, b] = faixaZona(s.z, perfil);
+    // estação: só tempo, sem distância de corrida
+    if (s.k === 'es') {
+      const seg = s.med === 'min' ? s.v * 60 * n : 0;
+      t0 += seg;
+      t1 += seg;
+      return;
+    }
     if (s.med === 'min') {
       const seg = s.v * 60 * n;
       t0 += seg;
@@ -881,7 +890,15 @@ const tempoAsp = (sg) => {
 const paceAsp = (a, b) => `${fmtPace(a).replace('/km', '')} a ${fmtPace(b)}`;
 /** treino escrito passo a passo, frases curtas (cartão do aluno) */
 function linhasTreino(estrutura, perfil) {
-  const verbo = { aq: 'Aquecer', co: 'Correr', rc: 'Recuperar', ca: 'Caminhar', lv: 'Livre', dq: 'Desaquecer' };
+  const verbo = {
+    aq: 'Aquecer',
+    co: 'Correr',
+    rc: 'Recuperar',
+    ca: 'Caminhar',
+    lv: 'Livre',
+    es: 'Estação',
+    dq: 'Desaquecer',
+  };
   const frase = (s, verboOn = true) => {
     const z = ZONAS_INFO[s.z] || ZONAS_INFO.leve;
     if (alvoLivre(s))
@@ -910,6 +927,7 @@ function estimaTotalSeg(estrutura, perfil) {
     t1 = 0;
   const add = (s, n = 1) => {
     const [a, b] = faixaZona(s.z, perfil);
+    if (s.k === 'es' && s.med !== 'min') return;
     if (s.med === 'min') {
       t0 += s.v * 60 * n;
       t1 += s.v * 60 * n;
@@ -927,8 +945,8 @@ function resumoEstrutura(estrutura, perfil) {
   const r = { km: l.reduce((a, s) => a + s.metros, 0) / 1000, seg: l.reduce((a, s) => a + s.seg, 0) };
   // no modo adaptação não há estimativa: só mostra km se o treino é todo por distância, e tempo se é todo por tempo
   if (perfil && perfil.pse) {
-    const porT = l.some((s) => s.med === 'min' && s.k !== 'dp'),
-      porD = l.some((s) => s.med !== 'min' && s.k !== 'dp');
+    const porT = l.some((s) => s.med === 'min' && s.k !== 'dp' && s.k !== 'es'),
+      porD = l.some((s) => s.med !== 'min' && s.k !== 'dp' && s.k !== 'es');
     r.mostraKm = !porT;
     r.mostraSeg = !porD;
   } else {
@@ -954,8 +972,8 @@ function descreverEstrutura(estrutura, perfil) {
   return (estrutura || [])
     .map((s) =>
       s.k === 'rep'
-        ? `${s.n}× (${(s.passos || []).map((p) => `${p.k === 'dp' ? 'descanso parado ' : ''}${medTxt(p)} ${zt(p)}${est(p)}`).join(' + ')})`
-        : `${s.k === 'aq' ? 'Aquecimento ' : s.k === 'dq' ? 'Desaquecimento ' : s.k === 'ca' ? 'Caminhada ' : s.k === 'dp' ? 'Descanso parado ' : s.k === 'lv' ? 'Livre ' : ''}${medTxt(s)} ${zt(s)}${est(s)}`,
+        ? `${s.n}× (${(s.passos || []).map((p) => `${p.k === 'dp' ? 'descanso parado ' : p.k === 'es' ? 'estação ' : ''}${medTxt(p)} ${zt(p)}${est(p)}`).join(' + ')})`
+        : `${s.k === 'aq' ? 'Aquecimento ' : s.k === 'dq' ? 'Desaquecimento ' : s.k === 'ca' ? 'Caminhada ' : s.k === 'dp' ? 'Descanso parado ' : s.k === 'lv' ? 'Livre ' : s.k === 'es' ? 'Estação ' : ''}${medTxt(s)} ${zt(s)}${est(s)}`,
     )
     .join(' · ');
 }
