@@ -5240,3 +5240,18 @@ body.sc-cam-on{overflow:hidden}
 .sc-cam.flash::after{content:'';position:absolute;inset:0;background:#fff;animation:scFlash .25s ease-out forwards;pointer-events:none}
 @keyframes scFlash{from{opacity:.9}to{opacity:0}}
 @media (prefers-reduced-motion:reduce){.sc-cam-cont.pulsa,.sc-cam.flash::after{animation:none}}
+/* envio rápido de vídeos de exercício */
+.ve-item.feito{opacity:.7}
+.ve-topo{display:flex;gap:12px;align-items:flex-start}
+.ve-prev{width:84px;height:112px;flex:none;border-radius:12px;object-fit:cover;background:var(--s1)}
+.ve-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.ve-nome{width:100%}
+.ve-x{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:var(--line,rgba(148,163,184,.18));color:inherit;display:grid;place-items:center;cursor:pointer}
+.ve-x svg{width:16px;height:16px}
+.ve-lbl{font-size:.78rem;font-weight:700;margin:12px 0 6px;opacity:.8}
+.ve-falta{color:var(--warn);font-weight:700}
+.ve-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.ve-chips::-webkit-scrollbar{display:none}
+.ve-chip{flex:none;padding:8px 12px;border-radius:999px;border:1px solid var(--line,rgba(148,163,184,.3));background:transparent;color:inherit;font:inherit;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.ve-chip.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.ve-barra{position:sticky;bottom:calc(96px + var(--safe-b));margin-top:14px;padding:12px;border-radius:18px;background:var(--s2);border:1px solid var(--line2);box-shadow:0 8px 30px rgba(5,12,28,.18);z-index:5}

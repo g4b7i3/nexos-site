@@ -1881,6 +1881,7 @@ function staffMais() {
   $app.innerHTML = `<p class="eyebrow">Mais</p><h1 class="h1">Gestão da assessoria</h1>
     ${buscaCampoHTML()}
     <p class="sec-lbl">Acompanhar os alunos</p><div class="stack">
+      ${it('#/videos-envio', VE_IC, 'Enviar vídeos de exercícios', 'Vários vídeos de uma vez, com nome e grupo muscular, direto para a biblioteca')}
       ${it('#/avaliacoes-equipe', I.check, 'Avaliações dos alunos', 'Scan corporal, análise da corrida, movimento, física e postural de todos, com o que espera por você')}
       ${it('#/avaliacoes-equipe/scan', SC_IC, 'Scan corporal dos alunos', 'Postura e composição corporal pelas fotos, com os que esperam a sua análise')}
       ${it('#/agenda', AG_IC, 'Agenda', 'Videochamadas, avaliações, treinos presenciais e outros compromissos')}
