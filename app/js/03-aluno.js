@@ -1334,6 +1334,114 @@ function atualizarSino() {
       () => {},
     );
 }
+/* ---------- limpar o sininho: tudo de uma vez ou um por um (arrastando para o lado) ---------- */
+function notifLimpeza(lista) {
+  const vazio = () => {
+    const box = document.querySelector('.notif-lista');
+    if (box && !box.querySelector('.notif'))
+      box.innerHTML = `<div class="empty"><div class="h3">Tudo limpo</div><p class="small muted">Quando chegar um aviso da Nexos, ele aparece aqui.</p></div>`;
+  };
+  // o rótulo do dia some quando todos os avisos dele saem
+  const arrumaDias = () =>
+    document.querySelectorAll('.notif-lista .sec-lbl').forEach((l) => {
+      const prox = l.nextElementSibling;
+      if (!prox || prox.classList.contains('sec-lbl')) l.remove();
+    });
+  const bt = document.getElementById('notif-limpar');
+  if (bt)
+    bt.onclick = async () => {
+      const fixos = lista.filter((x) => x.remetente_id && !x.visto_em).length;
+      if (
+        !confirm(
+          `Apagar ${fixos ? 'os avisos lidos' : 'todas as notificações'} da sua lista? Isso não apaga conversas nem treinos.`,
+        )
+      )
+        return;
+      bt.disabled = true;
+      const { error } = await sb
+        .from('nx_notificacoes')
+        .delete()
+        .eq('user_id', S.user.id)
+        .or('remetente_id.is.null,visto_em.not.is.null');
+      bt.disabled = false;
+      if (error) return toast('Não foi possível limpar agora.', true);
+      document.querySelectorAll('.notif-lista .notif:not([data-fixo="1"])').forEach((el) => el.remove());
+      arrumaDias();
+      vazio();
+      if (!document.querySelector('.notif-lista .notif')) bt.remove();
+      toast(fixos ? 'Pronto. O recado que você ainda não abriu continua aqui.' : 'Notificações apagadas.');
+    };
+  // arrastar para o lado apaga um aviso
+  document.querySelectorAll('.notif-lista .notif').forEach((el) => {
+    let x0 = null,
+      y0 = 0,
+      dx = 0,
+      arrastou = false;
+    el.addEventListener(
+      'touchstart',
+      (e) => {
+        x0 = e.touches[0].clientX;
+        y0 = e.touches[0].clientY;
+        dx = 0;
+        arrastou = false;
+        el.style.transition = 'none';
+      },
+      { passive: true },
+    );
+    el.addEventListener(
+      'touchmove',
+      (e) => {
+        if (x0 == null) return;
+        dx = e.touches[0].clientX - x0;
+        if (!arrastou && Math.abs(e.touches[0].clientY - y0) > Math.abs(dx)) return (x0 = null);
+        if (Math.abs(dx) > 8) arrastou = true;
+        if (arrastou) {
+          el.style.transform = `translateX(${dx}px)`;
+          el.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / 260));
+        }
+      },
+      { passive: true },
+    );
+    const soltar = async () => {
+      if (x0 == null && !arrastou) return;
+      x0 = null;
+      el.style.transition = 'transform .2s, opacity .2s';
+      if (Math.abs(dx) < 100) {
+        el.style.transform = '';
+        el.style.opacity = '';
+        return;
+      }
+      if (el.dataset.fixo === '1') {
+        el.style.transform = '';
+        el.style.opacity = '';
+        return toast('Abra o recado do treinador antes de apagar.');
+      }
+      el.style.transform = `translateX(${dx > 0 ? 110 : -110}%)`;
+      el.style.opacity = '0';
+      const { error } = await sb.from('nx_notificacoes').delete().eq('id', el.dataset.nid);
+      if (error) {
+        el.style.transform = '';
+        el.style.opacity = '';
+        return toast('Não foi possível apagar agora.', true);
+      }
+      setTimeout(() => {
+        el.remove();
+        arrumaDias();
+        vazio();
+      }, 200);
+    };
+    el.addEventListener('touchend', soltar);
+    el.addEventListener('touchcancel', soltar);
+    // o toque que arrastou não abre o aviso
+    el.addEventListener('click', (e) => {
+      if (arrastou) {
+        e.preventDefault();
+        arrastou = false;
+      }
+    });
+  });
+}
+
 /* ---------- recado do treinador: abre na frente do app, com foto, nome e campo para comentar ---------- */
 let recadoUlt = 0;
 async function recadoChecar() {
@@ -1446,12 +1554,14 @@ async function viewNotificacoes() {
       const g = grupo(x);
       const cab = g !== ult ? `<p class="sec-lbl">${g}</p>` : '';
       ult = g;
-      return `${cab}<a class="list-item notif ${x.lida_em ? '' : 'nova'}" href="${esc(x.url && x.url.startsWith('#/') ? x.url : '#/')}" style="color:inherit"><span class="ativ-ic">${I.bell}</span><div class="grow" style="min-width:0"><b>${esc(x.titulo)}</b>${x.corpo ? `<div class="small muted">${esc(x.corpo)}</div>` : ''}<div class="tiny dim" style="margin-top:3px">${hora(x)}</div></div></a>`;
+      return `${cab}<a class="list-item notif ${x.lida_em ? '' : 'nova'}" data-nid="${x.id}" data-fixo="${x.remetente_id && !x.visto_em ? 1 : ''}" href="${esc(x.url && x.url.startsWith('#/') ? x.url : '#/')}" style="color:inherit"><span class="ativ-ic">${I.bell}</span><div class="grow" style="min-width:0"><b>${esc(x.titulo)}</b>${x.corpo ? `<div class="small muted">${esc(x.corpo)}</div>` : ''}<div class="tiny dim" style="margin-top:3px">${hora(x)}</div></div></a>`;
     })
     .join('');
-  $app.innerHTML = `<a class="back" href="${S.staff ? '#/' : '#/'}">${I.back} Voltar</a><p class="eyebrow">Avisos</p><h1 class="h1">Notificações</h1>
+  $app.innerHTML = `<a class="back" href="${S.staff ? '#/' : '#/'}">${I.back} Voltar</a><p class="eyebrow">Avisos</p><div class="row between" style="gap:12px;align-items:center"><h1 class="h1">Notificações</h1>${lista.length ? `<button type="button" class="btn ghost sm" id="notif-limpar">Limpar</button>` : ''}</div>
     <p class="muted" style="margin-top:6px">Tudo o que a Nexos te avisou nos últimos 90 dias${S.staff ? '' : '. Os lembretes de água não entram aqui, para não encher a lista'}.</p>
+    ${lista.length ? '<p class="tiny dim" style="margin-top:6px">Para apagar um aviso, arraste para o lado.</p>' : ''}
     <div class="stack notif-lista" style="margin-top:8px">${itens || `<div class="empty"><div class="h3">Nada por aqui ainda</div><p class="small muted">Quando chegar um aviso da Nexos, ele aparece aqui.</p></div>`}</div>`;
+  notifLimpeza(lista);
   if (lista.some((x) => !x.lida_em))
     sb.from('nx_notificacoes')
       .update({ lida_em: new Date().toISOString() })
