@@ -225,7 +225,8 @@ function scBracos(f, raio) {
       C = scPt(f, c, 0.2),
       U = scPt(f, pu, 0.2);
     if (O && C) seg.push([O, C]);
-    if (C && U) seg.push([C, U]);
+    // a mão continua depois do punho (uns 80% do antebraço): mão encostada na coxa não entra no quadril
+    if (C && U) seg.push([C, [U[0] + (U[0] - C[0]) * 0.8, U[1] + (U[1] - C[1]) * 0.8]]);
   });
   return { seg, raio };
 }
@@ -392,6 +393,8 @@ function scCorpo(fr, lados, altura, sexo, peso, idade) {
   r.linhas = linhas;
   const cf = scConfere(r);
   r.duvidosa = !cf.ok;
+  // quadril fora do possível (mão ou braço somados): não mostra quadril nem cintura ÷ quadril
+  r.quadrilDuvidoso = r.rcq < (sexo === 'M' ? 0.75 : 0.62) || r.quadril / altura > 0.7;
   return r;
 }
 // faixas de gordura do ACE (atleta, em forma, média, acima): 100 até "em forma", cai até 70 na média e até 30 depois
@@ -630,6 +633,7 @@ function scDesenha(cv, f, vista, an) {
       ['cint', 'Cintura', corpo.cintura],
       ['quad', 'Quadril', corpo.quadril],
     ].forEach(([k, rot, cm]) => {
+      if (k === 'quad' && corpo.quadrilDuvidoso) return;
       const t = lin[k];
       if (!t) return;
       const y = t.y * sc,
@@ -984,6 +988,8 @@ async function scCamera(vista, sexo) {
 // scans antigos sem a conferência da composição: confere agora e tira da nota se a medida não faz sentido
 function scPrepara(x) {
   const c = x && x.metricas && x.metricas.corpo;
+  if (c && c.quadrilDuvidoso == null && c.rcq != null)
+    c.quadrilDuvidoso = c.rcq < (c.sexo === 'M' ? 0.75 : 0.62) || c.quadril / c.altura > 0.7;
   if (c && c.duvidosa == null) {
     c.duvidosa = !scConfere(c).ok;
     if (c.duvidosa) x.pontuacao = scNotas(x.metricas);
@@ -1142,8 +1148,8 @@ function scRelatorioHTML(x, o = {}) {
       ${scRegua(k.gordura, fx.min, fx.max, fx.f, (v) => f1(v, 0) + '%')}
       <div class="sc-tiles">
         ${tile('Massa magra', k.magra != null ? f1(k.magra, 1) + ' kg' : null)}${tile('Massa gorda', k.gorda != null ? f1(k.gorda, 1) + ' kg' : null)}
-        ${tile('Cintura', f1(k.cintura, 0) + ' cm')}${tile('Quadril', f1(k.quadril, 0) + ' cm')}
-        ${tile('Índice de massa magra', k.ffmi != null ? f1(k.ffmi, 1) : null, 'kg/m²')}${tile('Cintura ÷ quadril', f1(k.rcq, 2))}
+        ${tile('Cintura', f1(k.cintura, 0) + ' cm')}${k.quadrilDuvidoso ? '' : tile('Quadril', f1(k.quadril, 0) + ' cm')}
+        ${tile('Índice de massa magra', k.ffmi != null ? f1(k.ffmi, 1) : null, 'kg/m²')}${k.quadrilDuvidoso ? '' : tile('Cintura ÷ quadril', f1(k.rcq, 2))}
       </div>
       <p class="sc-rel-lbl">Cintura ÷ altura</p>
       ${scRegua(
@@ -1205,25 +1211,34 @@ function scBindPdf() {
   if (!b) return;
   b.onclick = () => {
     // uma cópia do relatório solta no corpo da página: imprime só ela, do topo da folha
+    // No Android, o aviso de "impressão terminou" chega antes de a página ser copiada para o PDF; por isso a cópia só
+    // sai quando a pessoa volta a mexer no app (ou muda de tela). Na tela ela fica escondida.
+    const velha = document.getElementById('sc-print');
+    if (velha) velha.remove();
     const copia = document.getElementById('sc-rel').cloneNode(true);
     copia.id = 'sc-print';
     copia.querySelectorAll('details').forEach((d) => (d.open = true));
+    copia.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
     document.body.appendChild(copia);
     document.body.classList.add('sc-imprime');
     const fim = () => {
       copia.remove();
       document.body.classList.remove('sc-imprime');
-      window.removeEventListener('afterprint', fim);
+      window.removeEventListener('pointerdown', fim);
+      window.removeEventListener('hashchange', fim);
     };
-    window.addEventListener('afterprint', fim);
     setTimeout(() => {
       try {
         window.print();
       } catch {
         fim();
+        return;
       }
-      setTimeout(fim, 60000);
-    }, 120);
+      setTimeout(() => {
+        window.addEventListener('pointerdown', fim);
+        window.addEventListener('hashchange', fim);
+      }, 1500);
+    }, 150);
   };
 }
 

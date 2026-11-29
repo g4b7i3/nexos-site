@@ -5123,6 +5123,8 @@ details.voltas-sec>summary::-webkit-details-marker{display:none}
 @keyframes scPisca{from{opacity:.45;filter:saturate(.6)}to{opacity:1;filter:none}}
 @media (prefers-reduced-motion:reduce){.sc-an-laser,.sc-montando canvas{animation:none}.sc-achou li{animation:none;opacity:1}}
 /* Relatório do scan corporal */
+#sc-print{display:none}
+@media print{body.sc-imprime #sc-print{display:block}}
 .sc-rel{margin-top:12px;border-radius:24px;overflow:hidden;background:linear-gradient(180deg,#0a1a3f 0%,#071230 40%,#050c1c 100%);color:#eef3ff;box-shadow:0 0 0 1px rgba(70,214,255,.18),0 18px 50px rgba(5,12,28,.35)}
 .sc-rel-cab{display:flex;gap:14px;align-items:center;padding:20px 20px 6px}
 .sc-rel-cab img{width:56px;height:auto;flex:none}
