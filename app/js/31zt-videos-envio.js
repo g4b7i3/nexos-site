@@ -62,19 +62,20 @@ async function veDigital(file) {
   const url = URL.createObjectURL(file);
   v.muted = true;
   v.playsInline = true;
-  v.preload = 'auto';
+  v.preload = 'metadata';
   try {
     v.src = url;
     await new Promise((ok, erro) => {
-      v.onloadeddata = ok;
+      v.onloadedmetadata = ok;
       v.onerror = erro;
-      setTimeout(erro, 8000);
+      setTimeout(erro, 10000);
     });
     const dur = isFinite(v.duration) ? v.duration : 0;
     const cv = document.createElement('canvas');
     cv.width = cv.height = 8;
     const ctx = cv.getContext('2d', { willReadFrequently: true });
-    let bits = '';
+    let bits = '',
+      capa = '';
     for (const f of [0.3, 0.7]) {
       await new Promise((ok) => {
         const tm = setTimeout(ok, 2000);
@@ -85,13 +86,22 @@ async function veDigital(file) {
         v.currentTime = dur * f;
       });
       ctx.drawImage(v, 0, 0, 8, 8);
+      // a capa do cartão é uma foto pequena: o iPhone fecha o app com muitos vídeos abertos na tela
+      if (!capa && v.videoWidth) {
+        const cc = document.createElement('canvas');
+        const k = 240 / Math.max(v.videoWidth, v.videoHeight);
+        cc.width = Math.round(v.videoWidth * k);
+        cc.height = Math.round(v.videoHeight * k);
+        cc.getContext('2d').drawImage(v, 0, 0, cc.width, cc.height);
+        capa = cc.toDataURL('image/jpeg', 0.7);
+      }
       const d = ctx.getImageData(0, 0, 8, 8).data;
       const cinza = [];
       for (let i = 0; i < d.length; i += 4) cinza.push(d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11);
       const media = cinza.reduce((a, b) => a + b, 0) / cinza.length;
       bits += cinza.map((g) => (g > media ? '1' : '0')).join('');
     }
-    return { dur, bits };
+    return { dur, bits, capa };
   } catch {
     return null;
   } finally {
@@ -158,8 +168,12 @@ async function viewVideosEnvio() {
     for (;;) {
       const it = itens.find((x) => x.dig === undefined);
       if (!it) break;
+      // durante o envio o celular fica só com a conversão (um vídeo aberto por vez)
+      while (enviando) await new Promise((ok) => setTimeout(ok, 1000));
       avisos();
       it.dig = await veDigital(it.file);
+      const pv = lista.querySelector(`[data-id="${it.id}"] .ve-prev`);
+      if (pv) pv.outerHTML = prevHtml(it);
     }
     analisando = false;
     atualizar();
@@ -257,11 +271,15 @@ async function viewVideosEnvio() {
       est + (it.corte ? `<span class="tag">Cortado de ${mmssC(it.corte.ini)} a ${mmssC(it.corte.fim)}</span>` : '')
     );
   };
+  const prevHtml = (it) =>
+    it.dig && it.dig.capa
+      ? `<img class="ve-prev" src="${it.dig.capa}" alt="">`
+      : `<span class="ve-prev ve-prev-vazio">${it.dig === undefined ? 'Abrindo…' : ''}</span>`;
   const cartao = (it, i) => {
     const e = destino(it);
     const trava = it.estado === 'ok' || it.estado === 'indo' || enviando;
     return `<div class="card ve-item${it.estado === 'ok' ? ' feito' : ''}${it.rep ? ' rep' : ''}" data-id="${it.id}">
-      <div class="ve-topo"><button type="button" class="ve-prevb" data-ver="1" aria-label="Ver e cortar o vídeo" ${trava ? 'disabled' : ''}><video class="ve-prev" muted playsinline preload="metadata" src="${it.prev || (it.prev = URL.createObjectURL(it.file))}#t=${((it.corte ? it.corte.ini : 0) + 0.5).toFixed(1)}"></video><span class="ve-play">${I.play}</span>${trava ? '' : '<span class="ve-prevt">Ver e cortar</span>'}</button>
+      <div class="ve-topo"><button type="button" class="ve-prevb" data-ver="1" aria-label="Ver e cortar o vídeo" ${trava ? 'disabled' : ''}>${prevHtml(it)}<span class="ve-play">${I.play}</span>${trava ? '' : '<span class="ve-prevt">Ver e cortar</span>'}</button>
         <div class="ve-info"><span class="tiny dim">${i + 1} · ${(it.file.size / 1048576).toFixed(1).replace('.', ',')} MB</span>
           <input class="input ve-nome" list="ve-nomes" placeholder="Nome do exercício" value="${esc(it.nome)}" ${trava ? 'disabled' : ''}>
           <div class="ve-est">${etiquetas(it)}</div></div>
@@ -591,6 +609,16 @@ function veCorteSheet(it, aoSalvar) {
         q = (k) => b.querySelector(k),
         ri = q('[data-r="ini"]'),
         rf = q('[data-r="fim"]');
+      // ao fechar, solta o vídeo de vez (o iPhone tem pouca memória para vídeo)
+      document.addEventListener(
+        'nx:painel-fechado',
+        () => {
+          v.pause();
+          v.removeAttribute('src');
+          v.load();
+        },
+        { once: true },
+      );
       const pct = (t) => (st.dur ? (t / st.dur) * 100 : 0) + '%';
       const desenha = () => {
         if (!b.isConnected || !q('.vc-fl')) return;

@@ -5296,3 +5296,5 @@ body.sc-cam-on{overflow:hidden}
 .ve-agora{display:flex;gap:12px;align-items:center;margin-top:10px}
 .ve-slot{flex:none;width:54px;height:96px;border-radius:10px;overflow:hidden;background:#000}
 .ve-slot video{width:100%;height:100%;object-fit:cover;display:block}
+
+.ve-prev-vazio{display:grid;place-items:center;font-size:.7rem;color:var(--mute)}
