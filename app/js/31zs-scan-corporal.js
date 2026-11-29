@@ -424,6 +424,14 @@ function scAchados(m) {
   if ((n.gordura != null && n.gordura < 70) || (n.musculo != null && n.musculo < 70)) a.push('composicao');
   return a;
 }
+/** inclinação do celular em pé pela gravidade (devicemotion). Android e iPhone dão o sinal ao contrário; o sinal de y
+ *  acerta os dois. roll: giro para os lados (0 = reto); pitch: deitado para trás ou para a frente. null se estiver deitado */
+function scNivelGrav(x, y, z) {
+  const ay = Math.abs(y);
+  if (ay < 3) return null;
+  const s = y >= 0 ? 1 : -1;
+  return { roll: (Math.atan2(-x * s, ay) * 180) / Math.PI, pitch: (Math.atan2(z * s, ay) * 180) / Math.PI };
+}
 /* scan:puro:fim */
 
 const SC_FOTO_INFO = {
@@ -807,96 +815,170 @@ function scAchouHTML(v, det) {
 }
 
 /* ---------- câmera com temporizador e nível ---------- */
-async function scCamera(vista) {
+const SC_IC_X =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const SC_IC_TIMER =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>';
+const SC_IC_GIRA =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/></svg>';
+async function scCamera(vista, sexo) {
+  // iPhone: a permissão do sensor precisa sair do toque no botão, antes de qualquer espera
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission)
+      DeviceMotionEvent.requestPermission().catch(() => {});
+  } catch {}
   return new Promise((pronto) => {
     const ov = document.createElement('div');
     ov.className = 'sc-cam';
-    ov.innerHTML = `<video playsinline muted autoplay></video><div class="sc-cam-guia"><i></i></div>
-      <div class="sc-cam-topo"><b>${SC_FOTO_INFO[vista].nome}</b><span id="sc-nivel">Deixe o celular em pé, apoiado</span></div>
-      <div class="sc-cam-cont" id="sc-cont"></div>
-      <div class="sc-cam-base"><button type="button" class="btn ghost" id="sc-c-x">Cancelar</button>
-        <div class="seg" id="sc-c-t" style="grid-template-columns:1fr 1fr 1fr"><button type="button" data-s="0">Agora</button><button type="button" data-s="5">5 s</button><button type="button" data-s="10" class="on">10 s</button></div>
-        <button type="button" class="btn" id="sc-c-ok">${I.cam} Tirar</button></div>`;
+    const fig = `/app/scan3d/${sexo === 'M' ? 'm' : 'f'}-${vista}.webp`;
+    ov.innerHTML = `<div class="sc-cam-tela"><video playsinline muted autoplay></video>
+        <img class="sc-cam-fig" src="${fig}" alt="">
+        <div class="sc-cam-nivel" id="sc-niv"><i></i><b></b><i></i></div>
+        <div class="sc-cam-cont" id="sc-cont"></div></div>
+      <div class="sc-cam-topo">
+        <button type="button" class="sc-cam-bt" id="sc-c-x" aria-label="Fechar">${SC_IC_X}</button>
+        <div class="sc-cam-tit"><b>${SC_FOTO_INFO[vista].nome}</b><span id="sc-niv-t">Encaixe o corpo na figura</span></div>
+        <span class="sc-cam-bt sc-cam-vazio"></span>
+      </div>
+      <div class="sc-cam-base">
+        <button type="button" class="sc-cam-bt sc-cam-tm" id="sc-c-t" aria-label="Temporizador">${SC_IC_TIMER}<small>10s</small></button>
+        <button type="button" class="sc-cam-disp" id="sc-c-ok" aria-label="Tirar a foto"><i></i></button>
+        <button type="button" class="sc-cam-bt" id="sc-c-g" aria-label="Trocar de câmera">${SC_IC_GIRA}</button>
+        <p class="sc-cam-dica" id="sc-c-dica">Celular apoiado em pé, na altura do umbigo. Toque para começar a contagem.</p>
+      </div>`;
     document.body.appendChild(ov);
+    document.body.classList.add('sc-cam-on');
     const v = ov.querySelector('video');
     let stream = null,
       seg = 10,
-      timer = null;
+      timer = null,
+      frente = false,
+      rr = 0,
+      pp = 0,
+      temSensor = false;
     const fim = (r) => {
       clearInterval(timer);
-      window.removeEventListener('deviceorientation', nivel);
+      window.removeEventListener('devicemotion', mov);
       if (stream) stream.getTracks().forEach((t) => t.stop());
+      document.body.classList.remove('sc-cam-on');
       ov.remove();
       pronto(r);
     };
-    const nivel = (e) => {
-      const el = document.getElementById('sc-nivel');
-      if (!el || e.gamma == null) return;
-      // celular em pé: gamma é o quanto ele gira para os lados; beta perto de 90 é em pé
-      const g = Math.round(e.gamma),
-        b = Math.round(e.beta);
-      const torto = Math.abs(g) > 2 || Math.abs(b - 90) > 8;
-      el.textContent = torto ? `Endireite o celular (${Math.abs(g)}° de lado)` : 'Celular reto';
-      el.style.color = torto ? '#f59e0b' : '#22c55e';
+    // nível pela gravidade (funciona com o celular em pé; o giroscópio em graus não serve nessa posição)
+    const mov = (e) => {
+      const g = e.accelerationIncludingGravity;
+      if (!g || g.x == null || g.y == null) return;
+      const n = scNivelGrav(g.x, g.y, g.z || 0);
+      if (!n) return;
+      temSensor = true;
+      rr = rr * 0.8 + n.roll * 0.2;
+      pp = pp * 0.8 + n.pitch * 0.2;
+      const el = document.getElementById('sc-niv'),
+        t = document.getElementById('sc-niv-t');
+      if (!el) return;
+      const reto = Math.abs(rr) <= 1.5,
+        emPe = Math.abs(pp) <= 12;
+      el.style.transform = `translate(-50%,-50%) rotate(${-rr}deg)`;
+      el.classList.toggle('ok', reto && emPe);
+      el.querySelector('b').textContent = reto ? '' : `${Math.round(Math.abs(rr))}°`;
+      t.textContent = !emPe
+        ? 'Deixe o celular em pé, sem deitar'
+        : reto
+          ? 'Celular reto'
+          : 'Gire o celular até a linha ficar verde';
+      t.classList.toggle('ok', reto && emPe);
     };
-    window.addEventListener('deviceorientation', nivel);
-    navigator.mediaDevices
-      .getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: false,
-      })
-      .then((s) => {
-        stream = s;
-        v.srcObject = s;
-      })
-      .catch(() => {
-        toast('Não foi possível abrir a câmera. Use a opção de foto da galeria.', true);
-        fim(null);
-      });
-    ov.querySelector('#sc-c-t').onclick = (e) => {
-      const b = e.target.closest('[data-s]');
-      if (!b) return;
-      seg = +b.dataset.s;
-      ov.querySelectorAll('#sc-c-t button').forEach((x) => x.classList.toggle('on', x === b));
+    window.addEventListener('devicemotion', mov);
+    setTimeout(() => {
+      if (!temSensor) {
+        const n = document.getElementById('sc-niv');
+        if (n) n.remove();
+      }
+    }, 2500);
+    const abrir = () => {
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      navigator.mediaDevices
+        .getUserMedia({
+          video: { facingMode: frente ? 'user' : 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false,
+        })
+        .then((s) => {
+          stream = s;
+          v.srcObject = s;
+          v.classList.toggle('espelho', frente);
+        })
+        .catch(() => {
+          toast('Não foi possível abrir a câmera. Use a opção Foto da galeria.', true);
+          fim(null);
+        });
+    };
+    abrir();
+    const tm = ov.querySelector('#sc-c-t');
+    tm.onclick = () => {
+      seg = seg === 10 ? 0 : seg === 0 ? 5 : 10;
+      tm.querySelector('small').textContent = seg ? seg + 's' : 'Sem';
+      tm.classList.toggle('desl', !seg);
+    };
+    ov.querySelector('#sc-c-g').onclick = () => {
+      frente = !frente;
+      abrir();
     };
     ov.querySelector('#sc-c-x').onclick = () => fim(null);
-    ov.querySelector('#sc-c-ok').onclick = (e) => {
-      e.currentTarget.disabled = true;
-      const cont = document.getElementById('sc-cont');
+    const bip = (alto) => {
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ac.createOscillator();
+        o.frequency.value = alto ? 1320 : 880;
+        o.connect(ac.destination);
+        o.start();
+        o.stop(ac.currentTime + 0.12);
+      } catch {}
+      try {
+        if (navigator.vibrate) navigator.vibrate(alto ? 80 : 30);
+      } catch {}
+    };
+    const tirar = () => {
+      const cv = document.createElement('canvas');
+      cv.width = v.videoWidth;
+      cv.height = v.videoHeight;
+      cv.getContext('2d').drawImage(v, 0, 0);
+      ov.classList.add('flash');
+      cv.toBlob((b) => setTimeout(() => fim(b), 180), 'image/jpeg', 0.92);
+    };
+    const disp = ov.querySelector('#sc-c-ok');
+    disp.onclick = () => {
+      // tocar de novo durante a contagem cancela
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        ov.classList.remove('contando');
+        document.getElementById('sc-cont').textContent = '';
+        return;
+      }
+      if (!v.videoWidth) return;
+      if (!seg) return tirar();
       let n = seg;
-      const bip = () => {
-        try {
-          const ac = new (window.AudioContext || window.webkitAudioContext)();
-          const o = ac.createOscillator();
-          o.frequency.value = n ? 880 : 1320;
-          o.connect(ac.destination);
-          o.start();
-          o.stop(ac.currentTime + 0.12);
-        } catch {}
-      };
-      const tirar = () => {
-        const cv = document.createElement('canvas');
-        cv.width = v.videoWidth;
-        cv.height = v.videoHeight;
-        cv.getContext('2d').drawImage(v, 0, 0);
-        cv.toBlob((b) => fim(b), 'image/jpeg', 0.92);
-      };
-      if (!n) return tirar();
+      const cont = document.getElementById('sc-cont');
+      ov.classList.add('contando');
       cont.textContent = n;
-      bip();
+      bip(false);
       timer = setInterval(() => {
         n--;
-        cont.textContent = n || '';
-        bip();
         if (n <= 0) {
           clearInterval(timer);
+          timer = null;
+          cont.textContent = '';
+          bip(true);
           tirar();
+          return;
         }
+        cont.textContent = n;
+        cont.classList.remove('pulsa');
+        void cont.offsetWidth;
+        cont.classList.add('pulsa');
+        bip(false);
       }, 1000);
     };
-    // iPhone pede permissão para ler o nível
-    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission)
-      DeviceOrientationEvent.requestPermission().catch(() => {});
   });
 }
 
@@ -1282,7 +1364,7 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno, nascAluno) {
     const arq = alvo.querySelector('.sc-arq');
     alvo.querySelector('.sc-b-arq').onclick = () => arq.click();
     arq.onchange = () => usar(i, arq.files && arq.files[0]);
-    alvo.querySelector('.sc-b-cam').onclick = async () => usar(i, await scCamera(v));
+    alvo.querySelector('.sc-b-cam').onclick = async () => usar(i, await scCamera(v, st.sexo));
   };
   const foto = (i) => {
     st.i = i;

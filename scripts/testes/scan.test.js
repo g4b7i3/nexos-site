@@ -14,7 +14,7 @@ const corta = (s, a, b) => {
 const api = new Function(
   corta(ps, '/* passada:puro:inicio', '/* passada:puro:fim */') +
     corta(sc, '/* scan:puro:inicio', '/* scan:puro:fim */') +
-    ';return {scAnalisar, scNotas, scNivel, scAchados, scInclina, scCorpo, scElipse, scNotaGordura, scNotaMusculo, scConfere, scTrecho, PS_P};',
+    ';return {scAnalisar, scNotas, scNivel, scAchados, scInclina, scCorpo, scElipse, scNotaGordura, scNotaMusculo, scConfere, scTrecho, scNivelGrav, PS_P};',
 )();
 const {
   scAnalisar,
@@ -28,6 +28,7 @@ const {
   scNotaMusculo,
   scConfere,
   scTrecho,
+  scNivelGrav,
   PS_P,
 } = api;
 const erros = [];
@@ -238,6 +239,19 @@ ok(
   scNotas({ corpo: { gordura: 48, ffmi: 13, sexo: 'F', duvidosa: true }, ombros: 0 }).gordura == null,
   'medida duvidosa não entra na nota',
 );
+// 12) nível da câmera pela gravidade: em pé e reto dá zero, no Android (y positivo) e no iPhone (y negativo)
+const g = 9.81,
+  r5 = (5 * Math.PI) / 180;
+ok(
+  perto(scNivelGrav(0, g, 0).roll, 0, 0.01) && perto(scNivelGrav(0, -g, 0).roll, 0, 0.01),
+  'celular em pé e reto dá zero',
+);
+ok(
+  perto(scNivelGrav(-g * Math.sin(r5), g * Math.cos(r5), 0).roll, 5, 0.05),
+  'girado 5° no Android: ' + scNivelGrav(-g * Math.sin(r5), g * Math.cos(r5), 0).roll,
+);
+ok(perto(scNivelGrav(g * Math.sin(r5), -g * Math.cos(r5), 0).roll, 5, 0.05), 'girado 5° no iPhone dá o mesmo sinal');
+ok(scNivelGrav(0, 0.5, g) === null, 'celular deitado não mede o giro');
 if (erros.length) {
   console.error('Scan corporal: ' + erros.length + ' conta(s) errada(s):\n - ' + erros.join('\n - '));
   process.exit(1);
