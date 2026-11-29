@@ -122,6 +122,7 @@ async function viewVideosEnvio() {
   const itens = []; // { id, file, nome, grupo, cat, estado, msg, url }
   let enviando = false;
   let analisando = false;
+  let veV = null; // o vídeo da conversão, destravado no toque de Enviar e mostrado no rodapé
   const prog = { feitos: 0, total: 0, frac: 0, saiu: false };
   $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a><p class="eyebrow">Biblioteca de exercícios</p><h1 class="h1">Enviar vídeos</h1>
     <p class="muted" style="margin-top:6px">Escolha vários vídeos de uma vez, dê o nome e toque no grupo muscular de cada um. Ao enviar, eles entram direto na biblioteca. Se o nome já existir, o vídeo vai para aquele exercício.</p>
@@ -294,8 +295,8 @@ async function viewVideosEnvio() {
       ? `<div class="ve-barra">${
           enviando
             ? `<div class="ve-fique"><b>Não saia desta tela e não bloqueie o celular.</b> Se sair, o envio para e o vídeo não vai.</div>
-               <div class="row between" style="margin-top:10px"><b class="small" id="ve-pv">Vídeo ${Math.min(prog.feitos + 1, prog.total)} de ${prog.total}</b><b id="ve-pp" style="font-family:var(--f-m)">0%</b></div>
-               <div class="ve-prog"><i id="ve-pb"></i></div>`
+               <div class="ve-agora"><div id="ve-slot" class="ve-slot"></div><div style="flex:1;min-width:0"><div class="row between"><b class="small" id="ve-pv">Vídeo ${Math.min(prog.feitos + 1, prog.total)} de ${prog.total}</b><b id="ve-pp" style="font-family:var(--f-m)">0%</b></div>
+               <div class="ve-prog"><i id="ve-pb"></i></div></div></div>`
             : pend.length
               ? `<button class="btn block" id="ve-enviar" ${prontos.length ? '' : 'disabled'}>Enviar ${prontos.length} vídeo${prontos.length === 1 ? '' : 's'}</button>${
                   prontos.length + reps < pend.length
@@ -310,7 +311,23 @@ async function viewVideosEnvio() {
         }</div>`
       : '';
     const bt = document.getElementById('ve-enviar');
-    if (bt) bt.onclick = enviarTodos;
+    if (bt)
+      bt.onclick = () => {
+        // o iPhone só deixa o app tocar vídeo (e converter) se o primeiro play vier do toque: destrava aqui, na hora
+        veV = document.createElement('video');
+        veV.muted = true;
+        veV.playsInline = true;
+        veV.setAttribute('playsinline', '');
+        const pri = itens.find((x) => x.estado !== 'ok');
+        if (pri) {
+          veV.src = pri.prev || (pri.prev = URL.createObjectURL(pri.file));
+          const pr = veV.play();
+          if (pr) pr.then(() => veV.pause()).catch(() => {});
+        }
+        enviarTodos();
+      };
+    const slot = document.getElementById('ve-slot');
+    if (slot && veV && veV.parentNode !== slot) slot.appendChild(veV);
     barra();
   };
   // barra geral: vídeos prontos mais a parte do vídeo atual
@@ -436,7 +453,7 @@ async function viewVideosEnvio() {
         if (t) t.innerHTML = `<span class="tag acc">${esc(m)}</span>`;
       };
       try {
-        await veEnviarUm(it, destino(it), passo);
+        await veEnviarUm(it, destino(it), passo, veV);
         it.estado = 'ok';
         S.cache.ex = null;
       } catch (err) {
@@ -472,7 +489,7 @@ async function viewVideosEnvio() {
 }
 
 /** prepara e envia um vídeo e grava no exercício (o que já existe ou um novo) */
-async function veEnviarUm(it, existente, passo) {
+async function veEnviarUm(it, existente, passo, video) {
   let arq = it.file;
   const ehMp4 = /mp4/i.test(arq.type || '') || /\.mp4$/i.test(arq.name || '');
   // com corte, só o trecho escolhido vai (já em 720p leve); sem corte, todo vídeo pesado vira 720p leve
@@ -488,8 +505,12 @@ async function veEnviarUm(it, existente, passo) {
       // se o celular saiu da tela no meio, a gravação fica com buraco: espera voltar e refaz
       for (let vez = 0; vez < 3; vez++) {
         const n0 = veOcultou;
-        leve = await cortarVideo(arq, ini, fim, (p) =>
-          passo(`${c ? 'Cortando' : 'Deixando leve'}… ${Math.round(p * 100)}%`, p * 0.85),
+        leve = await cortarVideo(
+          arq,
+          ini,
+          fim,
+          (p) => passo(`${c ? 'Cortando' : 'Deixando leve'}… ${Math.round(p * 100)}%`, p * 0.85),
+          { video },
         );
         if (veOcultou === n0) break;
         passo('Você saiu da tela. Refazendo este vídeo…', 0);
@@ -572,6 +593,7 @@ function veCorteSheet(it, aoSalvar) {
         rf = q('[data-r="fim"]');
       const pct = (t) => (st.dur ? (t / st.dur) * 100 : 0) + '%';
       const desenha = () => {
+        if (!b.isConnected || !q('.vc-fl')) return;
         ri.value = st.ini;
         rf.value = st.fim;
         q('.vc-fl').style.width = pct(st.ini);
@@ -596,6 +618,7 @@ function veCorteSheet(it, aoSalvar) {
         requestAnimationFrame(roda);
       };
       v.onloadedmetadata = () => {
+        if (!v.isConnected) return;
         st.dur = isFinite(v.duration) ? v.duration : 0;
         if (!st.dur) return;
         ri.max = rf.max = st.dur;

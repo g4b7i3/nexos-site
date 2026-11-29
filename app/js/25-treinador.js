@@ -2657,15 +2657,20 @@ async function escolherExercicio(exs, onPick) {
 /** corta um trecho do vídeo no próprio aparelho (sem servidor): toca o trecho num canvas e grava.
  *  Sai um clipe curto, leve e sem som, que o app toca em loop como um GIF. */
 async function cortarVideo(src, ini, fim, aoProgresso, opts = {}) {
-  const v = document.createElement('video');
+  // opts.video: um vídeo que já tocou com o toque do usuário (o iPhone só deixa tocar assim) e que já está na tela
+  const proprio = !opts.video;
+  const v = opts.video || document.createElement('video');
   // com som: o áudio vai para a gravação por dentro (Web Audio), sem tocar no alto-falante
   v.muted = !opts.audio;
   v.playsInline = true;
   v.crossOrigin = 'anonymous';
   v.preload = 'auto';
   // dentro da tela e quase invisível: o iPhone para de decodificar vídeo fora da tela ou transparente
-  v.style.cssText = 'position:fixed;right:0;bottom:0;width:4px;height:4px;opacity:0.02;pointer-events:none;z-index:-1';
-  document.body.appendChild(v);
+  if (proprio) {
+    v.style.cssText =
+      'position:fixed;right:0;bottom:0;width:4px;height:4px;opacity:0.02;pointer-events:none;z-index:-1';
+    document.body.appendChild(v);
+  }
   const url = src instanceof Blob ? URL.createObjectURL(src) : src;
   let ac = null;
   try {
@@ -2673,6 +2678,7 @@ async function cortarVideo(src, ini, fim, aoProgresso, opts = {}) {
     await new Promise((ok, erro) => {
       v.onloadedmetadata = ok;
       v.onerror = () => erro(new Error('vídeo'));
+      setTimeout(() => erro(new Error('vídeo não abriu')), 15000);
     });
     // 720p de verdade: o lado menor fica em 720 (vídeo em pé sai 720x1280), nítido na tela do celular
     const lw = v.videoWidth || 720;
@@ -2774,7 +2780,11 @@ async function cortarVideo(src, ini, fim, aoProgresso, opts = {}) {
     return saida;
   } finally {
     if (src instanceof Blob) URL.revokeObjectURL(url);
-    v.remove();
+    if (proprio) v.remove();
+    else {
+      v.pause();
+      v.onended = v.onseeked = v.onloadedmetadata = v.onerror = null;
+    }
     if (ac) ac.close().catch(() => {});
   }
 }
