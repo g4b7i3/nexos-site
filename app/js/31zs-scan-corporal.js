@@ -548,7 +548,7 @@ const SC_EXERCICIOS = {
 const SC_IC =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><circle cx="12" cy="7.5" r="1.6"/><path d="M12 10v5M9 18l3-3 3 3M8.5 11.5h7"/></svg>';
 const SC_RODAPE =
-  '<p class="tiny dim" style="margin-top:14px">Medidas feitas pelo celular a partir de fotos (2D), aproximadas e sensíveis à posição da câmera e da roupa. A postura em pé é um retrato do momento, não um diagnóstico, e sozinha explica pouco das dores nas costas (Swain et al., 2020). Quem interpreta é o seu treinador. Baseado na linha de prumo de Kendall, em Singla e Veqar (2017), Mahmoud et al. (2019) e Sheikhhoseini et al. (2018). Composição pela Massa Gorda Relativa (Woolcott e Bergman, 2018) e pelas faixas de gordura do ACE.</p>';
+  '<p class="tiny dim" style="margin-top:12px">Referências: linha de prumo de Kendall; Singla e Veqar (2017) e Mahmoud et al. (2019) para a cabeça à frente; Sheikhhoseini et al. (2018) para os exercícios de correção; Swain et al. (2020) para os limites da postura como causa de dor; Woolcott e Bergman (2018) para a Massa Gorda Relativa; faixas de gordura do American Council on Exercise.</p>';
 
 /* ---------- pontos do corpo numa foto ---------- */
 async function scImagem(arq) {
@@ -971,55 +971,180 @@ function scNotaHTML(x, ant) {
   return `<div class="card sc-nota"><div class="sc-nota-l">${scAnel(p.total)}<span class="tiny dim">${p.gordura != null || p.musculo != null ? 'Nota do scan' : 'Nota da postura'}</span>${dif != null ? `<span class="small" style="color:${dif >= 0 ? '#22c55e' : '#f59e0b'}">${dif >= 0 ? '+' : ''}${dif} desde ${fmtDia(ant.criado_em)}</span>` : ''}</div>
     <div class="sc-nota-r">${barra('Frente e costas', p.frontal)}${barra('De lado', p.lateral)}${barra('Simetria dos joelhos', p.simetria)}${barra('Gordura', p.gordura)}${barra('Músculo', p.musculo)}</div></div>`;
 }
-function scMedidasHTML(x) {
-  const m = x.metricas || {};
-  const linha = (k) => {
-    if (m[k] == null) return '';
-    const n = scNivel(k, m[k]);
-    return `<div class="card mv-med"><div class="row between" style="gap:8px"><b>${SC_REF[k].nome}</b><span class="mv-niv ${n}">${SC_NIVEL_TXT[n]}</span></div>
-      <div class="mv-val">${scFmt(k, m[k])}</div><p class="small muted">${SC_EXPLICA[k]}</p></div>`;
-  };
-  const fr = SC_ORDEM.filter((k) => SC_REF[k].grupo === 'frontal')
-    .map(linha)
-    .join('');
-  const la = SC_ORDEM.filter((k) => SC_REF[k].grupo === 'lateral')
-    .map(linha)
-    .join('');
-  return `${fr ? `<p class="eyebrow" style="margin-top:18px">De frente e de costas</p><div class="stack" style="margin-top:8px">${fr}</div>` : ''}
-    ${la ? `<p class="eyebrow" style="margin-top:18px">De lado</p><div class="stack" style="margin-top:8px">${la}</div>` : ''}`;
-}
-function scFotosHTML(x, urls) {
-  const fs = (x.fotos || []).filter((q) => urls[q.path] || q.src);
-  if (!fs.length) return '';
-  return `<div class="sc-fotos">${fs.map((q) => `<figure class="mv-quadro"><img src="${q.src || urls[q.path]}" alt=""><figcaption>${esc((SC_FOTO_INFO[q.vista] || {}).nome || '')}</figcaption></figure>`).join('')}</div>`;
-}
 const SC_CLASSE_G = (g, sx) => {
   const [lo, bom, med] = sx === 'F' ? [14, 24, 31] : [6, 17, 24];
   return g < lo ? 'Abaixo do essencial' : g <= bom ? 'Em forma' : g <= med ? 'Na média' : 'Acima da média';
 };
-function scCompHTML(x, c) {
-  const k = (x && x.metricas && x.metricas.corpo) || null;
-  const it = (rot, v) => (v == null ? '' : `<div><b>${v}</b><span class="tiny dim">${rot}</span></div>`);
+
+/* ---------- relatório do scan (o mesmo para o aluno e para o treinador, e para baixar em PDF) ---------- */
+const SC_AVISO =
+  'Este relatório é informativo. As medidas são estimadas por inteligência artificial a partir de fotos feitas com o celular e podem variar com a roupa, a luz, a postura e a posição da câmera. Servem como referência para acompanhar a sua evolução de um scan para o outro. Não são diagnóstico e não substituem a avaliação de um profissional de Educação Física ou de saúde. A composição corporal estimada tem margem de erro de alguns pontos percentuais; a medida de referência é a avaliação física feita pelo seu treinador.';
+// faixas de gordura do ACE, para a régua colorida
+const SC_FAIXAS_G = {
+  F: {
+    min: 10,
+    max: 45,
+    f: [
+      [14, 'Essencial', '#46d6ff'],
+      [21, 'Atleta', '#22c55e'],
+      [25, 'Em forma', '#84cc16'],
+      [32, 'Média', '#f59e0b'],
+      [99, 'Acima', '#ef4444'],
+    ],
+  },
+  M: {
+    min: 2,
+    max: 38,
+    f: [
+      [6, 'Essencial', '#46d6ff'],
+      [14, 'Atleta', '#22c55e'],
+      [18, 'Em forma', '#84cc16'],
+      [25, 'Média', '#f59e0b'],
+      [99, 'Acima', '#ef4444'],
+    ],
+  },
+};
+function scRegua(v, min, max, faixas, fmt) {
+  const pos = (x) => Math.max(0, Math.min(100, ((x - min) / (max - min)) * 100));
+  let ini = min;
+  const segs = faixas
+    .map(([ate, rot, cor]) => {
+      const a = pos(ini),
+        b = pos(Math.min(ate, max));
+      ini = ate;
+      return b > a ? `<i style="left:${a}%;width:${b - a}%;background:${cor}" title="${rot}"></i>` : '';
+    })
+    .join('');
+  ini = min;
+  const rots = faixas
+    .map(([ate, rot]) => {
+      const a = pos(ini),
+        b = pos(Math.min(ate, max));
+      ini = ate;
+      return b - a >= 15 ? `<span style="left:${a}%;width:${b - a}%">${rot}</span>` : '';
+    })
+    .join('');
+  return `<div class="sc-regua"><div class="sc-regua-b">${segs}<b style="left:${pos(v)}%"><em>${fmt(v)}</em></b></div><div class="sc-regua-r">${rots}</div></div>`;
+}
+function scRelatorioHTML(x, o = {}) {
+  const p = x.pontuacao || {},
+    m = x.metricas || {},
+    k = m.corpo || null,
+    ant = o.ant;
+  const dif =
+    ant && ant.pontuacao && ant.pontuacao.total != null && p.total != null ? p.total - ant.pontuacao.total : null;
+  const barra = (rot, v) =>
+    v == null
+      ? ''
+      : `<div class="sc-sub"><div class="row between"><span>${rot}</span><b>${v}</b></div><div class="sc-barra"><i style="width:${v}%;background:${v >= 80 ? '#22c55e' : v >= 60 ? '#f59e0b' : '#ef4444'}"></i></div></div>`;
+  const dados = [
+    k && k.altura ? f1(k.altura, 0) + ' cm' : '',
+    k && k.peso ? f1(k.peso, 1) + ' kg' : '',
+    k && k.idade ? k.idade + ' anos' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  // composição
+  let comp = '';
+  const c = o.comp;
   const aval =
     c && (c.gordura != null || c.magra != null)
-      ? `<p class="small" style="margin-top:10px"><b>Avaliação física de ${fmtDia(c.data)}</b>: ${[c.gordura != null ? f1(c.gordura, 1) + '% de gordura' : '', c.magra != null ? f1(c.magra, 1) + ' kg de massa magra' : '', c.peso != null ? f1(c.peso, 1) + ' kg' : ''].filter(Boolean).join(', ')}. A avaliação com o treinador (dobras ou bioimpedância) é a medida de referência.</p>`
+      ? `<p class="sc-rel-ref">Avaliação física de ${fmtDia(c.data)}: ${[c.gordura != null ? f1(c.gordura, 1) + '% de gordura' : '', c.magra != null ? f1(c.magra, 1) + ' kg de massa magra' : '', c.peso != null ? f1(c.peso, 1) + ' kg' : ''].filter(Boolean).join(', ')}. É a medida de referência.</p>`
       : '';
   if (k && k.duvidosa)
-    return `<div class="card sc-comp" style="border-color:rgba(214,120,0,.35)"><span class="eyebrow">Composição corporal</span><p class="small" style="margin-top:6px">A medida da cintura nas fotos deste scan não ficou confiável${k.gordura != null ? ` (deu ${f1(k.gordura, 0)}% de gordura, longe do esperado para a altura e o peso)` : ''}, então a composição ficou de fora da nota. Costuma ser roupa larga, braço encostado na cintura ou o pé cortado da foto.</p>${S.staff && k.cintura ? `<p class="tiny dim" style="margin-top:6px">Medido: cintura ${f1(k.cintura, 0)} cm, quadril ${f1(k.quadril, 0)} cm, com ${f1(k.altura, 0)} cm${k.peso ? ' e ' + f1(k.peso, 1) + ' kg' : ''}.</p>` : ''}${aval}</div>`;
-  if (!k) return aval ? `<div class="card sc-comp"><span class="eyebrow">Composição corporal</span>${aval}</div>` : '';
-  return `<div class="card sc-comp"><span class="eyebrow">Composição corporal estimada pelo scan</span><div class="sc-comp-g">
-    ${it('Gordura · ' + SC_CLASSE_G(k.gordura, k.sexo), f1(k.gordura, 1) + '%')}${it('Massa magra', k.magra != null ? f1(k.magra, 1) + ' kg' : null)}${it('Massa gorda', k.gorda != null ? f1(k.gorda, 1) + ' kg' : null)}${it('Índice de massa magra', k.ffmi != null ? f1(k.ffmi, 1) + ' kg/m²' : null)}
-    ${it('Cintura', f1(k.cintura, 0) + ' cm')}${it('Quadril', f1(k.quadril, 0) + ' cm')}${it('Cintura ÷ altura', f1(k.rcest, 2) + (k.rcest >= 0.5 ? ' · acima de 0,5' : ''))}${it('Cintura ÷ quadril', f1(k.rcq, 2))}</div>
-    <p class="tiny dim" style="margin-top:8px">Cintura e quadril medidos na silhueta das fotos, com a altura de ${f1(k.altura, 0)} cm${k.peso ? ' e o peso de ' + f1(k.peso, 1) + ' kg' : ''}. A gordura vem da Massa Gorda Relativa (Woolcott e Bergman, 2018), que erra em média uns 3 a 4 pontos para mais ou para menos. Roupa larga e postura mudam a medida.</p>${aval}</div>`;
+    comp = `<section class="sc-rel-sec"><h3>Composição corporal</h3><p class="small">A medida da cintura nas fotos deste scan não ficou confiável${k.gordura != null ? ` (deu ${f1(k.gordura, 0)}% de gordura, longe do esperado para a altura e o peso)` : ''}, então a composição ficou de fora da nota. Costuma ser roupa larga, braço encostado na cintura ou o pé cortado da foto. Repita o scan seguindo as dicas.</p>${S.staff && k.cintura ? `<p class="tiny dim" style="margin-top:6px">Medido: cintura ${f1(k.cintura, 0)} cm e quadril ${f1(k.quadril, 0)} cm.</p>` : ''}${aval}</section>`;
+  else if (k) {
+    const fx = SC_FAIXAS_G[k.sexo] || SC_FAIXAS_G.F;
+    const tile = (rot, v, sub) =>
+      v == null ? '' : `<div class="sc-tile"><span>${rot}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+    comp = `<section class="sc-rel-sec"><h3>Composição corporal <span class="sc-est">estimada</span></h3>
+      <div class="sc-gord"><div><b>${f1(k.gordura, 1)}<small>%</small></b><span>de gordura</span></div><span class="sc-pill">${SC_CLASSE_G(k.gordura, k.sexo)}</span></div>
+      ${scRegua(k.gordura, fx.min, fx.max, fx.f, (v) => f1(v, 0) + '%')}
+      <div class="sc-tiles">
+        ${tile('Massa magra', k.magra != null ? f1(k.magra, 1) + ' kg' : null)}${tile('Massa gorda', k.gorda != null ? f1(k.gorda, 1) + ' kg' : null)}
+        ${tile('Cintura', f1(k.cintura, 0) + ' cm')}${tile('Quadril', f1(k.quadril, 0) + ' cm')}
+        ${tile('Índice de massa magra', k.ffmi != null ? f1(k.ffmi, 1) : null, 'kg/m²')}${tile('Cintura ÷ quadril', f1(k.rcq, 2))}
+      </div>
+      <p class="sc-rel-lbl">Cintura ÷ altura</p>
+      ${scRegua(
+        k.rcest,
+        0.35,
+        0.75,
+        [
+          [0.5, 'Saudável', '#22c55e'],
+          [0.6, 'Atenção', '#f59e0b'],
+          [9, 'Risco aumentado', '#ef4444'],
+        ],
+        (v) => f1(v, 2),
+      )}
+      ${aval}</section>`;
+  } else if (aval) comp = `<section class="sc-rel-sec"><h3>Composição corporal</h3>${aval}</section>`;
+  // postura: linhas compactas com o estado de cada medida
+  const linha = (kk) => {
+    if (m[kk] == null) return '';
+    const n = scNivel(kk, m[kk]);
+    return `<details class="sc-med"><summary><i class="sc-dot ${n}"></i><span>${SC_REF[kk].nome}</span><b>${scFmt(kk, m[kk])}</b></summary><p>${SC_EXPLICA[kk]}</p></details>`;
+  };
+  const fr = SC_ORDEM.filter((kk) => SC_REF[kk].grupo === 'frontal')
+    .map(linha)
+    .join('');
+  const la = SC_ORDEM.filter((kk) => SC_REF[kk].grupo === 'lateral')
+    .map(linha)
+    .join('');
+  const urls = o.urls || {};
+  const fotos = (x.fotos || []).filter((q) => urls[q.path] || q.src);
+  return `<article class="sc-rel" id="sc-rel">
+    <header class="sc-rel-cab"><img src="/app/icons/simbolo.svg" alt=""><div><span>Nexos · Scan corporal</span><h2>${esc(o.nome || '')}</h2><p>${fmtDia(x.criado_em || new Date().toISOString())}${dados ? ' · ' + dados : ''}</p></div></header>
+    <section class="sc-rel-hero"><div class="sc-nota-l">${scAnel(p.total, 128)}<span>${p.gordura != null || p.musculo != null ? 'Nota do scan' : 'Nota da postura'}</span>${dif != null ? `<em style="color:${dif >= 0 ? '#22c55e' : '#f59e0b'}">${dif >= 0 ? '+' : ''}${dif} desde ${fmtDia(ant.criado_em)}</em>` : ''}</div>
+      <div class="sc-nota-r">${barra('Frente e costas', p.frontal)}${barra('De lado', p.lateral)}${barra('Simetria dos joelhos', p.simetria)}${barra('Gordura', p.gordura)}${barra('Músculo', p.musculo)}</div></section>
+    ${comp}
+    <section class="sc-rel-sec"><h3>Postura</h3>
+      ${fotos.length ? `<div class="sc-rel-fotos">${fotos.map((q) => `<figure><img src="${q.src || urls[q.path]}" alt=""><figcaption>${esc((SC_FOTO_INFO[q.vista] || {}).nome || '')}</figcaption></figure>`).join('')}</div>` : ''}
+      ${fr ? `<p class="sc-rel-lbl">De frente e de costas</p><div class="sc-meds">${fr}</div>` : ''}
+      ${la ? `<p class="sc-rel-lbl">De lado</p><div class="sc-meds">${la}</div>` : ''}
+      <p class="sc-legenda"><i class="sc-dot ok"></i>Dentro do comum <i class="sc-dot atencao"></i>Atenção <i class="sc-dot fora"></i>Fora do comum</p>
+    </section>
+    ${o.extra || ''}
+    <aside class="sc-rel-aviso"><b>Sobre este relatório</b><p>${SC_AVISO}</p></aside>
+  </article>
+  <button class="btn ghost block" id="sc-pdf" style="margin-top:12px">${I.ficha} Baixar o relatório em PDF</button>`;
 }
-function scPlanoHTML(pl) {
-  if (!pl || !pl.length) return '';
-  return `<p class="eyebrow" style="margin-top:18px">Seu plano</p><div class="stack" style="margin-top:8px">${pl
-    .map(
-      (g) =>
-        `<div class="card"><b>${esc(g.titulo)}</b><ul class="sc-plano">${g.itens.map((i) => `<li><span>${esc(i[0])}</span><small>${esc(i[1])}</small></li>`).join('')}</ul></div>`,
-    )
-    .join('')}</div>`;
+// análise do treinador dentro do relatório (vai junto no PDF)
+function scAnaliseHTML(x) {
+  const pl = x.plano || [];
+  if (!x.comentario && !pl.length && !x.proximo_em) return '';
+  return `<section class="sc-rel-sec sc-rel-trein"><h3>Análise do treinador</h3>
+    ${x.comentario ? `<p class="sc-rel-com">${esc(x.comentario)}</p>` : ''}
+    ${pl.length ? `<p class="sc-rel-lbl">Plano de exercícios</p>${pl.map((g) => `<div class="sc-rel-pl"><b>${esc(g.titulo)}</b><ul class="sc-plano">${g.itens.map((i) => `<li><span>${esc(i[0])}</span><small>${esc(i[1])}</small></li>`).join('')}</ul></div>`).join('')}` : ''}
+    ${x.proximo_em ? `<p class="sc-rel-prox">Próximo scan em <b>${fmtDia(x.proximo_em)}</b>. Repita com a mesma roupa, no mesmo lugar e na mesma hora do dia para comparar.</p>` : ''}
+  </section>`;
+}
+// imprime só o relatório (no celular, Salvar como PDF)
+function scBindPdf() {
+  const b = document.getElementById('sc-pdf');
+  if (!b) return;
+  b.onclick = () => {
+    // uma cópia do relatório solta no corpo da página: imprime só ela, do topo da folha
+    const copia = document.getElementById('sc-rel').cloneNode(true);
+    copia.id = 'sc-print';
+    copia.querySelectorAll('details').forEach((d) => (d.open = true));
+    document.body.appendChild(copia);
+    document.body.classList.add('sc-imprime');
+    const fim = () => {
+      copia.remove();
+      document.body.classList.remove('sc-imprime');
+      window.removeEventListener('afterprint', fim);
+    };
+    window.addEventListener('afterprint', fim);
+    setTimeout(() => {
+      try {
+        window.print();
+      } catch {
+        fim();
+      }
+      setTimeout(fim, 60000);
+    }, 120);
+  };
 }
 
 async function viewScan(sub) {
@@ -1031,15 +1156,12 @@ async function viewScan(sub) {
     const x = lista.find((y) => y.id === sub);
     const topo = `<a class="back" href="#/scan">${I.back} Scan corporal</a>`;
     if (!x) return ($app.innerHTML = `${topo}<p class="muted">Scan não encontrado.</p>`);
-    const cab = `${topo}<p class="eyebrow">${fmtDia(x.criado_em)}</p><h1 class="h1">Scan corporal</h1>`;
     const ant = lista.find((y) => y.criado_em < x.criado_em);
     const [urls, comp] = await Promise.all([scUrls(x), scComposicao(S.user.id)]);
-    $app.innerHTML = `${cab}${scNotaHTML(x, ant)}${scCompHTML(x, comp)}
+    $app.innerHTML = `${topo}
       ${x.enviado_em ? '' : '<div class="card ps-rel" style="margin-top:12px"><span class="eyebrow">Com o seu treinador</span><p style="margin-top:6px">Seu treinador está conferindo e vai mandar a análise e o plano de exercícios. Você recebe uma notificação quando chegar.</p></div>'}
-      ${x.comentario ? `<div class="card ps-rel pronto"><span class="eyebrow">O que o seu treinador viu</span><p style="margin-top:8px;white-space:pre-line">${esc(x.comentario)}</p></div>` : ''}
-      ${scPlanoHTML(x.plano)}
-      ${x.proximo_em ? `<div class="card" style="margin-top:12px"><span class="eyebrow">Próximo scan</span><p style="margin-top:4px"><b>${fmtDia(x.proximo_em)}</b>. Repita com a mesma roupa, no mesmo lugar e na mesma hora do dia para comparar.</p></div>` : ''}
-      ${scFotosHTML(x, urls)}${scMedidasHTML(x)}${SC_RODAPE}`;
+      ${scRelatorioHTML(x, { ant, comp, urls, nome: S.me.nome, extra: scAnaliseHTML(x) })}${SC_RODAPE}`;
+    scBindPdf();
     if (x.enviado_em && !x.visto_em)
       sb.rpc('nx_scan_visto', { p_id: x.id }).then(
         () => {},
@@ -1262,11 +1384,11 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno, nascAluno) {
     const ant = (await scListar(alunoId)).find((y) => y.pontuacao && y.pontuacao.total != null);
     $app.innerHTML = `${topo}<h1 class="h1">Seu resultado</h1>
       ${an.avisos.length ? `<div class="card" style="margin-top:10px;border-color:rgba(214,120,0,.35)">${an.avisos.map((a) => `<p class="small">${esc(a)}</p>`).join('')}</div>` : ''}
-      ${scNotaHTML(x, ant)}${scCompHTML(x)}
       ${S.staff ? '' : '<div class="card ps-rel" id="sc-env-st" style="margin-top:12px"><span class="eyebrow">Com o seu treinador</span><p style="margin-top:6px">Enviando para o seu treinador…</p></div>'}
-      ${scFotosHTML(x, {})}${scMedidasHTML(x)}
+      ${scRelatorioHTML(x, { ant, nome: nomeAluno || (S.staff ? '' : S.me.nome) })}
       ${S.staff ? '<button class="btn block" id="sc-salvar" style="margin-top:14px">Salvar na ficha do aluno</button>' : ''}
       <button class="link-btn small" id="sc-refazer" style="margin-top:10px">Tirar as fotos de novo</button>${SC_RODAPE}`;
+    scBindPdf();
     document.getElementById('sc-refazer').onclick = () => {
       st.fotos = {};
       st.cv = {};
@@ -1360,10 +1482,11 @@ async function scTreinador(box, m, sub) {
   const escolhidos = x.plano ? new Set(x.plano.map((g) => g.chave)) : new Set(achados);
   const prox = x.proximo_em || new Date(Date.now() + 28 * 864e5).toISOString().slice(0, 10);
   const av = (x.qualidade && x.qualidade.avisos) || [];
-  box.innerHTML = `<a class="back" href="${base}">${I.back} Scan corporal</a><p class="eyebrow">${fmtDia(x.criado_em)}</p><h2 class="h2">Scan corporal</h2>
+  box.innerHTML = `<a class="back" href="${base}">${I.back} Scan corporal</a>
     ${av.length ? `<div class="card" style="margin-top:10px;border-color:rgba(214,120,0,.35)">${av.map((a) => `<p class="small">${esc(a)}</p>`).join('')}</div>` : ''}
-    ${scNotaHTML(x, ant)}${scCompHTML(x, comp)}${scFotosHTML(x, urls)}${scMedidasHTML(x)}
-    <div class="card" style="margin-top:14px"><span class="eyebrow">Plano de exercícios</span>
+    ${scRelatorioHTML(x, { ant, comp, urls, nome: m.nome, extra: scAnaliseHTML(x) })}
+    <p class="sec-lbl" style="margin-top:22px">Sua análise para ${esc(firstName(m.nome || 'o aluno'))}</p>
+    <div class="card" style="margin-top:8px"><span class="eyebrow">Plano de exercícios</span>
       <p class="tiny dim" style="margin-top:4px">${achados.length ? 'Marcados pelo que o scan achou. Tire ou acrescente.' : 'O scan não achou nada fora do comum. Marque se quiser mandar algum.'}</p>
       <div class="stack" id="sc-pl" style="margin-top:8px">${Object.entries(SC_EXERCICIOS)
         .map(
@@ -1378,6 +1501,7 @@ async function scTreinador(box, m, sub) {
       <button class="btn block" id="sc-enviar" style="margin-top:10px">${x.enviado_em ? 'Reenviar ao aluno' : 'Enviar ao aluno'}</button>
       ${x.enviado_em ? `<p class="tiny dim" style="margin-top:6px">Enviado em ${fmtDia(x.enviado_em)} às ${fmtHora(x.enviado_em)}.</p>` : '<p class="tiny dim" style="margin-top:6px">O app sugeriu um texto a partir das medidas. Edite do seu jeito: o aluno só vê depois que você enviar.</p>'}
     </div>${SC_RODAPE}`;
+  scBindPdf();
   document.getElementById('sc-enviar').onclick = async (e) => {
     const bt = e.currentTarget;
     bt.disabled = true;
