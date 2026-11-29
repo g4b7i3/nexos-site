@@ -499,6 +499,8 @@ async function veEnviarUm(it, existente, passo) {
       else if (c) throw new Error('corte');
     } catch (e) {
       console.error(e);
+      if (typeof reportarErro === 'function')
+        reportarErro(e, 'conversão de vídeo de exercício (' + navigator.userAgent + ')');
       if (c) {
         const er = new Error('corte');
         er.aviso = 'Não deu para cortar este vídeo neste celular. Toque nele, escolha Vídeo inteiro e envie de novo.';

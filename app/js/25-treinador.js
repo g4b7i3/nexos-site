@@ -2663,7 +2663,8 @@ async function cortarVideo(src, ini, fim, aoProgresso, opts = {}) {
   v.playsInline = true;
   v.crossOrigin = 'anonymous';
   v.preload = 'auto';
-  v.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0';
+  // dentro da tela e quase invisível: o iPhone para de decodificar vídeo fora da tela ou transparente
+  v.style.cssText = 'position:fixed;right:0;bottom:0;width:4px;height:4px;opacity:0.02;pointer-events:none;z-index:-1';
   document.body.appendChild(v);
   const url = src instanceof Blob ? URL.createObjectURL(src) : src;
   let ac = null;
@@ -2718,28 +2719,52 @@ async function cortarVideo(src, ini, fim, aoProgresso, opts = {}) {
       rec.onstop = ok;
     });
     rec.start(250);
-    await v.play();
-    await new Promise((ok) => {
-      let feito = false;
-      const acabar = () => {
+    await Promise.race([
+      v.play(),
+      new Promise((ok, erro) => setTimeout(() => erro(new Error('vídeo não começou a tocar')), 8000)),
+    ]);
+    await new Promise((ok, erro) => {
+      let feito = false,
+        ultimoT = -1,
+        avancou = Date.now(),
+        ultimoQuadro = 0;
+      const acabar = (falha) => {
         if (feito) return;
         feito = true;
+        clearInterval(vigia);
         v.pause();
-        ok();
+        falha ? erro(falha) : ok();
       };
       // no fim do arquivo não chega mais quadro novo: o 'ended' encerra
-      v.onended = acabar;
+      v.onended = () => acabar();
+      const desenhaQuadro = () => {
+        ctx.drawImage(v, 0, 0, cv.width, cv.height);
+        ultimoQuadro = Date.now();
+        if (v.currentTime !== ultimoT) {
+          ultimoT = v.currentTime;
+          avancou = Date.now();
+        }
+        if (aoProgresso) aoProgresso(Math.max(0, Math.min(1, (v.currentTime - ini) / (fim - ini))));
+        if (v.currentTime >= fim - 0.04 || v.ended) acabar();
+      };
       const passo = () => {
         if (feito) return;
-        ctx.drawImage(v, 0, 0, cv.width, cv.height);
-        if (aoProgresso) aoProgresso(Math.min(1, (v.currentTime - ini) / (fim - ini)));
-        if (v.currentTime >= fim - 0.04 || v.ended) return acabar();
-        v.requestVideoFrameCallback ? v.requestVideoFrameCallback(passo) : requestAnimationFrame(passo);
+        desenhaQuadro();
+        if (!feito) v.requestVideoFrameCallback ? v.requestVideoFrameCallback(passo) : requestAnimationFrame(passo);
       };
+      // vigia: se o celular não avisar dos quadros, desenha por conta própria; se o vídeo parar de andar, desiste
+      const vigia = setInterval(() => {
+        if (feito) return;
+        if (Date.now() - ultimoQuadro > 120) desenhaQuadro();
+        if (feito) return;
+        if (v.paused && !document.hidden) v.play().catch(() => {});
+        if (Date.now() - avancou > 10000) acabar(new Error('conversão parada em ' + v.currentTime.toFixed(1) + ' s'));
+      }, 40);
       passo();
     });
     rec.stop();
-    await fimRec;
+    // se o gravador não fechar o arquivo, não fica esperando para sempre
+    await Promise.race([fimRec, new Promise((ok) => setTimeout(ok, 5000))]);
     const mime = tipo.split(';')[0];
     const saida = new File([new Blob(partes, { type: mime })], `trecho.${mime === 'video/mp4' ? 'mp4' : 'webm'}`, {
       type: mime,
