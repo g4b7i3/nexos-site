@@ -423,6 +423,17 @@ async function staffHoje() {
       () => [],
     );
   const cargasP = buscarCargas(null).catch(() => ({}));
+  // scans corporais que ainda esperam a análise do treinador
+  const scanP = sb
+    .from('nx_scan')
+    .select('id,aluno_id,criado_em,pontuacao')
+    .eq('org_id', S.org.id)
+    .is('enviado_em', null)
+    .order('criado_em', { ascending: false })
+    .then(
+      (r) => r.data || [],
+      () => [],
+    );
   const [{ data: membrosT }, sessT, corrT, anamsT, avsT, cobsT, provasEqT, planoResT, treinosResT, libsResT] =
     await Promise.all([
       sb
@@ -523,7 +534,7 @@ async function staffHoje() {
   avs.forEach((a) => {
     if (!ultAval[a.aluno_id]) ultAval[a.aluno_id] = a;
   });
-  const [pronts, cargas, cicH, satB, resgs] = await Promise.all([prontP, cargasP, cicP, satP, resgP]);
+  const [pronts, cargas, cicH, satB, resgs, scans] = await Promise.all([prontP, cargasP, cicP, satP, resgP, scanP]);
   const alertas = ativos
     .map((m) => {
       const id = m.user_id,
@@ -602,6 +613,14 @@ async function staffHoje() {
           ir: `#/aluno/${id}/corrida`,
         });
       }
+      const scn = scans.find((x) => x.aluno_id === id);
+      if (scn)
+        l.push({
+          p: 2,
+          t: `Fez o scan corporal${(scn.pontuacao || {}).total != null ? ' · nota ' + scn.pontuacao.total : ''}`,
+          cls: 'acc',
+          ir: `#/aluno/${id}/scan/${scn.id}`,
+        });
       const msgs = (S.cache.msgPorAluno || {})[id];
       if (msgs)
         l.push({ p: 2, t: `${msgs} mensage${msgs > 1 ? 'ns' : 'm'}`, cls: 'acc', ir: `#/aluno/${id}/conversa` });

@@ -801,6 +801,7 @@ async function staffAluno(alunoId, aba, extra) {
         <div class="ov-num"><div><span>Último treino há</span><b>${diasSem == null ? '–' : diasSem === 0 ? 'hoje' : diasSem + (diasSem === 1 ? ' dia' : ' dias')}</b></div><div><span>Frequência média</span><b>${media.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}x semana</b></div></div></div>
       ${diasSem != null && diasSem >= RESGATE_DIAS ? `<button class="list-item resg-item" id="al-resg" data-dias="${diasSem}" style="width:100%;text-align:left"><span class="ativ-ic wa">${I.wa}</span><div class="grow"><b>Mandar mensagem de resgate</b><div class="small muted">Sem treinar há ${diasSem} dias · texto pronto para o WhatsApp</div></div>${I.chev}</button>` : ''}
       ${diasDesde(m.criado_em) < 45 ? `<a class="list-item ent-item" href="#/ficha-entrevista/${alunoId}" style="color:inherit"><span class="ativ-ic">${I.ficha}</span><div class="grow"><b>Relatório para entrevista</b><div class="small muted">Aluno novo · ficha de entrada e roteiro da conversa de início, com PDF</div></div>${I.chev}</a>` : ''}
+      <div id="scan-al"></div>
       <div id="energia-al"></div>
       <div id="meta-al" style="margin-top:14px"></div>
       ${GRUPOS_FICHA.map(([tit, ks]) => {
@@ -1078,6 +1079,22 @@ async function staffAluno(alunoId, aba, extra) {
     viewRelogioSaude(document.getElementById('rel-saude'), alunoId, { nome: m.nome, sexo: m.sexo }).catch((e) =>
       console.error(e),
     );
+  // scan corporal que o aluno fez e ainda espera a sua análise: aparece no topo da ficha
+  if (aba === 'inicio')
+    sb.from('nx_scan')
+      .select('id,criado_em,pontuacao')
+      .eq('aluno_id', alunoId)
+      .is('enviado_em', null)
+      .order('criado_em', { ascending: false })
+      .limit(1)
+      .then(({ data }) => {
+        const x = data && data[0],
+          el = document.getElementById('scan-al');
+        if (!x || !el) return;
+        const n = (x.pontuacao || {}).total;
+        el.innerHTML = `<a class="card sa-aviso" href="#/aluno/${alunoId}/scan/${x.id}" style="color:inherit"><span class="sa-ic">${SC_IC}</span><span class="sa-txt"><b>Scan corporal esperando você${n != null ? ' · nota ' + n : ''}</b><span>Feito em ${fmtDia(x.criado_em)}. Toque para ver, montar o plano e enviar a sua análise</span></span>${I.chev}</a>`;
+      })
+      .catch(() => {});
   // aviso no início da ficha quando aparecem 2 ou mais sinais de baixa energia
   if (aba === 'inicio')
     sinaisEnergia([alunoId])

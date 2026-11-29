@@ -177,7 +177,7 @@ async function viewAvaliacoesEquipe(filtro) {
     document.querySelectorAll('[data-ave]').forEach((c) => c.classList.toggle('on', c.dataset.ave === st.f));
   };
   $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a><p class="eyebrow">Acompanhar os alunos</p><h1 class="h1">Avaliações</h1>
-    <p class="muted" style="margin-top:6px">Tudo o que foi avaliado dos seus alunos: análise da corrida, movimento, física e postural.${nPend ? ` <b>${nPend}</b> ${nPend === 1 ? 'espera' : 'esperam'} por você.` : ''}</p>
+    <p class="muted" style="margin-top:6px">Tudo o que foi avaliado dos seus alunos: scan corporal, análise da corrida, movimento, física e postural.${nPend ? ` <b>${nPend}</b> ${nPend === 1 ? 'espera' : 'esperam'} por você.` : ''}</p>
     <input class="input" id="ave-busca" placeholder="Buscar aluno" value="${esc(st.busca || '')}" style="margin-top:14px">
     <div class="chips wrap" style="margin-top:10px">${chips
       .filter(([k, , n]) => n || k === 'todas' || k === 'pendentes')
