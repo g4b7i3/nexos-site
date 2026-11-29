@@ -5107,10 +5107,6 @@ details.voltas-sec>summary::-webkit-details-marker{display:none}
 .sc-passos i{flex:1;height:4px;border-radius:9px;background:rgba(148,163,184,.25)}
 .sc-passos i.on{background:#46d6ff}
 .sc-passos i.ok{background:#22c55e}
-.sc-silh{height:190px;margin-top:14px;border-radius:18px;background:#0b1834 center/auto 160px no-repeat}
-.sc-silh-frente,.sc-silh-costas{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 160' fill='none' stroke='%2346d6ff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='30' cy='14' r='10'/%3E%3Cpath d='M30 24v6M14 34h32M14 34l-4 44M46 34l4 44M18 34v42h24V34M22 76l-2 78M38 76l2 78M30 92v-16'/%3E%3C/svg%3E")}
-.sc-silh-esq,.sc-silh-dir{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 160' fill='none' stroke='%2346d6ff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M27 4c6 0 10 4 10 10 0 3-1 5-2 6l3 3-3 1v3h-6v5'/%3E%3Cpath d='M27 4c-5 0-8 4-8 9 0 5 3 8 6 9v10'/%3E%3Cpath d='M25 32c-4 2-5 8-4 18l2 26c1 4 9 4 11 0l2-26c1-10-2-16-5-18'/%3E%3Cpath d='M29 36c3 8 4 18 4 30'/%3E%3Cpath d='M24 76l1 38-2 38h7M32 76l-1 38 1 38'/%3E%3C/svg%3E")}
-.sc-silh-esq{transform:scaleX(-1)}
 .sc-cam{position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column}
 .sc-cam video{flex:1;width:100%;object-fit:contain;min-height:0}
 .sc-cam-guia{position:absolute;inset:70px 0 120px;pointer-events:none;display:flex;justify-content:center}
@@ -5128,7 +5124,6 @@ details.voltas-sec>summary::-webkit-details-marker{display:none}
 .sc-achou li svg{width:18px;height:18px;color:#22c55e;flex:none}
 @keyframes scEntra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .sc-prox{display:flex;gap:12px;align-items:center}
-.sc-prox .sc-silh{width:84px;height:120px;flex:none;margin:0;background-size:auto 100px}
 .sc-prox b{display:block;font-size:1.05rem;margin:2px 0 4px}
 .sc-montando{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:14px}
 .sc-montando canvas{width:100%;height:auto;border-radius:10px;animation:scPisca 1s ease-in-out infinite alternate}
@@ -5208,3 +5203,10 @@ details.voltas-sec>summary::-webkit-details-marker{display:none}
 .sc-roupa-ic{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;background:rgba(70,214,255,.16);color:#0284c7}
 .sc-roupa-ic svg{width:22px;height:22px}
 .sc-roupa b{display:block;margin-bottom:4px}
+
+.sc-silh{border-radius:18px;background:radial-gradient(ellipse at 50% 40%,#16305f 0%,#0b1834 55%,#071230 100%);display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.sc-silh img{display:block;height:100%;width:auto;max-width:100%;object-fit:contain}
+.sc-prox{flex-direction:column;align-items:stretch!important}
+.sc-prox .sc-silh{width:100%;height:300px;padding:14px 8px 8px}
+.sc-roupa-3d{width:64px;height:96px;flex:none;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#16305f 0%,#0b1834 60%,#071230 100%);display:flex;align-items:flex-end;justify-content:center;padding:4px 2px 2px}
+.sc-roupa-3d img{height:100%;width:auto}

@@ -977,8 +977,6 @@ const SC_CLASSE_G = (g, sx) => {
 };
 
 /* ---------- relatório do scan (o mesmo para o aluno e para o treinador, e para baixar em PDF) ---------- */
-const SC_ROUPA_IC =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10l1 6-3 1v11H9V10L6 9z"/><path d="M10 3a2 2 0 0 0 4 0"/></svg>';
 const SC_AVISO =
   'Este relatório é informativo. As medidas são estimadas por inteligência artificial a partir de fotos feitas com o celular e dependem das condições das fotos. Para uma análise mais precisa, use roupa adequada (short de compressão e top, ou sem camisa), boa luz e o celular apoiado e reto; roupa larga, sombra e mudança de postura alteram o resultado. Servem como referência para acompanhar a sua evolução de um scan para o outro. Não são diagnóstico e não substituem a avaliação de um profissional de Educação Física ou de saúde. A composição corporal estimada tem margem de erro de alguns pontos percentuais; a medida de referência é a avaliação física feita pelo seu treinador.';
 // faixas de gordura do ACE, para a régua colorida
@@ -1236,7 +1234,7 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno, nascAluno) {
   const topo = `<a class="back" href="${voltar}">${I.back} Scan corporal</a><p class="eyebrow">Novo scan${nomeAluno ? ' · ' + esc(firstName(nomeAluno)) : ''}</p>`;
   const inicio = () => {
     $app.innerHTML = `${topo}<h1 class="h1">Antes de começar</h1>
-      <div class="card sc-roupa"><span class="sc-roupa-ic">${SC_ROUPA_IC}</span><div><b>Roupa adequada</b><p class="small">${st.sexo === 'M' ? 'Short de compressão e sem camisa (ou com camisa de compressão).' : st.sexo === 'F' ? 'Short de compressão e top.' : 'Short de compressão e top, ou sem camisa.'} A roupa colada ao corpo deixa a silhueta, os ombros, o quadril e os joelhos à mostra. Roupa larga muda a medida da cintura e do quadril e deixa a análise imprecisa.</p></div></div>
+      <div class="card sc-roupa"><span class="sc-roupa-3d"><img src="/app/scan3d/${st.sexo === 'M' ? 'm' : 'f'}-frente.webp" alt=""></span><div><b>Roupa adequada</b><p class="small">${st.sexo === 'M' ? 'Short de compressão e sem camisa (ou com camisa de compressão).' : st.sexo === 'F' ? 'Short de compressão e top.' : 'Short de compressão e top, ou sem camisa.'} A roupa colada ao corpo deixa a silhueta, os ombros, o quadril e os joelhos à mostra. Roupa larga muda a medida da cintura e do quadril e deixa a análise imprecisa.</p></div></div>
       <ol class="ps-dicas">
         <li>Pés descalços, afastados na largura do quadril, braços um pouco afastados sem encostar na cintura. Fique em pé do seu jeito normal, sem se arrumar.</li>
         <li>Celular em pé, apoiado (numa estante ou cadeira), na altura do umbigo, a uns 2,5 a 3 metros.</li>
@@ -1275,7 +1273,7 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno, nascAluno) {
   const captura = (i, alvo) => {
     const v = SC_FOTOS[i],
       info = SC_FOTO_INFO[v];
-    alvo.innerHTML = `<div class="sc-prox"><div class="sc-silh sc-silh-${v}"></div><div><span class="eyebrow">${i + 1} de 4</span><b>${info.nome}</b><p class="small muted">${info.dica}</p></div></div>
+    alvo.innerHTML = `<div class="sc-prox"><div class="sc-silh"><img src="/app/scan3d/${st.sexo === 'M' ? 'm' : 'f'}-${v}.webp" alt="${info.nome}"></div><div><span class="eyebrow">${i + 1} de 4</span><b>${info.nome}</b><p class="small muted">${info.dica}</p></div></div>
       <input type="file" accept="image/*" class="sc-arq" hidden>
       <div class="ps-envio" style="margin-top:12px">
         <button type="button" class="ps-op sc-b-cam"><span class="ps-op-ic">${I.cam}</span><b>Câmera com temporizador</b><small>Com aviso de celular reto</small></button>
