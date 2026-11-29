@@ -2673,7 +2673,10 @@ async function cortarVideo(src, ini, fim, aoProgresso, opts = {}) {
       v.onloadedmetadata = ok;
       v.onerror = () => erro(new Error('vídeo'));
     });
-    const k = Math.min(1, 720 / Math.max(v.videoWidth || 720, v.videoHeight || 720));
+    // 720p de verdade: o lado menor fica em 720 (vídeo em pé sai 720x1280), nítido na tela do celular
+    const lw = v.videoWidth || 720;
+    const lh = v.videoHeight || 1280;
+    const k = Math.min(1, 720 / Math.min(lw, lh), 1280 / Math.max(lw, lh));
     const cv = document.createElement('canvas');
     cv.width = Math.round(((v.videoWidth || 720) * k) / 2) * 2;
     cv.height = Math.round(((v.videoHeight || 1280) * k) / 2) * 2;
@@ -2705,8 +2708,8 @@ async function cortarVideo(src, ini, fim, aoProgresso, opts = {}) {
         throw new Error('sem áudio');
       }
     }
-    // 1 Mbps basta para demonstração sem som em 720p e deixa o vídeo 2,5 vezes menor (menos armazenamento e tráfego)
-    const rec = new MediaRecorder(fluxo, { mimeType: tipo, videoBitsPerSecond: 1000000 });
+    // 1,2 Mbps em 720p: boa imagem para demonstração e cerca de 9 MB por minuto (o celular grava 15 a 20 Mbps)
+    const rec = new MediaRecorder(fluxo, { mimeType: tipo, videoBitsPerSecond: 1200000 });
     const partes = [];
     rec.ondataavailable = (e) => {
       if (e.data && e.data.size) partes.push(e.data);

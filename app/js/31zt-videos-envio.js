@@ -253,16 +253,16 @@ async function viewVideosEnvio() {
 async function veEnviarUm(it, existente, passo) {
   let arq = it.file;
   const ehMp4 = /mp4/i.test(arq.type || '') || /\.mp4$/i.test(arq.name || '');
-  // fica leve quando precisa: .mov do iPhone (muitos Android não abrem) ou arquivo grande
-  if (!ehMp4 || arq.size > 15 * 1048576) {
-    const dur = await duracaoVideo(arq);
-    if (dur > 0 && dur <= 300) {
-      try {
-        const leve = await cortarVideo(arq, 0, dur, (p) => passo(`Deixando leve… ${Math.round(p * 100)}%`));
-        if (leve && leve.size > 50000 && leve.size < arq.size) arq = leve;
-      } catch (e) {
-        console.error(e);
-      }
+  // todo vídeo pesado vira 720p leve antes de subir (o do celular vem com 15 a 20 Mbps);
+  // só vai como está o MP4 que já é leve (até 2 Mbps)
+  const dur = await duracaoVideo(arq);
+  const pesado = !ehMp4 || !(dur > 0) || (arq.size * 8) / dur > 2000000;
+  if (pesado && dur > 0 && dur <= 300) {
+    try {
+      const leve = await cortarVideo(arq, 0, dur, (p) => passo(`Deixando leve… ${Math.round(p * 100)}%`));
+      if (leve && leve.size > 50000 && leve.size < arq.size) arq = leve;
+    } catch (e) {
+      console.error(e);
     }
   }
   if (arq.size > 50 * 1048576) {
