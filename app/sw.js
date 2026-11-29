@@ -3,7 +3,7 @@
 // v5: o código do app vem sempre da internet primeiro (fechar e abrir já atualiza)
 // v6: cache novo (apaga as cópias velhas de quem ficou preso numa versão antiga) e espera mais a internet
 // v7: notificação de videochamada fica na tela, vibra longo e tem o botão Atender
-const CACHE = 'nx-app-v4';
+const CACHE = 'nx-app-v5';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('nx-app-') && k !== CACHE) await caches.delete(k);
@@ -80,6 +80,8 @@ self.addEventListener('push', (e) => {
     data: { url: d.url || '#/' },
     lang: 'pt-BR',
   };
+  // recado do treinador: a foto dele aparece na notificação (no Android; o iPhone mostra sempre o ícone do app)
+  if (d.icon) opc.icon = d.icon;
   // videochamada: fica na tela até tocar, vibra como ligação e tem o botão Atender (Android e computador)
   if (d.chamada) Object.assign(opc, { requireInteraction: true, vibrate: [800, 400, 800, 400, 800, 400, 800], actions: [{ action: 'atender', title: 'Atender' }] });
   e.waitUntil(self.registration.showNotification(d.title || 'Nexos', opc));

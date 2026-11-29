@@ -2138,7 +2138,8 @@ async function staffAviso() {
     <p class="muted small" style="margin-top:6px">Chega no celular de quem ativou as notificações e fica no sininho do app de todos. Ao tocar, o aluno vai direto para a tela escolhida.</p>
     <form class="card" id="f-aviso" style="margin-top:16px">
       <label class="field"><span>Para quem</span><select class="input" name="para"><option value="meus">Só os meus alunos</option><option value="todos">Todos os alunos da equipe</option></select></label>
-      <label class="field"><span>Título</span><input class="input" name="titulo" maxlength="80" required value="${esc(sug.titulo)}"></label>
+      <label class="aceite" style="margin:4px 0 12px"><input type="checkbox" name="recado" checked><span>Mandar como recado meu, com a minha foto e o meu nome. Ao abrir o app, o aluno vê o recado na frente e pode comentar ou pular.</span></label>
+      <label class="field" id="av-tit"><span>Título</span><input class="input" name="titulo" maxlength="80" value="${esc(sug.titulo)}"></label>
       <label class="field"><span>Texto</span><textarea class="textarea" name="corpo" maxlength="240" rows="4" required>${esc(sug.corpo)}</textarea></label>
       <label class="field"><span>Ao tocar, abre</span><select class="input" name="url">${AVISO_DESTINOS.map(([u, l]) => `<option value="${u}" ${u === sug.url ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <p class="sec-lbl" style="margin-top:6px">Como o aluno vê</p>
@@ -2147,10 +2148,21 @@ async function staffAviso() {
       <button class="btn block" type="submit" style="margin-top:12px">Enviar aviso</button>
     </form>`;
   const f = document.getElementById('f-aviso');
+  const primeiro = (S.me.apelido || (S.me.nome || '').split(/\s+/)[0] || 'Treinador').trim();
   const prev = () => {
-    document.getElementById('av-t').textContent = f.titulo.value || 'Título';
+    const rec = f.recado.checked;
+    document.getElementById('av-tit').hidden = rec;
+    const im = document.querySelector('.aviso-prev img');
+    im.src = rec && S.me.foto_url ? S.me.foto_url : LOGO.s();
+    im.classList.toggle('rc-av', rec && !!S.me.foto_url);
+    document.getElementById('av-t').textContent = rec ? `${primeiro}, seu treinador` : f.titulo.value || 'Título';
     document.getElementById('av-c').textContent = f.corpo.value || 'Texto do aviso';
   };
+  f.recado.onchange = () => {
+    if (f.recado.checked) f.url.value = '#/';
+    prev();
+  };
+  f.url.value = '#/';
   f.addEventListener('input', prev);
   prev();
   let alc = null;
@@ -2172,13 +2184,21 @@ async function staffAviso() {
   contar();
   f.onsubmit = async (e) => {
     e.preventDefault();
+    if (!f.recado.checked && f.titulo.value.trim().length < 3) return toast('Escreva o título do aviso.', true);
     const n = alc ? alc.alunos : 'todos os';
     if (!confirm(`Enviar este aviso para ${n} alunos agora?`)) return;
     const b = f.querySelector('[type=submit]');
     b.disabled = true;
     b.textContent = 'Enviando…';
     const { data, error } = await sb.functions.invoke('nx-comunicado', {
-      body: { org_id: S.org.id, titulo: f.titulo.value, corpo: f.corpo.value, url: f.url.value, para: f.para.value },
+      body: {
+        org_id: S.org.id,
+        titulo: f.recado.checked ? '' : f.titulo.value,
+        corpo: f.corpo.value,
+        url: f.url.value,
+        para: f.para.value,
+        recado: f.recado.checked,
+      },
     });
     if (error || !data || data.erro) {
       let m = (data && data.erro) || 'Não foi possível enviar agora.';

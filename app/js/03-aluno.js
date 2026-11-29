@@ -1318,6 +1318,7 @@ function lembretesAguaSheet(depois) {
 const sinoHTML = () =>
   `<button type="button" class="sino" data-busca aria-label="Procurar no app" title="Procurar no app">${LUPA_IC}</button><a class="sino" href="#/notificacoes" aria-label="Notificações">${I.bell}<i id="sino-n" hidden></i></a>`;
 function atualizarSino() {
+  if (!S.staff) recadoChecar();
   sb.from('nx_notificacoes')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', S.user.id)
@@ -1333,6 +1334,88 @@ function atualizarSino() {
       () => {},
     );
 }
+/* ---------- recado do treinador: abre na frente do app, com foto, nome e campo para comentar ---------- */
+let recadoUlt = 0;
+async function recadoChecar() {
+  if (S.staff || !S.user || document.querySelector('.rc-ov') || Date.now() - recadoUlt < 30000) return;
+  recadoUlt = Date.now();
+  const { data } = await sb
+    .from('nx_notificacoes')
+    .select('id,titulo,corpo,remetente_nome,remetente_foto,criado_em')
+    .eq('user_id', S.user.id)
+    .not('remetente_id', 'is', null)
+    .is('visto_em', null)
+    .gte('criado_em', new Date(Date.now() - 14 * 864e5).toISOString())
+    .order('criado_em', { ascending: true })
+    .limit(1)
+    .then(
+      (r) => r,
+      () => ({ data: null }),
+    );
+  if (data && data[0] && !document.querySelector('.rc-ov')) recadoAbrir(data[0]);
+}
+function recadoAbrir(r) {
+  const nome = r.remetente_nome || 'Seu treinador';
+  const primeiro = nome.split(/\s+/)[0];
+  const ov = document.createElement('div');
+  ov.className = 'rc-ov';
+  ov.innerHTML = `<div class="rc-card" role="dialog" aria-modal="true" aria-label="Recado do seu treinador">
+    <div class="rc-who">${r.remetente_foto ? `<img src="${esc(r.remetente_foto)}" alt="">` : `<span class="rc-ini">${esc(primeiro.charAt(0))}</span>`}<div><div class="rc-t">Recado do seu treinador</div><div class="rc-n">${esc(nome)}</div></div></div>
+    <div class="rc-msg">${esc(r.corpo || '')}</div>
+    <div class="rc-sep"></div>
+    <label class="rc-lb" for="rc-ta">Quer comentar?</label>
+    <textarea class="textarea rc-ta" id="rc-ta" rows="3" maxlength="600" placeholder="Escreva para o ${esc(primeiro)}…"></textarea>
+    <div class="rc-chips">${['Valeu, treinador!', 'Bora!', 'Tamo junto!'].map((t) => `<button type="button" class="rc-chip" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <button type="button" class="btn block" data-env style="margin-top:16px">Enviar comentário</button>
+    <button type="button" class="btn ghost block" data-pular style="margin-top:8px">Pular</button>
+  </div>`;
+  document.body.appendChild(ov);
+  const ta = ov.querySelector('textarea');
+  const fechar = () => {
+    ov.classList.add('sai');
+    setTimeout(() => ov.remove(), 220);
+    const agora = new Date().toISOString();
+    sb.from('nx_notificacoes')
+      .update({ visto_em: agora, lida_em: agora })
+      .eq('id', r.id)
+      .then(
+        () => atualizarSino(),
+        () => {},
+      );
+  };
+  ov.onclick = async (e) => {
+    const c = e.target.closest('[data-t]');
+    if (c) {
+      ta.value = c.dataset.t;
+      ta.focus();
+      return;
+    }
+    if (e.target.closest('[data-pular]')) return fechar();
+    const env = e.target.closest('[data-env]');
+    if (!env) return;
+    const texto = ta.value.trim();
+    if (!texto) {
+      ta.focus();
+      return toast('Escreva um comentário ou toque em Pular.');
+    }
+    env.disabled = true;
+    env.textContent = 'Enviando…';
+    const { data: nm, error } = await sb
+      .from('nx_mensagens')
+      .insert({ org_id: S.org.id, aluno_id: S.user.id, autor_id: S.user.id, texto })
+      .select('id')
+      .single();
+    if (error) {
+      env.disabled = false;
+      env.textContent = 'Enviar comentário';
+      return toast('Não foi possível enviar agora. Tente de novo.', true);
+    }
+    notificar('mensagem', nm && nm.id);
+    toast(`Comentário enviado para o ${primeiro}.`);
+    fechar();
+  };
+}
+
 async function viewNotificacoes() {
   loading();
   S.staff ? dockStaff() : dockAluno();
