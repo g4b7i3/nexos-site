@@ -603,26 +603,250 @@ async function scDetectar(cv) {
   const mk = r.mk && r.mk.w === cv.width && r.mk.h === cv.height ? r.mk : null;
   return { p: lm.map((q) => [q.x * cv.width, q.y * cv.height, q.visibility ?? 1]), mk };
 }
-/* ---------- foto marcada com as linhas ---------- */
+/* ---------- foto marcada no padrão da avaliação postural: simetrógrafo, linha de prumo e pontos anatômicos ---------- */
 function scDesenha(cv, f, vista, an) {
   const W = Math.min(720, cv.width),
     sc = W / cv.width;
   const out = document.createElement('canvas');
   out.width = W;
   out.height = Math.round(cv.height * sc);
+  const H = out.height;
   const ctx = out.getContext('2d');
-  ctx.drawImage(cv, 0, 0, out.width, out.height);
-  ctx.fillStyle = 'rgba(4,10,24,.28)';
-  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(cv, 0, 0, W, H);
+  ctx.fillStyle = 'rgba(4,10,24,.38)';
+  ctx.fillRect(0, 0, W, H);
   if (!f || !f.p) return out;
-  psEsqueleto(ctx, f.p, sc, null);
+  const P = PS_P,
+    m = an.m;
   const pt = (i) => {
     const p = scPt(f, i, 0.2);
     return p ? [p[0] * sc, p[1] * sc] : null;
   };
-  const P = PS_P,
-    m = an.m;
-  const cor = (k) => SC_COR[scNivel(k, m[k])];
+  const meio = (a, b) => (a && b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : a || b || null);
+  const COR = { ok: '#34d399', atencao: '#fbbf24', fora: '#f87171', info: '#7dd3fc' };
+  const nivelCor = (k, v) => COR[scNivel(k, v)];
+  const frontal = vista === 'frente' || vista === 'costas';
+  // altura da pessoa na foto (do topo da cabeça estimado ao calcanhar) para a grade de 5 em 5 cm
+  const nariz = pt(P.nariz),
+    calc = [pt(29), pt(30), pt(31), pt(32)].filter(Boolean);
+  const chao = calc.length ? Math.max(...calc.map((q) => q[1])) : H * 0.95;
+  const ombroY = (meio(pt(P.ombroE), pt(P.ombroD)) || [0, H * 0.25])[1];
+  const topo = nariz ? nariz[1] - (ombroY - nariz[1]) * 0.95 : H * 0.05;
+  const passo = Math.max(8, (chao - topo) / 34);
+  const tornoz = meio(pt(P.tornE), pt(P.tornD));
+  const px = tornoz ? tornoz[0] : W / 2;
+  // simetrógrafo: grade fina alinhada na linha de prumo, mais forte a cada 25 cm
+  ctx.save();
+  ctx.lineWidth = 1;
+  for (let k = -40; k <= 40; k++) {
+    const x = px + k * passo;
+    if (x < 0 || x > W) continue;
+    ctx.strokeStyle = k % 5 === 0 ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.09)';
+    ctx.beginPath();
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, H);
+    ctx.stroke();
+  }
+  for (let k = 0; chao - k * passo > 0; k++) {
+    const y = chao - k * passo;
+    ctx.strokeStyle = k % 5 === 0 ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.09)';
+    ctx.beginPath();
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(W, y + 0.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // linha de prumo com o peso no chão
+  ctx.save();
+  ctx.strokeStyle = '#46d6ff';
+  ctx.lineWidth = 2;
+  ctx.shadowColor = 'rgba(70,214,255,.8)';
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.moveTo(px, 26);
+  ctx.lineTo(px, chao);
+  ctx.stroke();
+  ctx.fillStyle = '#46d6ff';
+  ctx.beginPath();
+  ctx.moveTo(px - 7, chao);
+  ctx.lineTo(px + 7, chao);
+  ctx.lineTo(px, chao + 14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  // marcador de ponto anatômico: alvo com mira
+  const alvo = (p, cor) => {
+    if (!p) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,.95)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], 9, 0, 7);
+    ctx.stroke();
+    ctx.beginPath();
+    [
+      [-14, 0, -10, 0],
+      [10, 0, 14, 0],
+      [0, -14, 0, -10],
+      [0, 10, 0, 14],
+    ].forEach(([a, b, c, d]) => {
+      ctx.moveTo(p[0] + a, p[1] + b);
+      ctx.lineTo(p[0] + c, p[1] + d);
+    });
+    ctx.stroke();
+    ctx.fillStyle = cor || '#fff';
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], 4.5, 0, 7);
+    ctx.fill();
+    ctx.restore();
+  };
+  const linha = (a, b, cor, larg = 3, trac) => {
+    if (!a || !b) return;
+    ctx.save();
+    ctx.strokeStyle = cor;
+    ctx.lineWidth = larg;
+    ctx.lineCap = 'round';
+    if (trac) ctx.setLineDash(trac);
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+    ctx.restore();
+  };
+  // arco do ângulo entre a linha medida e a referência
+  const arco = (c, r, a0, a1, cor) => {
+    ctx.save();
+    ctx.strokeStyle = cor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(c[0], c[1], r, Math.min(a0, a1), Math.max(a0, a1));
+    ctx.stroke();
+    ctx.restore();
+  };
+  // etiquetas na margem, uma embaixo da outra, ligadas ao ponto por uma linha fina
+  const etiquetas = [];
+  const etiqueta = (p, txt, val, cor) => p && etiquetas.push({ p, txt, val, cor });
+  const desenhaEtiquetas = () => {
+    const lado = px < W / 2 ? 'dir' : 'esq';
+    ctx.font = "700 21px 'Manrope', system-ui, sans-serif";
+    const larg = Math.min(250, Math.max(...etiquetas.map((e) => ctx.measureText(e.txt).width), 0) + 40);
+    ctx.font = "800 22px 'Manrope', system-ui, sans-serif";
+    const largV = Math.max(...etiquetas.map((e) => ctx.measureText(e.val).width), 0) + 18;
+    const wE = Math.min(W * 0.46, Math.max(larg, largV));
+    const x0 = lado === 'dir' ? W - wE - 10 : 10;
+    let ultimo = -1e9;
+    etiquetas
+      .sort((a, b) => a.p[1] - b.p[1])
+      .forEach((e) => {
+        let y = Math.max(e.p[1] - 26, ultimo + 8, 30);
+        ultimo = y + 52;
+        const ax = lado === 'dir' ? x0 : x0 + wE;
+        linha(e.p, [ax, y + 26], 'rgba(255,255,255,.55)', 1.5);
+        ctx.save();
+        ctx.fillStyle = 'rgba(5,12,28,.86)';
+        ctx.strokeStyle = 'rgba(255,255,255,.18)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(x0, y, wE, 52, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = e.cor;
+        ctx.fillRect(x0, y + 10, 4, 32);
+        ctx.fillStyle = 'rgba(255,255,255,.7)';
+        ctx.font = "600 15px 'Manrope', system-ui, sans-serif";
+        ctx.fillText(e.txt, x0 + 14, y + 20);
+        ctx.fillStyle = '#fff';
+        ctx.font = "800 19px 'Manrope', system-ui, sans-serif";
+        ctx.fillText(e.val, x0 + 14, y + 42);
+        ctx.restore();
+      });
+  };
+  if (frontal) {
+    // pares bilaterais: orelhas, ombros, quadril, joelhos e tornozelos, cada um com a horizontal de referência
+    const pares = [
+      [SC_ORELHA.E, SC_ORELHA.D, 'cabecaLat', 'Cabeça'],
+      [P.ombroE, P.ombroD, 'ombros', 'Ombros'],
+      [P.quadrilE, P.quadrilD, 'pelve', 'Quadril'],
+      [P.joelhoE, P.joelhoD, null, null],
+      [P.tornE, P.tornD, null, null],
+    ];
+    // eixo do corpo: meio dos ombros, meio do quadril e meio dos tornozelos
+    const mO = meio(pt(P.ombroE), pt(P.ombroD)),
+      mQ = meio(pt(P.quadrilE), pt(P.quadrilD));
+    linha(tornoz, mQ, 'rgba(255,255,255,.65)', 2, [6, 6]);
+    linha(mQ, mO, 'rgba(255,255,255,.65)', 2, [6, 6]);
+    // pernas: quadril, joelho e tornozelo de cada lado
+    [
+      [P.quadrilE, P.joelhoE, P.tornE],
+      [P.quadrilD, P.joelhoD, P.tornD],
+    ].forEach(([q, j, t]) => {
+      const Q = pt(q),
+        J = pt(j),
+        T = pt(t);
+      if (!Q || !J || !T || !mQ) return;
+      const k = Q[0] > mQ[0] === (vista === 'frente') ? 'joelhoE' : 'joelhoD';
+      const cor = vista === 'frente' && m[k] != null ? nivelCor(k, m[k]) : 'rgba(255,255,255,.8)';
+      linha(Q, J, cor, 3);
+      linha(J, T, cor, 3);
+      if (vista === 'frente' && m[k] != null)
+        etiqueta(J, k === 'joelhoE' ? 'Joelho esquerdo' : 'Joelho direito', scFmt(k, m[k]), cor);
+    });
+    // tronco: ombro e quadril de cada lado
+    linha(pt(P.ombroE), pt(P.quadrilE), 'rgba(255,255,255,.55)', 2);
+    linha(pt(P.ombroD), pt(P.quadrilD), 'rgba(255,255,255,.55)', 2);
+    pares.forEach(([a, b, k, rot]) => {
+      const A = pt(a),
+        B = pt(b);
+      if (!A || !B) return;
+      const cor = k && m[k] != null ? nivelCor(k, m[k]) : 'rgba(255,255,255,.85)';
+      const [e, d] = A[0] < B[0] ? [A, B] : [B, A];
+      if (k) {
+        // horizontal de referência saindo do ponto da esquerda e o arco até a linha medida
+        linha([e[0] - 30, e[1]], [d[0] + 30, e[1]], 'rgba(255,255,255,.6)', 1.5, [5, 5]);
+        const ang = Math.atan2(d[1] - e[1], d[0] - e[0]);
+        arco(e, 34, 0, ang, cor);
+      }
+      linha(A, B, cor, k ? 3.5 : 2);
+      alvo(A, cor);
+      alvo(B, cor);
+      if (k && m[k] != null) etiqueta(meio(A, B), rot, scFmt(k, m[k]), cor);
+    });
+    if (mO) {
+      ctx.save();
+      ctx.fillStyle = m.desvio != null ? nivelCor('desvio', m.desvio) : '#fff';
+      ctx.translate(mO[0], mO[1]);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-6, -6, 12, 12);
+      ctx.restore();
+      if (m.desvio != null)
+        etiqueta(mO, 'Tronco em relação ao prumo', scFmt('desvio', m.desvio), nivelCor('desvio', m.desvio));
+    }
+  } else {
+    // perfil: orelha, ombro, quadril (trocânter), joelho e tornozelo (maléolo) contra a linha de prumo
+    const por = an.por[vista] || {};
+    const orelha = meio(pt(SC_ORELHA.E), pt(SC_ORELHA.D)),
+      ombro = meio(pt(P.ombroE), pt(P.ombroD)),
+      quadril = meio(pt(P.quadrilE), pt(P.quadrilD)),
+      joelho = meio(pt(P.joelhoE), pt(P.joelhoD));
+    const pontos = [
+      [orelha, 'cabecaFrente', 'Cabeça (orelha)'],
+      [ombro, 'tronco', 'Ombro'],
+      [quadril, 'quadrilFrente', 'Quadril'],
+      [joelho, 'joelhoLado', 'Joelho'],
+      [tornoz, null, null],
+    ];
+    // corrente de segmentos
+    for (let i = 0; i < pontos.length - 1; i++) linha(pontos[i][0], pontos[i + 1][0], 'rgba(255,255,255,.75)', 2.5);
+    pontos.forEach(([p, k, rot]) => {
+      if (!p) return;
+      const cor = k && por[k] != null ? nivelCor(k, por[k]) : 'rgba(255,255,255,.85)';
+      // distância horizontal até a linha de prumo
+      if (k) linha([px, p[1]], p, cor, 3);
+      alvo(p, cor);
+      if (k && por[k] != null) etiqueta(p, rot, scFmt(k, por[k]), cor);
+    });
+  }
+  // cintura e quadril medidos (composição), como uma régua de paquímetro
   const corpo = m.corpo;
   const lin =
     corpo && corpo.linhas
@@ -630,96 +854,33 @@ function scDesenha(cv, f, vista, an) {
       : null;
   if (lin)
     [
-      ['cint', 'Cintura', corpo.cintura],
-      ['quad', 'Quadril', corpo.quadril],
-    ].forEach(([k, rot, cm]) => {
-      if (k === 'quad' && corpo.quadrilDuvidoso) return;
+      ['cint', corpo.cintura],
+      ['quad', corpo.quadril],
+    ].forEach(([k]) => {
       const t = lin[k];
-      if (!t) return;
+      if (!t || (k === 'quad' && corpo.quadrilDuvidoso)) return;
       const y = t.y * sc,
         a = t.a * sc,
         b = (t.b + 1) * sc;
-      psLinha(ctx, [a, y], [b, y], '#c084fc', 4);
-      [a, b].forEach((x) => psLinha(ctx, [x, y - 9], [x, y + 9], '#c084fc', 4));
-      if (vista === 'frente' && !corpo.duvidosa) psEtiqueta(ctx, 8, y - 20, `${rot} ${f1(cm, 0)} cm`, '#c084fc');
+      linha([a, y], [b, y], '#c084fc', 2.5);
+      [a, b].forEach((x) => linha([x, y - 8], [x, y + 8], '#c084fc', 2.5));
     });
-  const branco = 'rgba(255,255,255,.75)';
-  if (vista === 'frente' || vista === 'costas') {
-    const nivel = (a, b, k, rot) => {
-      if (!a || !b || m[k] == null) return;
-      const y = (a[1] + b[1]) / 2;
-      psLinha(ctx, [Math.min(a[0], b[0]) - 50, y], [Math.max(a[0], b[0]) + 50, y], branco, 2, [8, 8]);
-      psLinha(ctx, a, b, cor(k), 6);
-      psEtiqueta(ctx, Math.max(a[0], b[0]) + 20, y - 20, `${rot} ${f1(Math.abs(m[k]), 1)}°`, cor(k));
-    };
-    nivel(pt(P.ombroE), pt(P.ombroD), 'ombros', 'Ombros');
-    nivel(pt(P.quadrilE), pt(P.quadrilD), 'pelve', 'Quadril');
-    // linha de prumo: do meio dos tornozelos para cima
-    const mt = scMeio(pt(P.tornE), pt(P.tornD)),
-      mo = scMeio(pt(P.ombroE), pt(P.ombroD));
-    if (mt && mo) {
-      psLinha(ctx, [mt[0], mt[1] + 20], [mt[0], 20], 'rgba(70,214,255,.9)', 2, [10, 8]);
-      ctx.fillStyle = cor('desvio');
-      ctx.beginPath();
-      ctx.arc(mo[0], mo[1], 9, 0, 7);
-      ctx.fill();
-    }
-    if (vista === 'frente')
-      [
-        [P.quadrilE, P.joelhoE, P.tornE],
-        [P.quadrilD, P.joelhoD, P.tornD],
-      ].forEach(([qi, ji, ti]) => {
-        const q = pt(qi),
-          j = pt(ji),
-          t = pt(ti);
-        const meio = scMeio(pt(P.quadrilE), pt(P.quadrilD));
-        if (!q || !j || !t || !meio) return;
-        const k = q[0] > meio[0] ? 'joelhoE' : 'joelhoD';
-        if (m[k] == null) return;
-        psLinha(ctx, q, j, cor(k), 5);
-        psLinha(ctx, j, t, cor(k), 5);
-        psEtiqueta(ctx, j[0] + (j[0] > meio[0] ? 16 : -150), j[1] - 20, `Joelho ${f1(Math.abs(m[k]), 0)}°`, cor(k));
-      });
-  } else {
-    const orelha = scMeio(pt(SC_ORELHA.E), pt(SC_ORELHA.D)),
-      ombro = scMeio(pt(P.ombroE), pt(P.ombroD)),
-      quadril = scMeio(pt(P.quadrilE), pt(P.quadrilD)),
-      joelho = scMeio(pt(P.joelhoE), pt(P.joelhoD)),
-      torn = scMeio(pt(P.tornE), pt(P.tornD));
-    const por = an.por[vista] || {};
-    if (torn) psLinha(ctx, [torn[0], torn[1] + 20], [torn[0], 20], 'rgba(70,214,255,.9)', 2, [10, 8]);
-    const seg = (a, b, k) => a && b && psLinha(ctx, a, b, SC_COR[scNivel(k, por[k])], 6);
-    seg(ombro, orelha, 'cabecaFrente');
-    seg(quadril, ombro, 'tronco');
-    seg(joelho, quadril, 'joelhoLado');
-    seg(torn, joelho, 'joelhoLado');
-    [orelha, ombro, quadril, joelho, torn].forEach((p) => {
-      if (!p) return;
-      ctx.fillStyle = '#fff';
-      ctx.beginPath();
-      ctx.arc(p[0], p[1], 8, 0, 7);
-      ctx.fill();
-    });
-    const lado = por.dir > 0 ? 18 : -210;
-    if (orelha && por.cabecaFrente != null)
-      psEtiqueta(
-        ctx,
-        orelha[0] + lado,
-        orelha[1] - 50,
-        `Cabeça ${f1(por.cabecaFrente, 0)}°`,
-        SC_COR[scNivel('cabecaFrente', por.cabecaFrente)],
-      );
-    if (ombro && por.tronco != null)
-      psEtiqueta(
-        ctx,
-        ombro[0] + lado,
-        ombro[1] + 10,
-        `Tronco ${f1(por.tronco, 0)}°`,
-        SC_COR[scNivel('tronco', por.tronco)],
-      );
-  }
+  desenhaEtiquetas();
+  // cabeçalho com o nome da vista
+  const nomes = { frente: 'Vista anterior', costas: 'Vista posterior', esq: 'Perfil esquerdo', dir: 'Perfil direito' };
+  ctx.save();
+  ctx.font = "800 18px 'Manrope', system-ui, sans-serif";
+  const tw = ctx.measureText(nomes[vista]).width + 28;
+  ctx.fillStyle = 'rgba(5,12,28,.85)';
+  ctx.beginPath();
+  ctx.roundRect(10, H - 46, tw, 34, 17);
+  ctx.fill();
+  ctx.fillStyle = '#46d6ff';
+  ctx.fillText(nomes[vista], 24, H - 23);
+  ctx.restore();
   return out;
 }
+
 const scBlob = (cv) => new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.85));
 
 /* ---------- análise na hora: laser passando, silhueta acendendo e o esqueleto aparecendo ---------- */
