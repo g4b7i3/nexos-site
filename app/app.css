@@ -5095,7 +5095,7 @@ details.voltas-sec>summary::-webkit-details-marker{display:none}
 .sc-fotos .mv-quadro{margin-top:10px}
 .sc-fotos .mv-quadro img{max-height:none}
 .sc-comp{margin-top:14px}
-.sc-comp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:10px;margin-top:8px}
+.sc-comp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:10px}
 .sc-comp-g div{display:flex;flex-direction:column}
 .sc-comp-g b{font-size:1.15rem}
 .sc-plano{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}

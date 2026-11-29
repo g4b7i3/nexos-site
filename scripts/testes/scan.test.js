@@ -14,9 +14,10 @@ const corta = (s, a, b) => {
 const api = new Function(
   corta(ps, '/* passada:puro:inicio', '/* passada:puro:fim */') +
     corta(sc, '/* scan:puro:inicio', '/* scan:puro:fim */') +
-    ';return {scAnalisar, scNotas, scNivel, scAchados, scInclina, PS_P};',
+    ';return {scAnalisar, scNotas, scNivel, scAchados, scInclina, scCorpo, scElipse, scNotaGordura, scNotaMusculo, PS_P};',
 )();
-const { scAnalisar, scNotas, scNivel, scAchados, scInclina, PS_P } = api;
+const { scAnalisar, scNotas, scNivel, scAchados, scInclina, scCorpo, scElipse, scNotaGordura, scNotaMusculo, PS_P } =
+  api;
 const erros = [];
 const ok = (c, m) => c || erros.push(m);
 const perto = (a, b, t = 0.3) => a != null && Math.abs(a - b) <= t;
@@ -111,6 +112,80 @@ ok(
   'quadril à frente conta a partir de 3°',
 );
 ok(perto(scInclina([0, 10], [100, 0]), 5.71, 0.05), 'inclinação da linha');
+// 7) composição: silhueta feita à mão (pessoa de 170 cm = 850 px, 5 px por cm)
+// de frente, cintura com 30 cm de largura e quadril com 36 cm; de lado, 20 cm e 24 cm de profundidade
+const mascara = (larg) => {
+  const w = 400,
+    h = 900;
+  const d = new Uint8Array(w * h);
+  for (let y = 25; y < 875; y++) {
+    const cm = larg(y);
+    const half = (cm * 5) / 2;
+    for (let x = Math.round(200 - half); x < Math.round(200 + half); x++) d[y * w + x] = 1;
+  }
+  return { d, w, h };
+};
+// ombro em y=225, quadril em y=425 (L=200): cintura procurada entre 315 e 415, quadril entre 405 e 495
+const perfil = (cint, quad) => (y) =>
+  y < 120
+    ? 16
+    : y < 225
+      ? 40
+      : y < 300
+        ? cint + 6
+        : y < 380
+          ? cint
+          : y < 440
+            ? quad - 2
+            : y < 470
+              ? quad
+              : y < 500
+                ? quad - 4
+                : 14;
+const pose = () => {
+  const p = Array.from({ length: 33 }, () => [0, 0, 0]);
+  p[P.ombroE] = [240, 225, 1];
+  p[P.ombroD] = [160, 225, 1];
+  p[P.quadrilE] = [215, 425, 1];
+  p[P.quadrilD] = [185, 425, 1];
+  return p;
+};
+const frenteC = { p: pose(), mk: mascara(perfil(30, 36)) };
+const ladoC = { p: pose(), mk: mascara(perfil(20, 24)) };
+const corpo = scCorpo(frenteC, [ladoC, ladoC], 170, 'F', 65);
+const cintEsp = scElipse(30, 20),
+  quadEsp = scElipse(36, 24);
+ok(
+  corpo && perto(corpo.cintura, cintEsp, 1.2),
+  'cintura pela elipse ~' + cintEsp.toFixed(1) + ': ' + (corpo && corpo.cintura),
+);
+ok(
+  corpo && perto(corpo.quadril, quadEsp, 1.2),
+  'quadril pela elipse ~' + quadEsp.toFixed(1) + ': ' + (corpo && corpo.quadril),
+);
+const gEsp = 76 - (20 * 170) / corpo.cintura;
+ok(perto(corpo.gordura, gEsp, 0.05), 'gordura pela RFM (mulher): ' + corpo.gordura + ' esperado ' + gEsp.toFixed(2));
+ok(perto(corpo.magra, 65 * (1 - corpo.gordura / 100), 0.05), 'massa magra pelo peso: ' + corpo.magra);
+ok(perto(corpo.ffmi, corpo.magra / 1.7 ** 2, 0.05), 'índice de massa magra: ' + corpo.ffmi);
+const corpoM = scCorpo(frenteC, [ladoC], 170, 'M', 65);
+ok(perto(corpoM.gordura - corpo.gordura, -12, 0.05), 'homem tem 12 pontos a menos na RFM: ' + corpoM.gordura);
+ok(scCorpo(frenteC, [ladoC], null, 'F', 65) === null, 'sem altura não estima');
+ok(perto(scElipse(20, 20), Math.PI * 20, 0.01), 'elipse com diâmetros iguais vira círculo');
+ok(
+  scNotaGordura(20, 'F') === 100 && scNotaGordura(31, 'F') === 70 && scNotaGordura(50, 'F') === 30,
+  'faixas de gordura (mulher)',
+);
+ok(scNotaGordura(15, 'M') === 100 && scNotaGordura(24, 'M') === 70, 'faixas de gordura (homem)');
+ok(
+  scNotaMusculo(20, 'M') === 100 && scNotaMusculo(16, 'M') === 40 && scNotaMusculo(17, 'F') === 100,
+  'faixas do índice de massa magra',
+);
+const nC = scNotas({ ombros: 0, corpo: { gordura: 31, ffmi: 17, sexo: 'F' } });
+ok(
+  nC.gordura === 70 && nC.musculo === 100 && nC.total === Math.round((100 + 70 + 100) / 3),
+  'nota geral soma postura, gordura e músculo: ' + JSON.stringify(nC),
+);
+ok(scAchados({ corpo: { gordura: 35, ffmi: 15, sexo: 'F' } }).includes('composicao'), 'gordura alta entra no plano');
 if (erros.length) {
   console.error('Scan corporal: ' + erros.length + ' conta(s) errada(s):\n - ' + erros.join('\n - '));
   process.exit(1);
