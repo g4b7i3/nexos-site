@@ -97,10 +97,10 @@ async function viewVideosEnvio() {
                 : '';
     const trava = it.estado === 'ok' || it.estado === 'indo' || enviando;
     return `<div class="card ve-item${it.estado === 'ok' ? ' feito' : ''}" data-id="${it.id}">
-      <div class="ve-topo"><video class="ve-prev" muted playsinline preload="metadata" src="${it.prev || (it.prev = URL.createObjectURL(it.file))}#t=0.5"></video>
+      <div class="ve-topo"><button type="button" class="ve-prevb" data-ver="1" aria-label="Ver e cortar o vídeo" ${trava ? 'disabled' : ''}><video class="ve-prev" muted playsinline preload="metadata" src="${it.prev || (it.prev = URL.createObjectURL(it.file))}#t=${((it.corte ? it.corte.ini : 0) + 0.5).toFixed(1)}"></video><span class="ve-play">${I.play}</span>${trava ? '' : '<span class="ve-prevt">Ver e cortar</span>'}</button>
         <div class="ve-info"><span class="tiny dim">${i + 1} · ${(it.file.size / 1048576).toFixed(1).replace('.', ',')} MB</span>
           <input class="input ve-nome" list="ve-nomes" placeholder="Nome do exercício" value="${esc(it.nome)}" ${trava ? 'disabled' : ''}>
-          <div class="ve-est">${est}</div></div>
+          <div class="ve-est">${est}${it.corte ? `<span class="tag">Cortado de ${mmssC(it.corte.ini)} a ${mmssC(it.corte.fim)}</span>` : ''}</div></div>
         ${trava ? '' : `<button type="button" class="ve-x" data-tirar="1" aria-label="Tirar">${I.x || '×'}</button>`}</div>
       ${
         it.estado === 'ok'
@@ -169,6 +169,13 @@ async function viewVideosEnvio() {
       URL.revokeObjectURL(it.prev);
       itens.splice(itens.indexOf(it), 1);
       return desenhar();
+    }
+    if (e.target.closest('[data-ver]')) {
+      return veCorteSheet(it, () => {
+        const y = window.scrollY;
+        desenhar();
+        window.scrollTo(0, y);
+      });
     }
     const g = e.target.closest('[data-g]'),
       c = e.target.closest('[data-c]');
@@ -253,16 +260,27 @@ async function viewVideosEnvio() {
 async function veEnviarUm(it, existente, passo) {
   let arq = it.file;
   const ehMp4 = /mp4/i.test(arq.type || '') || /\.mp4$/i.test(arq.name || '');
-  // todo vídeo pesado vira 720p leve antes de subir (o do celular vem com 15 a 20 Mbps);
-  // só vai como está o MP4 que já é leve (até 2 Mbps)
+  // com corte, só o trecho escolhido vai (já em 720p leve); sem corte, todo vídeo pesado vira 720p leve
+  // antes de subir (o do celular vem com 15 a 20 Mbps) e só vai como está o MP4 que já é leve (até 2 Mbps)
   const dur = await duracaoVideo(arq);
-  const pesado = !ehMp4 || !(dur > 0) || (arq.size * 8) / dur > 2000000;
-  if (pesado && dur > 0 && dur <= 300) {
+  const c = it.corte;
+  const ini = c ? c.ini : 0;
+  const fim = c ? c.fim : dur;
+  const pesado = !!c || !ehMp4 || !(dur > 0) || (arq.size * 8) / dur > 2000000;
+  if (pesado && fim > ini && fim - ini <= 300) {
     try {
-      const leve = await cortarVideo(arq, 0, dur, (p) => passo(`Deixando leve… ${Math.round(p * 100)}%`));
-      if (leve && leve.size > 50000 && leve.size < arq.size) arq = leve;
+      const leve = await cortarVideo(arq, ini, fim, (p) =>
+        passo(`${c ? 'Cortando' : 'Deixando leve'}… ${Math.round(p * 100)}%`),
+      );
+      if (leve && leve.size > 50000 && (c || leve.size < arq.size)) arq = leve;
+      else if (c) throw new Error('corte');
     } catch (e) {
       console.error(e);
+      if (c) {
+        const er = new Error('corte');
+        er.aviso = 'Não deu para cortar este vídeo neste celular. Toque nele, escolha Vídeo inteiro e envie de novo.';
+        throw er;
+      }
     }
   }
   if (arq.size > 50 * 1048576) {
@@ -303,4 +321,160 @@ async function veEnviarUm(it, existente, passo) {
       .single();
   }
   if (r.error) throw r.error;
+}
+
+/** tela grande do vídeo: assiste rodando e escolhe onde começa e onde termina */
+function veCorteSheet(it, aoSalvar) {
+  const url = it.prev || (it.prev = URL.createObjectURL(it.file));
+  const st = { ini: it.corte ? it.corte.ini : 0, fim: it.corte ? it.corte.fim : 0, dur: 0 };
+  openSheet(
+    `<h2 class="h2" style="margin-right:44px">${esc(it.nome.trim() || 'Vídeo')}</h2>
+    <p class="tiny dim" style="margin-top:2px">Toque no vídeo para pausar. Arraste as pontas da faixa para escolher o trecho.</p>
+    <div class="vc-v"><video src="${esc(url)}" muted playsinline autoplay preload="auto"></video><span class="vc-pausa" hidden>${I.play}</span></div>
+    <div class="vc-trilho"><div class="vc-tiras"></div><i class="vc-fora vc-fl"></i><i class="vc-fora vc-fr"></i><i class="vc-sel"></i><i class="vc-cab"></i>
+      <input type="range" class="vc-r" data-r="ini" min="0" step="0.05" value="0" aria-label="Começo do trecho">
+      <input type="range" class="vc-r" data-r="fim" min="0" step="0.05" value="0" aria-label="Fim do trecho"></div>
+    <div class="vc-tempos"><span>Começa <b data-t="ini">0:00</b></span><span>Trecho <b data-t="dur">0 s</b></span><span>Termina <b data-t="fim">0:00</b></span></div>
+    <div class="vc-marca"><button type="button" class="btn ghost sm" data-m="ini">Começar aqui</button><button type="button" class="btn ghost sm" data-m="fim">Terminar aqui</button></div>
+    <p class="tiny dim" style="margin-top:8px">Pause no ponto certo e toque em Começar aqui ou Terminar aqui para acertar no detalhe.</p>
+    <button type="button" class="btn block" data-ok style="margin-top:14px">Usar este trecho</button>
+    <button type="button" class="btn ghost block" data-todo style="margin-top:8px">Vídeo inteiro</button>`,
+    (b) => {
+      const v = b.querySelector('video'),
+        q = (k) => b.querySelector(k),
+        ri = q('[data-r="ini"]'),
+        rf = q('[data-r="fim"]');
+      const pct = (t) => (st.dur ? (t / st.dur) * 100 : 0) + '%';
+      const desenha = () => {
+        ri.value = st.ini;
+        rf.value = st.fim;
+        q('.vc-fl').style.width = pct(st.ini);
+        q('.vc-fr').style.left = pct(st.fim);
+        q('.vc-sel').style.left = pct(st.ini);
+        q('.vc-sel').style.width = pct(st.fim - st.ini);
+        q('[data-t="ini"]').textContent = mmssC(st.ini);
+        q('[data-t="fim"]').textContent = mmssC(st.fim);
+        q('[data-t="dur"]').textContent = String(Math.round((st.fim - st.ini) * 10) / 10).replace('.', ',') + ' s';
+      };
+      let mexendo = false;
+      // roda em loop só dentro do trecho e mostra onde está na faixa
+      const roda = () => {
+        if (!v.isConnected) return;
+        if (st.dur && !mexendo) {
+          if (v.currentTime >= st.fim - 0.04 || v.currentTime < st.ini - 0.25) {
+            v.currentTime = st.ini;
+            if (!v.paused) v.play().catch(() => {});
+          }
+          q('.vc-cab').style.left = pct(v.currentTime);
+        }
+        requestAnimationFrame(roda);
+      };
+      v.onloadedmetadata = () => {
+        st.dur = isFinite(v.duration) ? v.duration : 0;
+        if (!st.dur) return;
+        ri.max = rf.max = st.dur;
+        if (!(st.fim > st.ini) || st.fim > st.dur) {
+          st.ini = 0;
+          st.fim = st.dur;
+        }
+        v.currentTime = st.ini;
+        desenha();
+        v.play().catch(() => {});
+        roda();
+        veTiras(url, st.dur, q('.vc-tiras'));
+      };
+      v.onplay = v.onpause = () => {
+        const ic = q('.vc-pausa');
+        if (ic) ic.hidden = !v.paused;
+      };
+      v.onclick = () => (v.paused ? v.play().catch(() => {}) : v.pause());
+      const solta = () => {
+        mexendo = false;
+        v.currentTime = st.ini;
+      };
+      ri.oninput = () => {
+        mexendo = true;
+        st.ini = Math.min(+ri.value, st.fim - 0.5);
+        v.currentTime = st.ini;
+        desenha();
+      };
+      rf.oninput = () => {
+        mexendo = true;
+        st.fim = Math.max(+rf.value, st.ini + 0.5);
+        v.currentTime = st.fim;
+        desenha();
+      };
+      ri.onchange = rf.onchange = solta;
+      ['pointerup', 'touchend'].forEach((ev) => {
+        ri.addEventListener(ev, solta);
+        rf.addEventListener(ev, solta);
+      });
+      b.onclick = (e) => {
+        const m = e.target.closest('[data-m]');
+        if (m && st.dur) {
+          const t = v.currentTime;
+          if (m.dataset.m === 'ini') {
+            st.ini = Math.min(t, st.fim - 0.5);
+          } else {
+            st.fim = Math.max(t, st.ini + 0.5);
+          }
+          desenha();
+          if (m.dataset.m === 'fim') v.currentTime = st.ini;
+          return;
+        }
+        if (e.target.closest('[data-ok]')) {
+          // trecho quase do tamanho do vídeo conta como vídeo inteiro
+          it.corte = st.dur && (st.ini > 0.15 || st.fim < st.dur - 0.15) ? { ini: st.ini, fim: st.fim } : null;
+          closeSheet();
+          return aoSalvar();
+        }
+        if (e.target.closest('[data-todo]')) {
+          it.corte = null;
+          closeSheet();
+          aoSalvar();
+        }
+      };
+    },
+  );
+}
+
+/** quadros pequenos do vídeo ao longo da faixa de corte (se o celular não deixar, a faixa fica lisa) */
+async function veTiras(url, dur, box) {
+  const n = 8;
+  const v = document.createElement('video');
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+  v.src = url;
+  try {
+    await new Promise((ok, erro) => {
+      v.onloadeddata = ok;
+      v.onerror = erro;
+      setTimeout(erro, 6000);
+    });
+    const cv = document.createElement('canvas');
+    const k = 96 / Math.max(v.videoWidth || 96, v.videoHeight || 96);
+    cv.width = Math.max(1, Math.round((v.videoWidth || 54) * k));
+    cv.height = Math.max(1, Math.round((v.videoHeight || 96) * k));
+    const ctx = cv.getContext('2d');
+    for (let i = 0; i < n && box.isConnected; i++) {
+      await new Promise((ok) => {
+        const tm = setTimeout(ok, 1500);
+        v.onseeked = () => {
+          clearTimeout(tm);
+          ok();
+        };
+        v.currentTime = Math.min(dur - 0.05, (dur * (i + 0.5)) / n);
+      });
+      ctx.drawImage(v, 0, 0, cv.width, cv.height);
+      const im = document.createElement('img');
+      im.src = cv.toDataURL('image/jpeg', 0.6);
+      im.alt = '';
+      box.appendChild(im);
+    }
+  } catch {
+    // sem quadros: a faixa continua funcionando
+  }
+  v.removeAttribute('src');
+  v.load();
 }
