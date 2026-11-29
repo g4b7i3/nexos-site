@@ -830,14 +830,12 @@ async function scCamera(vista, sexo) {
   return new Promise((pronto) => {
     const ov = document.createElement('div');
     ov.className = 'sc-cam';
-    const fig = `/app/scan3d/${sexo === 'M' ? 'm' : 'f'}-${vista}.webp`;
     ov.innerHTML = `<div class="sc-cam-tela"><video playsinline muted autoplay></video>
-        <img class="sc-cam-fig" src="${fig}" alt="">
         <div class="sc-cam-nivel" id="sc-niv"><i></i><b></b><i></i></div>
         <div class="sc-cam-cont" id="sc-cont"></div></div>
       <div class="sc-cam-topo">
         <button type="button" class="sc-cam-bt" id="sc-c-x" aria-label="Fechar">${SC_IC_X}</button>
-        <div class="sc-cam-tit"><b>${SC_FOTO_INFO[vista].nome}</b><span id="sc-niv-t">Encaixe o corpo na figura</span></div>
+        <div class="sc-cam-tit"><b>${SC_FOTO_INFO[vista].nome}</b><span id="sc-niv-t">Deixe a linha do meio verde</span></div>
         <span class="sc-cam-bt sc-cam-vazio"></span>
       </div>
       <div class="sc-cam-base">
@@ -877,7 +875,7 @@ async function scCamera(vista, sexo) {
         t = document.getElementById('sc-niv-t');
       if (!el) return;
       const reto = Math.abs(rr) <= 1.5,
-        emPe = Math.abs(pp) <= 12;
+        emPe = Math.abs(pp) <= 18;
       el.style.transform = `translate(-50%,-50%) rotate(${-rr}deg)`;
       el.classList.toggle('ok', reto && emPe);
       el.querySelector('b').textContent = reto ? '' : `${Math.round(Math.abs(rr))}°`;
