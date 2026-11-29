@@ -9,7 +9,7 @@
    correção; Swain et al. (2020) para os limites da postura como causa de dor nas costas. */
 
 /* scan:puro:inicio (contas sem tela: testadas em scripts/testes/scan.test.js) */
-const SC_FOTOS = ['frente', 'esq', 'dir', 'costas'];
+const SC_FOTOS = ['frente', 'costas', 'esq', 'dir'];
 const SC_ORELHA = { E: 7, D: 8 };
 // faixas: ok até a, atenção até b, depois fora. centro: valor de referência (a distância conta a partir dele)
 const SC_REF = {
@@ -645,6 +645,102 @@ function scDesenha(cv, f, vista, an) {
 }
 const scBlob = (cv) => new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.85));
 
+/* ---------- análise na hora: laser passando, silhueta acendendo e o esqueleto aparecendo ---------- */
+const scEspera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const scSemAnim = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// silhueta em ciano com linhas de varredura
+function scMascaraCv(mk) {
+  const c = document.createElement('canvas');
+  c.width = mk.w;
+  c.height = mk.h;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(mk.w, mk.h);
+  for (let i = 0; i < mk.d.length; i++)
+    if (mk.d[i]) {
+      const y = (i / mk.w) | 0,
+        o = i * 4;
+      img.data[o] = 70;
+      img.data[o + 1] = 214;
+      img.data[o + 2] = 255;
+      img.data[o + 3] = y % 6 < 2 ? 140 : 55;
+    }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+function scFundo(el, cv) {
+  const W = Math.min(720, cv.width),
+    sc = W / cv.width;
+  el.width = W;
+  el.height = Math.round(cv.height * sc);
+  const ctx = el.getContext('2d');
+  ctx.drawImage(cv, 0, 0, el.width, el.height);
+  ctx.fillStyle = 'rgba(4,10,24,.35)';
+  ctx.fillRect(0, 0, el.width, el.height);
+  return { ctx, sc, W: el.width, H: el.height };
+}
+async function scAnimar(el, cv, det) {
+  const masc = det.mk ? scMascaraCv(det.mk) : null;
+  const quadro = (f, laser, flash) => {
+    const { ctx, sc, W, H } = scFundo(el, cv);
+    const ly = H * f;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, ly);
+    ctx.clip();
+    if (masc) ctx.drawImage(masc, 0, 0, W, H);
+    psEsqueleto(ctx, det.p, sc, null);
+    ctx.restore();
+    if (laser) {
+      const g = ctx.createLinearGradient(0, ly - 60, 0, ly);
+      g.addColorStop(0, 'rgba(70,214,255,0)');
+      g.addColorStop(1, 'rgba(70,214,255,.5)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, ly - 60, W, 60);
+      ctx.fillStyle = '#e6fbff';
+      ctx.fillRect(0, ly - 2, W, 4);
+    }
+    if (flash) {
+      ctx.fillStyle = `rgba(216,247,255,${flash})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  };
+  if (scSemAnim()) return quadro(1, false, 0);
+  const dur = 1900;
+  const t0 = performance.now();
+  await new Promise((ok) => {
+    const passo = (t) => {
+      const f = Math.min(1, (t - t0) / dur);
+      quadro(1 - (1 - f) * (1 - f), f < 1, 0);
+      if (f < 1) requestAnimationFrame(passo);
+      else ok();
+    };
+    requestAnimationFrame(passo);
+  });
+  // flash no fim, como a foto do scanner
+  const t1 = performance.now();
+  await new Promise((ok) => {
+    const passo = (t) => {
+      const f = Math.min(1, (t - t1) / 380);
+      quadro(1, false, 0.75 * (1 - f));
+      if (f < 1) requestAnimationFrame(passo);
+      else ok();
+    };
+    requestAnimationFrame(passo);
+  });
+}
+// o que a foto mostrou, para aparecer em lista enquanto analisa
+function scAchouHTML(v, det) {
+  const it = [];
+  const n = det.p.filter((q) => q && (q[2] == null || q[2] >= 0.5)).length;
+  it.push(`${n} pontos do corpo encontrados`);
+  if (v === 'frente' || v === 'costas') {
+    it.push('Altura dos ombros e do quadril marcada', 'Linha de prumo traçada');
+    if (v === 'frente') it.push('Alinhamento dos joelhos medido');
+  } else it.push('Orelha, ombro, quadril, joelho e tornozelo na linha de prumo');
+  if (det.mk && v !== 'costas') it.push('Silhueta medida para a cintura e o quadril');
+  return `<ul class="sc-achou">${it.map((t, i) => `<li style="animation-delay:${i * 0.18}s">${I.check}<span>${t}</span></li>`).join('')}</ul>`;
+}
+
 /* ---------- câmera com temporizador e nível ---------- */
 async function scCamera(vista) {
   return new Promise((pronto) => {
@@ -860,30 +956,29 @@ async function viewScan(sub) {
     const topo = `<a class="back" href="#/scan">${I.back} Scan corporal</a>`;
     if (!x) return ($app.innerHTML = `${topo}<p class="muted">Scan não encontrado.</p>`);
     const cab = `${topo}<p class="eyebrow">${fmtDia(x.criado_em)}</p><h1 class="h1">Scan corporal</h1>`;
-    if (!x.enviado_em)
-      return ($app.innerHTML = `${cab}<div class="card ps-rel"><span class="eyebrow">Com o seu treinador</span><p style="margin-top:6px">Seu treinador está conferindo as fotos e montando o seu plano. Você recebe uma notificação quando chegar.</p></div>`);
-    const ant = lista.find((y) => y.enviado_em && y.criado_em < x.criado_em);
+    const ant = lista.find((y) => y.criado_em < x.criado_em);
     const [urls, comp] = await Promise.all([scUrls(x), scComposicao(S.user.id)]);
     $app.innerHTML = `${cab}${scNotaHTML(x, ant)}${scCompHTML(x, comp)}
+      ${x.enviado_em ? '' : '<div class="card ps-rel" style="margin-top:12px"><span class="eyebrow">Com o seu treinador</span><p style="margin-top:6px">Seu treinador está conferindo e vai mandar a análise e o plano de exercícios. Você recebe uma notificação quando chegar.</p></div>'}
       ${x.comentario ? `<div class="card ps-rel pronto"><span class="eyebrow">O que o seu treinador viu</span><p style="margin-top:8px;white-space:pre-line">${esc(x.comentario)}</p></div>` : ''}
       ${scPlanoHTML(x.plano)}
       ${x.proximo_em ? `<div class="card" style="margin-top:12px"><span class="eyebrow">Próximo scan</span><p style="margin-top:4px"><b>${fmtDia(x.proximo_em)}</b>. Repita com a mesma roupa, no mesmo lugar e na mesma hora do dia para comparar.</p></div>` : ''}
       ${scFotosHTML(x, urls)}${scMedidasHTML(x)}${SC_RODAPE}`;
-    if (!x.visto_em)
+    if (x.enviado_em && !x.visto_em)
       sb.rpc('nx_scan_visto', { p_id: x.id }).then(
         () => {},
         () => {},
       );
     return;
   }
-  const ult = lista.find((y) => y.enviado_em);
+  const ult = lista[0];
   $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a><p class="eyebrow">Avaliações</p><h1 class="h1">Scan corporal</h1>
-    <p class="muted" style="margin-top:6px">Quatro fotos de corpo inteiro e o app mede a sua postura (ombros, quadril, joelhos, cabeça e tronco) e estima a composição corporal (gordura, massa magra, cintura e quadril). O resultado vai para o seu treinador, que manda de volta a análise e o plano de exercícios.</p>
+    <p class="muted" style="margin-top:6px">Quatro fotos de corpo inteiro e o app mede a sua postura (ombros, quadril, joelhos, cabeça e tronco) e estima a composição corporal (gordura, massa magra, cintura e quadril). O resultado sai na hora e vai para o seu treinador, que manda a análise e o plano de exercícios.</p>
     ${
       ult
         ? scNotaHTML(
             ult,
-            lista.find((y) => y.enviado_em && y.criado_em < ult.criado_em),
+            lista.find((y) => y.criado_em < ult.criado_em),
           )
         : ''
     }
@@ -898,15 +993,15 @@ function scListaHTML(lista, base) {
       const n = (x.pontuacao || {}).total;
       const sub = !S.staff
         ? x.enviado_em
-          ? 'Resultado do treinador'
-          : 'Com o treinador'
+          ? 'Com a análise do treinador'
+          : 'Esperando a análise do treinador'
         : x.enviado_em
           ? 'Enviado ao aluno'
           : 'Esperando a sua análise';
       const tag = x.enviado_em
         ? `<span class="tag ok">${!S.staff && !x.visto_em ? 'Novo' : 'Enviado'}</span>`
         : `<span class="tag">${S.staff ? 'A enviar' : 'Aguardando'}</span>`;
-      return `<a class="list-item" href="${base}${x.id}" style="color:inherit"><span class="ativ-ic">${SC_IC}</span><div class="grow"><b>Scan corporal${S.staff || x.enviado_em ? ` · nota ${n ?? '–'}` : ''}</b><div class="small muted">${fmtDia(x.criado_em)} · ${sub}</div></div>${tag}${I.chev}</a>`;
+      return `<a class="list-item" href="${base}${x.id}" style="color:inherit"><span class="ativ-ic">${SC_IC}</span><div class="grow"><b>Scan corporal · nota ${n ?? '–'}</b><div class="small muted">${fmtDia(x.criado_em)} · ${sub}</div></div>${tag}${I.chev}</a>`;
     })
     .join('')}</div>`;
 }
@@ -954,7 +1049,7 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno) {
       </div>
       ${st.sexo ? '' : '<div class="seg" id="sc-sexo" style="margin-top:10px;grid-template-columns:1fr 1fr"><button type="button" data-s="F">Feminino</button><button type="button" data-s="M">Masculino</button></div>'}
       <p class="tiny dim" style="margin-top:6px">Com a altura, o app mede a cintura e o quadril nas fotos e estima a gordura. Com o peso, também a massa magra.</p>
-      <p class="small muted" style="margin-top:10px">São 4 fotos: frente, lado esquerdo, lado direito e costas. As fotos ficam guardadas só para você e a equipe.</p>
+      <p class="small muted" style="margin-top:10px">São 4 fotos, uma depois da outra: frente, costas, lado esquerdo e lado direito. Cada uma é analisada na hora. As fotos ficam guardadas só para você e a equipe.</p>
       <button class="btn block" id="sc-com" style="margin-top:14px">Começar</button>`;
     const sx = document.getElementById('sc-sexo');
     if (sx)
@@ -973,55 +1068,101 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno) {
     };
     window.scrollTo(0, 0);
   };
-  const foto = (i) => {
-    st.i = i;
+  const passos = (i) =>
+    `<div class="sc-passos">${SC_FOTOS.map((k, j) => `<i class="${st.fotos[k] ? 'ok' : j === i ? 'on' : ''}"></i>`).join('')}</div>`;
+  // botões de captura da foto i, dentro de alvo
+  const captura = (i, alvo) => {
     const v = SC_FOTOS[i],
       info = SC_FOTO_INFO[v];
-    $app.innerHTML = `${topo}<div class="sc-passos">${SC_FOTOS.map((k, j) => `<i class="${st.fotos[k] ? 'ok' : j === i ? 'on' : ''}"></i>`).join('')}</div>
-      <h1 class="h1">${i + 1} de 4 · ${info.nome}</h1>
-      <p class="muted" style="margin-top:6px">${info.dica}</p>
-      <div class="sc-silh sc-silh-${v}"></div>
-      <input type="file" accept="image/*" id="sc-arq" hidden>
-      <div class="ps-envio" style="margin-top:14px">
-        <button type="button" class="ps-op" id="sc-b-cam"><span class="ps-op-ic">${I.cam}</span><b>Câmera com temporizador</b><small>Com aviso de celular reto</small></button>
-        <button type="button" class="ps-op" id="sc-b-arq"><span class="ps-op-ic">${PS_UP_IC}</span><b>Foto da galeria</b><small>Ou tirada por outra pessoa</small></button>
-      </div>
-      ${i > 0 ? '<button class="link-btn small" id="sc-volta" style="margin-top:12px">Voltar à foto anterior</button>' : ''}`;
-    let ocupado = false;
-    const usar = async (blob) => {
-      if (!blob || ocupado) return;
-      ocupado = true;
-      $app.querySelector('.ps-envio').innerHTML =
-        '<div class="card ps-prog"><p class="ps-pct">Procurando os pontos do corpo…</p><p class="tiny dim" id="sc-et">Na primeira vez, o celular baixa o modelo. Deixe esta tela aberta.</p></div>';
-      try {
-        await psMotor();
-        const cv = await scImagem(blob);
-        const det = await scDetectar(cv);
-        const vis = det ? (v === 'frente' || v === 'costas' ? scFrontal(det, v).vis : scLateral(det).vis) : 0;
-        if (vis < 0.6) {
-          toast('O app não achou o corpo inteiro nesta foto. Confira as dicas e tire de novo.', true);
-          return foto(i);
-        }
-        st.fotos[v] = det;
-        st.cv[v] = cv;
-        if (i < 3) foto(i + 1);
-        else analisar();
-      } catch (e) {
-        console.error(e);
-        if (typeof reportarErro === 'function') reportarErro(e, 'scan corporal');
-        toast('Não foi possível analisar a foto neste aparelho. Verifique a internet e tente de novo.', true);
-        foto(i);
-      }
-    };
-    const arq = document.getElementById('sc-arq');
-    document.getElementById('sc-b-arq').onclick = () => arq.click();
-    arq.onchange = () => usar(arq.files && arq.files[0]);
-    document.getElementById('sc-b-cam').onclick = async () => usar(await scCamera(v));
+    alvo.innerHTML = `<div class="sc-prox"><div class="sc-silh sc-silh-${v}"></div><div><span class="eyebrow">${i + 1} de 4</span><b>${info.nome}</b><p class="small muted">${info.dica}</p></div></div>
+      <input type="file" accept="image/*" class="sc-arq" hidden>
+      <div class="ps-envio" style="margin-top:12px">
+        <button type="button" class="ps-op sc-b-cam"><span class="ps-op-ic">${I.cam}</span><b>Câmera com temporizador</b><small>Com aviso de celular reto</small></button>
+        <button type="button" class="ps-op sc-b-arq"><span class="ps-op-ic">${PS_UP_IC}</span><b>Foto da galeria</b><small>Ou tirada por outra pessoa</small></button>
+      </div>`;
+    const arq = alvo.querySelector('.sc-arq');
+    alvo.querySelector('.sc-b-arq').onclick = () => arq.click();
+    arq.onchange = () => usar(i, arq.files && arq.files[0]);
+    alvo.querySelector('.sc-b-cam').onclick = async () => usar(i, await scCamera(v));
+  };
+  const foto = (i) => {
+    st.i = i;
+    $app.innerHTML = `${topo}${passos(i)}<h1 class="h1">${i === 0 ? 'Primeira foto' : 'Próxima foto'}</h1><div id="sc-cap" style="margin-top:10px"></div>
+      ${i > 0 ? '<button class="link-btn small" id="sc-volta" style="margin-top:12px">Refazer a foto anterior</button>' : ''}`;
+    captura(i, document.getElementById('sc-cap'));
     const vb = document.getElementById('sc-volta');
     if (vb) vb.onclick = () => foto(i - 1);
     window.scrollTo(0, 0);
   };
+  let ocupado = false;
+  // analisa a foto na hora, na frente do aluno, e já mostra a próxima
+  const usar = async (i, blob) => {
+    if (!blob || ocupado) return;
+    ocupado = true;
+    const v = SC_FOTOS[i],
+      info = SC_FOTO_INFO[v];
+    try {
+      const cv = await scImagem(blob);
+      $app.innerHTML = `${topo}${passos(i)}<h1 class="h1">Analisando · ${info.nome}</h1>
+        <div class="sc-an"><canvas id="sc-an-cv"></canvas><div class="sc-an-laser" id="sc-an-laser"></div><div class="sc-an-st" id="sc-an-st">Procurando o corpo…</div></div>
+        <div id="sc-an-res"></div><div id="sc-depois"></div>`;
+      window.scrollTo(0, 0);
+      const el = document.getElementById('sc-an-cv');
+      scFundo(el, cv);
+      const t0 = Date.now();
+      setTimeout(() => {
+        const e = document.getElementById('sc-an-st');
+        if (e && !st.fotos[v]) e.textContent = 'Na primeira vez o celular baixa o modelo. Deixe a tela aberta.';
+      }, 4000);
+      const det = await scDetectar(cv);
+      // tempo mínimo da varredura, para o aluno ver a análise acontecendo
+      if (!scSemAnim()) await scEspera(Math.max(0, 1100 - (Date.now() - t0)));
+      const vis = det ? (v === 'frente' || v === 'costas' ? scFrontal(det, v).vis : scLateral(det).vis) : 0;
+      const laser = document.getElementById('sc-an-laser');
+      if (laser) laser.remove();
+      if (vis < 0.6) {
+        document.getElementById('sc-an-st').textContent = 'Não achei o corpo inteiro';
+        document.getElementById('sc-an-res').innerHTML =
+          `<div class="card" style="margin-top:12px;border-color:rgba(214,120,0,.35)"><p class="small">O app precisa ver o corpo inteiro, da cabeça aos pés, com roupa justa e boa luz. Tire esta foto de novo.</p></div><div id="sc-re"></div>`;
+        captura(i, document.getElementById('sc-re'));
+        return;
+      }
+      st.fotos[v] = det;
+      st.cv[v] = cv;
+      document.getElementById('sc-an-st').textContent = 'Analisando';
+      await scAnimar(el, cv, det);
+      document.getElementById('sc-an-st').textContent = `${info.nome} pronta`;
+      document.getElementById('sc-an-res').innerHTML = scAchouHTML(v, det);
+      const dep = document.getElementById('sc-depois');
+      if (i < 3) {
+        dep.innerHTML = `<p class="sec-lbl" style="margin-top:18px">Agora</p><div id="sc-cap"></div><button class="link-btn small" id="sc-refaz" style="margin-top:10px">Refazer esta foto</button>`;
+        captura(i + 1, document.getElementById('sc-cap'));
+      } else {
+        dep.innerHTML = `<button class="btn block" id="sc-ver" style="margin-top:16px">Ver o resultado</button><button class="link-btn small" id="sc-refaz" style="margin-top:10px">Refazer esta foto</button>`;
+        document.getElementById('sc-ver').onclick = analisar;
+      }
+      document.getElementById('sc-refaz').onclick = () => foto(i);
+      setTimeout(() => dep.scrollIntoView({ behavior: scSemAnim() ? 'auto' : 'smooth', block: 'start' }), 900);
+      document.querySelector('.sc-passos').outerHTML = passos(i + 1);
+    } catch (e) {
+      console.error(e);
+      if (typeof reportarErro === 'function') reportarErro(e, 'scan corporal');
+      toast('Não foi possível analisar a foto neste aparelho. Verifique a internet e tente de novo.', true);
+      foto(i);
+    } finally {
+      ocupado = false;
+    }
+  };
   const analisar = async () => {
+    // montando o resultado: as 4 fotos piscando enquanto junta as medidas
+    $app.innerHTML = `${topo}<h1 class="h1">Montando o seu resultado</h1><div class="sc-montando">${SC_FOTOS.map((v, j) => `<canvas data-v="${v}" style="animation-delay:${j * 0.15}s"></canvas>`).join('')}</div>
+      <p class="muted" style="margin-top:12px;text-align:center">Juntando frente, costas e os dois lados</p>`;
+    $app.querySelectorAll('.sc-montando canvas').forEach((c) => {
+      const { ctx, sc } = scFundo(c, st.cv[c.dataset.v]);
+      psEsqueleto(ctx, st.fotos[c.dataset.v].p, sc, null);
+    });
+    window.scrollTo(0, 0);
+    const t0 = Date.now();
     const an = scAnalisar(st.fotos);
     const corpo = scCorpo(st.fotos.frente, [st.fotos.esq, st.fotos.dir], st.altura, st.sexo, st.peso);
     if (corpo) an.m.corpo = corpo;
@@ -1036,54 +1177,84 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno) {
       pontuacao: notas,
       fotos: quadros.map((q) => ({ vista: q.vista, src: q.cv.toDataURL('image/jpeg', 0.8) })),
     };
-    $app.innerHTML = `${topo}<h1 class="h1">Scan pronto</h1>
+    if (!scSemAnim()) await scEspera(Math.max(0, 1600 - (Date.now() - t0)));
+    const ant = (await scListar(alunoId)).find((y) => y.pontuacao && y.pontuacao.total != null);
+    $app.innerHTML = `${topo}<h1 class="h1">Seu resultado</h1>
       ${an.avisos.length ? `<div class="card" style="margin-top:10px;border-color:rgba(214,120,0,.35)">${an.avisos.map((a) => `<p class="small">${esc(a)}</p>`).join('')}</div>` : ''}
-      ${S.staff ? scNotaHTML(x) + scCompHTML(x) + scFotosHTML(x, {}) + scMedidasHTML(x) : `<div class="card ps-rel" style="margin-top:12px"><span class="eyebrow">Pronto para enviar</span><p style="margin-top:6px">O app mediu as 4 fotos. Envie para o seu treinador: a nota, a análise e o plano de exercícios chegam aqui depois que ele conferir.</p></div>${scFotosHTML(x, {})}`}
-      <button class="btn block" id="sc-salvar" style="margin-top:14px">${S.staff ? 'Salvar na ficha do aluno' : 'Enviar ao treinador'}</button>
-      <button class="link-btn small" id="sc-refazer" style="margin-top:10px">Tirar as fotos de novo</button>${S.staff ? SC_RODAPE : ''}`;
+      ${scNotaHTML(x, ant)}${scCompHTML(x)}
+      ${S.staff ? '' : '<div class="card ps-rel" id="sc-env-st" style="margin-top:12px"><span class="eyebrow">Com o seu treinador</span><p style="margin-top:6px">Enviando para o seu treinador…</p></div>'}
+      ${scFotosHTML(x, {})}${scMedidasHTML(x)}
+      ${S.staff ? '<button class="btn block" id="sc-salvar" style="margin-top:14px">Salvar na ficha do aluno</button>' : ''}
+      <button class="link-btn small" id="sc-refazer" style="margin-top:10px">Tirar as fotos de novo</button>${SC_RODAPE}`;
     document.getElementById('sc-refazer').onclick = () => {
       st.fotos = {};
       st.cv = {};
       foto(0);
     };
-    document.getElementById('sc-salvar').onclick = async (e) => {
-      const bt = e.currentTarget;
-      bt.disabled = true;
-      bt.textContent = 'Enviando…';
-      try {
-        const id = crypto.randomUUID();
-        const fotos = [];
-        for (const q of quadros) {
-          const path = `${S.org.id}/${alunoId}/scan/${id}-${q.vista}.jpg`;
-          const up = await sb.storage.from('nx-fotos').upload(path, await scBlob(q.cv), { contentType: 'image/jpeg' });
-          if (up.error) throw up.error;
-          fotos.push({ vista: q.vista, path });
-        }
-        const pontos = {};
-        SC_FOTOS.forEach(
-          (v) => (pontos[v] = (st.fotos[v].p || []).map((p) => p.map((n) => Math.round(n * 100) / 100))),
-        );
-        const { error } = await sb.from('nx_scan').insert({
-          id,
-          org_id: S.org.id,
-          aluno_id: alunoId,
-          metricas: an.m,
-          pontuacao: notas,
-          fotos,
-          qualidade: { avisos: an.avisos, cam: an.cam, por: an.por, pontos },
-        });
-        if (error) throw error;
-        if (!S.staff) notificar('scan_novo', id);
-        toast(S.staff ? 'Salvo na ficha do aluno.' : 'Enviado! Seu treinador vai analisar.');
-        location.hash = voltar + '/' + id;
-      } catch (err) {
-        console.error(err);
-        if (typeof reportarErro === 'function') reportarErro(err, 'scan corporal');
-        bt.disabled = false;
-        bt.textContent = S.staff ? 'Salvar na ficha do aluno' : 'Enviar ao treinador';
-        toast('Não foi possível enviar. Verifique a internet e tente de novo.', true);
+    let salvo = null;
+    const salvar = async () => {
+      if (salvo) return salvo;
+      const id = crypto.randomUUID();
+      const fotos = [];
+      for (const q of quadros) {
+        const path = `${S.org.id}/${alunoId}/scan/${id}-${q.vista}.jpg`;
+        const up = await sb.storage.from('nx-fotos').upload(path, await scBlob(q.cv), { contentType: 'image/jpeg' });
+        if (up.error) throw up.error;
+        fotos.push({ vista: q.vista, path });
       }
+      const pontos = {};
+      SC_FOTOS.forEach((v) => (pontos[v] = (st.fotos[v].p || []).map((p) => p.map((n) => Math.round(n * 100) / 100))));
+      const { error } = await sb.from('nx_scan').insert({
+        id,
+        org_id: S.org.id,
+        aluno_id: alunoId,
+        metricas: an.m,
+        pontuacao: notas,
+        fotos,
+        qualidade: { avisos: an.avisos, cam: an.cam, por: an.por, pontos },
+      });
+      if (error) throw error;
+      if (!S.staff) notificar('scan_novo', id);
+      salvo = id;
+      return id;
     };
+    if (S.staff) {
+      document.getElementById('sc-salvar').onclick = async (e) => {
+        const bt = e.currentTarget;
+        bt.disabled = true;
+        bt.textContent = 'Salvando…';
+        try {
+          const id = await salvar();
+          toast('Salvo na ficha do aluno.');
+          location.hash = voltar + '/' + id;
+        } catch (err) {
+          console.error(err);
+          if (typeof reportarErro === 'function') reportarErro(err, 'scan corporal');
+          bt.disabled = false;
+          bt.textContent = 'Salvar na ficha do aluno';
+          toast('Não foi possível salvar. Verifique a internet e tente de novo.', true);
+        }
+      };
+    } else {
+      // o aluno já vê o resultado; o scan vai sozinho para o treinador, que manda a análise e o plano
+      const caixa = document.getElementById('sc-env-st');
+      const enviar = async () => {
+        caixa.innerHTML =
+          '<span class="eyebrow">Com o seu treinador</span><p style="margin-top:6px">Enviando para o seu treinador…</p>';
+        try {
+          await salvar();
+          caixa.innerHTML =
+            '<span class="eyebrow">Com o seu treinador</span><p style="margin-top:6px">Enviado. Seu treinador vai conferir e mandar a análise e o plano de exercícios. Você recebe uma notificação quando chegar.</p>';
+        } catch (err) {
+          console.error(err);
+          if (typeof reportarErro === 'function') reportarErro(err, 'scan corporal');
+          caixa.innerHTML =
+            '<span class="eyebrow">Não enviou</span><p style="margin-top:6px">Sem internet agora. Toque para tentar de novo.</p><button class="btn block" id="sc-reenv" style="margin-top:10px">Enviar ao treinador</button>';
+          document.getElementById('sc-reenv').onclick = enviar;
+        }
+      };
+      enviar();
+    }
     window.scrollTo(0, 0);
   };
   inicio();
