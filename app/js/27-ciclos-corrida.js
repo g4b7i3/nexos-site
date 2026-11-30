@@ -26,6 +26,8 @@ const CIC_OBJ = [
 ];
 const CIC_NIV = { ini: 'Iniciante', int: 'Intermediário', ava: 'Avançado', pro: 'Profissional' };
 const DIAS_SEM = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+// o treinador escolhe o dia do longão de cada aluno ao aplicar um ciclo ou uma trilha de corrida
+const LONGAO_SEL_HTML = `<label class="field"><span>Dia do longão do aluno</span><select class="input" name="longao" required><option value="">Escolha o dia</option>${['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'].map((d, i) => `<option value="${i}">${d}</option>`).join('')}</select><small class="tiny dim">O longão vai para esse dia em todas as semanas, e o treino que estava nele passa para o dia livre mais perto.</small></label>`;
 const CIC_FASE_COR = {
   Adaptação: '#9aa8c0',
   Base: '#3ddc97',
@@ -2150,7 +2152,7 @@ async function cicAplicar(c, S2) {
       <label class="field"><span>Começa na segunda-feira</span><input class="input" type="date" name="ini" value="${pre.ini || prox}" required></label>
       <p class="small" id="cic-fim" style="margin:-4px 0 10px;color:var(--acc)"></p>
       <label class="field"><span>Quantas semanas montar agora</span><select class="input" name="nsem"><option value="0">Todas</option>${Array.from({ length: Math.max(0, c.sem - 1) }, (_, i) => `<option value="${i + 1}">${i + 1} semana${i ? 's' : ''}</option>`).join('')}</select><small class="tiny dim" id="cic-nsem-dica">Para montar aos poucos: depois aplique o mesmo ciclo de novo, com a mesma data da prova ou o mesmo início, e o app segue da semana em que parou.</small></label>
-      <label class="field"><span>Dia do longão</span><select class="input" name="longao"><option value="pad">Como no ciclo</option><option value="5">Sábado</option><option value="6">Domingo</option></select></label>
+      ${LONGAO_SEL_HTML}
       <label class="ck-check"><input type="checkbox" name="limpar" checked><span>Apagar os treinos ainda não liberados a partir dessa data (inclusive os de ciclos aplicados antes)</span></label>
       ${TROCAR_LIB_HTML('name="trocarlib"')}
       <p class="tiny dim" style="margin:8px 0 12px">Nada é liberado para o aluno. Os treinos já liberados nunca são apagados.</p>

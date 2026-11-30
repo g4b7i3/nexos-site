@@ -1816,19 +1816,34 @@ const registrarCiclo = (alunoId, tipo, c, ini, semanas, trilha) => {
 /** o ciclo do jeito que vai para este aluno: o dia do longão que o treinador escolheu e todas as conferências
     (intensidade, longão, volume, sessão mais longa, dias seguidos) feitas de novo com o ritmo do próprio aluno.
     Sem teste (treina por percepção de esforço), usa o ritmo médio do nível. */
+// leva o longão (ou, na semana sem longão, o teste do fim de semana) para o dia que o treinador escolheu; o treino que já
+// estava nesse dia vai para o dia livre mais perto, de preferência sem encostar no longão
+function moverLongao(sess, dL) {
+  if (dL === 'pad' || dL === '' || dL == null) return sess.map((x) => [...x]);
+  const L = +dL;
+  let a = sess.findIndex(([, t]) => t.tipo === 'longao');
+  if (a < 0) a = sess.findIndex(([d, t]) => (t.tipo === 'teste' || /^Teste/.test(t.titulo || '')) && d >= 5);
+  if (a < 0) return sess.map((x) => [...x]);
+  const out = sess.map((x) => [...x]),
+    de = out[a][0];
+  if (de === L) return out;
+  out[a][0] = L;
+  const i = out.findIndex(([d, t], k) => k !== a && d === L && t.tipo !== 'prova');
+  if (i >= 0) {
+    const usados = new Set(out.filter((_, k) => k !== i).map(([d]) => d));
+    const livres = [0, 1, 2, 3, 4, 5, 6].filter((d) => !usados.has(d));
+    const nota = (d) => Math.abs(d - de) + (Math.abs(d - L) === 1 || Math.abs(d - L) === 6 ? 3 : 0);
+    if (livres.length) out[i][0] = livres.sort((x, y) => nota(x) - nota(y))[0];
+  }
+  return out;
+}
 function ciclParaAluno(c, perfil, dL = 'pad') {
   const pNiv = perfilNiv(c.niv),
     proprio = perfil && perfil.paces && !perfil.pse,
     pf = proprio ? perfil : pNiv;
   const W = cicSemanas(c).map((s) => ({
     ...s,
-    sess: s.sess.map(([d, t]) => {
-      let dd = d;
-      if (dL !== 'pad' && t.tipo === 'longao') dd = +dL;
-      else if (dL !== 'pad' && t.tipo !== 'prova' && d === +dL && s.sess.some(([, x]) => x.tipo === 'longao'))
-        dd = dL === '5' ? 6 : 5;
-      return [dd, t];
-    }),
+    sess: moverLongao(s.sess, dL),
   }));
   W.forEach((w) => w.sess.sort((a, b) => a[0] - b[0]));
   if (c.hyrox) return W;
@@ -2024,7 +2039,7 @@ async function aplicarTrilha(t, cs, forca, tot) {
       <label class="field"><span>Aluno</span><select class="input" name="aluno" required><option value="">Escolha o aluno</option>${alunos.map((m) => `<option value="${m.user_id}" ${preT.aluno === m.user_id ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></label>
       <label class="field"><span>Começa na segunda-feira</span><input class="input" type="date" name="ini" value="${prox}" required></label>
       <p class="small" id="trl-fim" style="margin:-4px 0 10px;color:var(--acc)"></p>
-      ${forca ? escTreinosFHTML() : '<label class="field"><span>Dia do longão</span><select class="input" name="longao"><option value="pad">Como nos ciclos</option><option value="5">Sábado</option><option value="6">Domingo</option></select></label><label class="ck-check"><input type="checkbox" name="limpar" checked><span>Apagar os treinos ainda não liberados a partir dessa data (inclusive os de ciclos aplicados antes)</span></label>' + TROCAR_LIB_HTML('name="trocarlib"')}
+      ${forca ? escTreinosFHTML() : LONGAO_SEL_HTML + '<label class="ck-check"><input type="checkbox" name="limpar" checked><span>Apagar os treinos ainda não liberados a partir dessa data (inclusive os de ciclos aplicados antes)</span></label>' + TROCAR_LIB_HTML('name="trocarlib"')}
       <button class="btn block" type="submit" style="margin-top:12px">Aplicar ${tot} semanas</button></form>`,
     (r) => {
       const f = r.querySelector('#f-trl');

@@ -32,11 +32,11 @@ const BNX_ALVO = {
   '42k': { km: [50, 60, 70], lon: [20, 22, 24] },
 };
 const BNX_DIAS = { 3: 0.8, 4: 0.92, 5: 1 };
-// dias da semana (0 = segunda): longão no domingo, moderado na terça
+// dias da semana (0 = segunda): longão no sábado, moderado na terça
 const BNX_SLOTS = {
-  3: { mod: 1, meio: 3, lon: 6, leves: [] },
-  4: { mod: 1, meio: 4, lon: 6, leves: [2] },
-  5: { mod: 1, meio: 3, lon: 6, leves: [0, 4] },
+  3: { mod: 1, meio: 3, lon: 5, leves: [] },
+  4: { mod: 1, meio: 3, lon: 5, leves: [0] },
+  5: { mod: 1, meio: 3, lon: 5, leves: [0, 4] },
 };
 const BNX_OBS =
   'Moderado (Z3, esforço 6 a 7 de 10): todas as repetições no mesmo ritmo, terminando com a sensação de que dava para mais 3 ou 4. Guie pelo ritmo e pela sensação: em repetições curtas a frequência cardíaca demora a subir e marca menos que o esforço real.';
@@ -121,7 +121,7 @@ function gerarBaseNx(c) {
       f = teste ? 0.7 : r ? 0.72 : 1;
     const V = lerp(V0, V1, p) * f,
       L = teste ? 0 : lerp(L0, L1, p) * (r ? 0.75 : 1);
-    // semana do teste: terça leve com acelerações, para chegar inteiro no teste de domingo
+    // semana do teste: terça leve com acelerações, para chegar inteiro no teste de sábado
     const mod = teste ? sRod(n === 'ini' ? 4 : 6, true) : bnxMod(n, prova, p, r ? 0.6 : 1);
     const S = [[sl.mod, mod]];
     if (teste) S.push([sl.lon, sTesteK(5)]);
