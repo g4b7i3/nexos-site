@@ -1,10 +1,17 @@
-# Uso único: deixa os vídeos da biblioteca leves (sem áudio, MP4 que começa a tocar na hora, menor sem perder
-# qualidade visível). Os originais ficam guardados. A função nx-videos-leves só aceita este arquivo, rodando no main.
+# Deixa os vídeos da biblioteca leves (sem áudio, MP4 que começa a tocar na hora, menor sem perder qualidade
+# visível). Roda de hora em hora e pega os vídeos novos: o iPhone não consegue comprimir na hora do envio e manda
+# o .mov original (20 a 70 MB). Os originais ficam guardados. A função nx-videos-leves só aceita este arquivo, no main.
 name: videos-leves
 on:
   push:
     branches: [main]
     paths: ['.github/workflows/videos-leves.yml']
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: videos-leves
+  cancel-in-progress: false
 permissions:
   id-token: write
   contents: read
@@ -13,8 +20,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null && ffmpeg -version | head -1
+      # vídeo que não converteu não é baixado de novo toda hora
+      - uses: actions/cache@v4
+        with:
+          path: falhas.txt
+          key: falhas-${{ github.run_id }}
+          restore-keys: falhas-
+      - name: Tem vídeo novo?
+        id: novo
+        shell: python3 {0}
+        run: |
+          import json, os, urllib.request
+          r = urllib.request.Request(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'] + '&audience=nx-videos-leves',
+              headers={'Authorization': 'bearer ' + os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          t = json.load(urllib.request.urlopen(r))['value']
+          r = urllib.request.Request('https://gbcshtmesawpokuwiaxb.supabase.co/functions/v1/nx-videos-leves',
+              data=b'{"acao":"listar"}', method='POST', headers={'Authorization': 'Bearer ' + t, 'Content-Type': 'application/json'})
+          nomes = json.load(urllib.request.urlopen(r))['nomes']
+          falhas = set(open('falhas.txt').read().split()) if os.path.exists('falhas.txt') else set()
+          n = len([x for x in nomes if x not in falhas])
+          print(n, 'vídeos para converter')
+          open(os.environ['GITHUB_OUTPUT'], 'a').write(f'n={n}\n')
+      - if: steps.novo.outputs.n != '0'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null && ffmpeg -version | head -1
       - name: Converter
+        if: steps.novo.outputs.n != '0'
         shell: python3 {0}
         run: |
           import json, os, subprocess, urllib.request, concurrent.futures as cf, threading
@@ -34,6 +64,8 @@ jobs:
               return o, v
           lista = fn({'acao': 'listar'})
           base, nomes = lista['base'], lista['nomes']
+          falhas = set(open('falhas.txt').read().split()) if os.path.exists('falhas.txt') else set()
+          nomes = [x for x in nomes if x not in falhas]
           print(len(nomes), 'vídeos', flush=True)
           tot = {'antes': 0, 'depois': 0, 'ok': 0, 'falha': 0}
           trava = threading.Lock()
@@ -87,6 +119,7 @@ jobs:
                       print(linhas[-1], flush=True)
               except Exception as e:
                   with trava:
+                      falhas.add(nome)
                       tot['falha'] += 1
                       linhas.append(f'FALHA {nome}: {e}')
                       print(linhas[-1], flush=True)
@@ -96,4 +129,5 @@ jobs:
           with cf.ThreadPoolExecutor(3) as ex: list(ex.map(um, nomes))
           res = f"ok {tot['ok']}, falhas {tot['falha']}, antes {tot['antes']/1e9:.2f} GB, depois {tot['depois']/1e9:.2f} GB"
           print(res)
+          open('falhas.txt', 'w').write('\n'.join(sorted(falhas)))
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f: f.write(res + '\n\n' + '\n'.join(linhas))
