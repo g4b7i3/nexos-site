@@ -5465,3 +5465,18 @@ html[data-tema="claro"] .est-pt-on{stroke:#fff}
 .kp-km em{font-style:normal;font-size:.82rem;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
 .kp-km .pcin{padding:8px 10px}
 .mod-ed{margin-top:6px;align-self:flex-start;padding:6px 12px;border-radius:999px;border:1px solid var(--acc);background:transparent;color:var(--acc);font:700 .78rem/1 inherit;cursor:pointer}
+/* play na miniatura do exercício e janela flutuante do vídeo */
+.exfig-play{position:absolute;right:4px;bottom:4px;z-index:2;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:rgba(5,12,28,.72);color:#fff;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.exfig-play svg{width:14px;height:14px;margin-left:2px}
+.exfig:not(.thumb) .exfig-play{width:40px;height:40px;right:8px;bottom:8px}
+.exfig:not(.thumb) .exfig-play svg{width:20px;height:20px}
+.vf-jan{position:fixed;right:12px;bottom:calc(96px + var(--safe-b,0px));z-index:9000;width:min(62vw,300px);border-radius:16px;overflow:hidden;background:#05080f;box-shadow:0 16px 40px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12)}
+.vf-jan.grande{width:min(94vw,520px)}
+.vf-top{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 10px;color:#fff;font-size:.8rem;cursor:grab;touch-action:none;background:rgba(255,255,255,.06)}
+.vf-top b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vf-alca{opacity:.5;letter-spacing:-2px}
+.vf-bt{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;border:0;background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
+.vf-bt svg{width:16px;height:16px}
+.vf-jan .ex-vid{margin:0}
+.vf-jan video{display:block;width:100%;max-height:60vh;background:#000}
+.vf-jan .tiny{padding:4px 10px 6px;color:#9aa8c0}

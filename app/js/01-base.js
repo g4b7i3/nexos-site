@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261130210858';
+const NX_BUILD = 'v20261130213011';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -335,6 +335,14 @@ const selo = (k, extra = '') =>
   `<span class="selo ${k === 'corrida' ? 'selo-c' : 'selo-f'} ${extra}" ${k === 'corrida' ? 'title="Corrida"' : 'title="Força"'}>${k === 'corrida' ? I.run : HALTER_S}</span>`;
 const imgURL = (p) => (/^https?:/.test(p) ? p : 'ex/' + p);
 function exFig(ex, cls = '') {
+  // exercício com vídeo: botão de play que abre o vídeo numa janela flutuante (31zz), em qualquer tela
+  const play =
+    ex && ex.id && ex.video_url && !/\bbig\b/.test(cls)
+      ? `<i class="exfig-play" data-vervid="${esc(ex.id)}" role="button" aria-label="Ver o vídeo de ${esc(ex.nome || 'exercício')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg></i>`
+      : '';
+  return exFigBase(ex, cls).replace(/<\/div>$/, play + '</div>');
+}
+function exFigBase(ex, cls = '') {
   const im = (ex && ex.imagens) || [];
   // lista nunca carrega vídeo: mostra a capa (foto tirada do vídeo) ou um quadro com o grupo e o símbolo de vídeo
   if (!im.length && ex && ehVideoArquivo(ex.video_url))
