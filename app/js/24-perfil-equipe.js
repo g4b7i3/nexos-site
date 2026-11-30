@@ -275,6 +275,8 @@ function viewPerfil() {
     if (!b) return;
     aplicarTema(b.dataset.tema);
     salvarAparencia();
+    if (MODO_DO_ESTILO[document.documentElement.dataset.estilo])
+      toast('Este tema já tem o fundo dele. O claro ou escuro vale quando voltar ao tema Nexos ou Nativo.');
     document.querySelectorAll('#tema button').forEach((x) => x.classList.toggle('on', x === b));
   };
   document.getElementById('paleta').onclick = (e) => {

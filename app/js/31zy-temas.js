@@ -35,7 +35,7 @@ function aplicarEstilo(k, salvar) {
   else delete d.estilo;
   store.set('nx-estilo', k);
   if (salvar) estiloSalvar();
-  aplicarTema(d.tema === 'escuro' ? 'escuro' : 'claro');
+  aplicarTema(store.get('nx-tema') === 'escuro' ? 'escuro' : 'claro');
 }
 function aplicarLayout(k, salvar) {
   if (!LAYOUTS.some((x) => x[0] === k)) k = '';
@@ -129,7 +129,9 @@ let nxMini = null,
 function estiloRolar() {
   const d = document.documentElement;
   const y = scrollY;
-  if (!d.dataset.estilo) {
+  // no computador o tema muda só cor e letra: nada de efeito de rolagem
+  if (!d.dataset.estilo || innerWidth >= 1100) {
+    d.style.removeProperty('--py');
     if (nxMini) nxMini.classList.remove('on');
     if (nxAlvo) nxAlvo.style.cssText = '';
     return;
@@ -152,7 +154,20 @@ function estiloRolar() {
   nxAlvo.style.opacity = (1 - k).toFixed(2);
   nxMini.classList.toggle('on', y > 70);
 }
-addEventListener('scroll', estiloRolar, { passive: true });
+// um cálculo por quadro, no máximo (rolar não pode pesar no aparelho)
+let estiloQ = 0;
+addEventListener(
+  'scroll',
+  () => {
+    if (estiloQ) return;
+    estiloQ = requestAnimationFrame(() => {
+      estiloQ = 0;
+      estiloRolar();
+    });
+  },
+  { passive: true },
+);
+addEventListener('resize', () => estiloRolar(), { passive: true });
 let estiloT = 0;
 new MutationObserver(() => {
   clearTimeout(estiloT);

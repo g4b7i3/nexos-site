@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261130215440';
+const NX_BUILD = 'v20261130221608';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -23,9 +23,22 @@ const LOGO = {
   s: () => (document.documentElement.dataset.tema === 'escuro' ? 'icons/simbolo.svg' : 'icons/simbolo-escuro.svg'),
   w: () => (document.documentElement.dataset.tema === 'escuro' ? 'icons/wordmark.svg' : 'icons/wordmark-escuro.svg'),
 };
+// cada tema já tem o seu fundo (claro ou escuro); só o Nexos e o Nativo seguem a escolha de claro/escuro
+const MODO_DO_ESTILO = {
+  placar: 'escuro',
+  pista: 'escuro',
+  noite: 'escuro',
+  grafite: 'escuro',
+  sonho: 'escuro',
+  brisa: 'claro',
+  gibi: 'claro',
+  doce: 'claro',
+};
 function aplicarTema(t) {
+  const fixo = MODO_DO_ESTILO[document.documentElement.dataset.estilo];
+  if (!fixo) store.set('nx-tema', t);
+  t = fixo || t;
   document.documentElement.dataset.tema = t;
-  store.set('nx-tema', t);
   const m = document.querySelector('meta[name=theme-color]');
   if (m)
     m.content =

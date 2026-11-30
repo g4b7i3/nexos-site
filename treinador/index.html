@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <base href="/app/">
-<script>try{var t=localStorage.getItem("nx-tema");document.documentElement.dataset.tema=t?JSON.parse(t):"claro";var e1=localStorage.getItem("nx-estilo");if(e1&&JSON.parse(e1))document.documentElement.dataset.estilo=JSON.parse(e1);var l1=localStorage.getItem("nx-layout");if(l1&&JSON.parse(l1))document.documentElement.dataset.layout=JSON.parse(l1);}catch(e){document.documentElement.dataset.tema="claro"}</script>
+<script>try{var t=localStorage.getItem("nx-tema");document.documentElement.dataset.tema=t?JSON.parse(t):"claro";var e1=localStorage.getItem("nx-estilo");if(e1&&JSON.parse(e1)){document.documentElement.dataset.estilo=JSON.parse(e1);var mf={placar:"escuro",pista:"escuro",noite:"escuro",grafite:"escuro",sonho:"escuro",brisa:"claro",gibi:"claro",doce:"claro"}[JSON.parse(e1)];if(mf)document.documentElement.dataset.tema=mf}var l1=localStorage.getItem("nx-layout");if(l1&&JSON.parse(l1))document.documentElement.dataset.layout=JSON.parse(l1);}catch(e){document.documentElement.dataset.tema="claro"}</script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Nexos · Área do treinador</title>
