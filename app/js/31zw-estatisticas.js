@@ -382,6 +382,7 @@ function estMelhores(c, hist, Q) {
 }
 
 /* ---------- ritmo ajustado à subida (custo energético da corrida em rampa, Minetti et al. 2002) ---------- */
+/* gap:puro:inicio */
 const estCustoRampa = (i) => {
   i = Math.max(-0.45, Math.min(0.45, i));
   return 155.4 * i ** 5 - 30.4 * i ** 4 - 43.3 * i ** 3 + 46.3 * i ** 2 + 19.5 * i + 3.6;
@@ -427,6 +428,7 @@ function estGAP(S) {
   if (!seg || !dist) return null;
   return { sub, gap, grade, alt, pace: seg / (dist / 1000), paceA: seg / (distA / 1000) };
 }
+/* gap:puro:fim */
 function estSubida(c, Q) {
   const S = c.analise && c.analise.serie;
   if (!S || c.tipo === 'esteira') return null;
