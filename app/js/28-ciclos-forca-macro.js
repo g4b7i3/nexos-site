@@ -460,11 +460,25 @@ const TREINOS_NEXOS = [
    médio e mínimo). As séries e repetições de cada semana seguem a fase do ciclo; a carga sobe sozinha pelo que o
    aluno registra. */
 const CAT_PG = [
+  ['nexos', 'Nexos · com os vídeos da equipe'],
   ['gluteo', 'Glúteos e pernas (foco feminino)'],
   ['estetica', 'Hipertrofia estética'],
   ['iniciante', 'Iniciante'],
 ];
 const TR = (titulo, foco, itens) => ({ titulo, foco, itens });
+// com nomes iguais na biblioteca, fica o exercício da equipe com vídeo próprio; depois o da organização
+function idsPreferindoNexos(exs) {
+  const nota = (e) => (e.fonte === 'Nexos' && e.video_url ? 2 : 0) + (e.org_id === S.org.id ? 1 : 0);
+  const idDe = {},
+    melhor = {};
+  (exs || []).forEach((e) => {
+    if (!(e.nome in melhor) || nota(e) > melhor[e.nome]) {
+      melhor[e.nome] = nota(e);
+      idDe[e.nome] = e.id;
+    }
+  });
+  return idDe;
+}
 const INF_GLU_A = TR('Treino A', 'Inferior · glúteo máximo e quadríceps', [
   ['Elevação pélvica com barra', 4, '', 'Exercício principal do dia. Pausa de 1 segundo em cima, apertando o glúteo.'],
   [
@@ -503,6 +517,131 @@ const SUP_FEM = TR('Treino B', 'Superior e core', [
   ['Rosca direta com halteres', 2],
   ['Prancha', 3, '30 a 45 s'],
 ]);
+/* ---------- programas Nexos: só exercícios com vídeo próprio da equipe; o treinador escolhe de 1 a 52 semanas ----------
+   Hipertrofia: 2 semanas de adaptação, blocos de 3 semanas de carga e 1 leve, e um bloco de força a cada 3
+   (Schoenfeld et al. 2021; Bell et al. 2023). Base de corrida: força pesada, pliometria e educativos 3 vezes por
+   semana melhoram a economia de corrida (Blagrove et al. 2018; Llanos-Lagos et al. 2024); começa por resistência,
+   passa a força e depois força com potência, sempre com semana leve a cada 4. */
+const semanasHipertrofia = (n) =>
+  Array.from({ length: n }, (_, i) => {
+    const off = n >= 8 ? 2 : 0;
+    if (i < off) return 'R';
+    const j = i - off;
+    if (j % 4 === 3 || (n >= 6 && i === n - 1)) return 'L';
+    return Math.floor(j / 4) % 3 === 2 ? 'F' : 'H';
+  }).join('');
+const semanasBaseCorrida = (n) =>
+  Array.from({ length: n }, (_, i) => {
+    if (i % 4 === 3 || (n >= 6 && i === n - 1)) return 'L';
+    const meso = Math.floor(i / 4);
+    if (meso === 0) return 'R';
+    return meso % 2 === 1 ? 'F' : i % 4 === 2 ? 'P' : 'F';
+  }).join('');
+const PG_NEXOS = [
+  {
+    id: 'pg-hip-nexos',
+    cat: 'nexos',
+    niv: 'int',
+    nome: 'Hipertrofia Nexos',
+    semVar: { pad: 12, gerar: semanasHipertrofia },
+    diasBase: [0, 1, 3, 4],
+    desc: '4 treinos por semana, todos com os vídeos da equipe Nexos: dois de inferiores (quadríceps e glúteo, posteriores e glúteo) e dois de superiores. Você escolhe quantas semanas aplicar, de 1 a 52. Começa com 2 semanas de adaptação, segue em blocos de 3 semanas de carga e 1 leve, com um bloco de força a cada três para continuar ganhando carga.',
+    treinos: [
+      TR('Treino A', 'Inferior · quadríceps e glúteo', [
+        ['Agachamento livre - barra', 4, '', 'Exercício principal do dia. Desça até onde a técnica deixar.'],
+        ['Agachamento no smith', 3],
+        ['Agachamento búlgaro- halteres', 3, '8 a 12 cada perna'],
+        ['Cadeira extensora', 3, '10 a 15'],
+        ['Abdução máquina', 3, '15 a 20'],
+        ['Abdominal supra', 3, '15 a 20'],
+      ]),
+      TR('Treino B', 'Superior · peito, costas e ombros', [
+        ['Supino reto com barra', 4],
+        ['Puxada aberta pronada', 4],
+        ['Crucifixo inclinado com halter', 3, '10 a 15'],
+        ['Remada curvada barra', 3],
+        ['Desenvolvimento com barra', 3],
+        ['Rosca alternada', 3, '10 a 12'],
+      ]),
+      TR('Treino C', 'Inferior · posteriores e glúteo', [
+        ['Levantamento terra - Barra', 3, '', 'Técnica impecável: pare a série se as costas arredondarem.'],
+        ['Elevação pélvica barra', 4, '', 'Pausa de 1 segundo em cima, apertando o glúteo.'],
+        ['Stiff unilateral com halter', 3, '8 a 12 cada perna'],
+        ['Cadeira flexora', 3, '10 a 15'],
+        ['Passada com halteres', 3, '10 a 12 cada perna'],
+        ['Elevação de quadril com abdução dinâmica', 2, '15 a 20'],
+        ['Abdominal infra', 3, '12 a 15'],
+      ]),
+      TR('Treino D', 'Superior · costas, peito e core', [
+        ['Puxada triângulo', 3],
+        ['Supino polia média', 3],
+        ['Remada cavalinho', 3],
+        ['Crucifixo inclinado na polia', 3, '12 a 15'],
+        ['Pulldow corda', 3, '12 a 15'],
+        ['Push press halteres', 3, '8 a 10'],
+        ['Lenhador na polia', 3, '10 cada lado'],
+        ['Prancha trocando peso', 3, '30 a 45 s'],
+      ]),
+    ],
+  },
+  {
+    id: 'pg-base-nexos',
+    cat: 'nexos',
+    niv: 'int',
+    nome: 'Base de Corrida Nexos',
+    semVar: { pad: 12, gerar: semanasBaseCorrida },
+    diasBase: [0, 2, 4],
+    desc: '3 treinos por semana com o essencial para o corredor, todos com os vídeos da equipe Nexos: mobilidade, educativos de corrida, pliometria, força de pernas e glúteo, estabilidade unilateral, desaceleração e core. Você escolhe quantas semanas aplicar, de 1 a 52, para usar só no período de base. Começa por resistência, passa a força e depois força com potência, com semana leve a cada 4. Faça em dias sem treino forte de corrida ou com pelo menos 6 h de intervalo.',
+    treinos: [
+      TR('Treino A', 'Força de pernas e pliometria', [
+        ['Mobilidade de tornozelo', 1, '10 cada lado', 'Aquecimento.'],
+        ['Mobilidade de quadril 90/90', 1, '8 cada lado', 'Aquecimento.'],
+        ['Skipp baixo', 2, '20 s'],
+        ['Skipp alto', 2, '20 s'],
+        ['Saltito', 2, '20 s'],
+        ['Salto horizontal', 3, '5 saltos', 'Aterrisse macio e segure 2 segundos antes do próximo.'],
+        ['Drop Jump - banco', 3, '5 saltos', 'Contato com o chão o mais curto possível.'],
+        ['Agachamento livre - barra', 4, '', 'Exercício principal de força. Suba rápido, desça controlando.'],
+        ['Agachamento búlgaro- halteres', 3, '6 a 10 cada perna'],
+        ['Elevação pélvica barra', 3],
+        ['Pallof dinâmico', 3, '10 cada lado'],
+      ]),
+      TR('Treino B', 'Estabilidade, desaceleração e core', [
+        ['Livro aberto', 1, '8 cada lado', 'Aquecimento.'],
+        ['Mobilidade de flexão de quadril', 1, '8 cada lado', 'Aquecimento.'],
+        ['Skipp médio', 2, '20 s'],
+        ['Skipp com pé atrás', 2, '20 s'],
+        ['Soldadinho', 2, '20 s'],
+        ['Salto unilateral alternado', 3, '6 cada perna'],
+        ['Desaceleração com base de afundo', 3, '5 cada perna', 'Freie firme e segure a posição.'],
+        ['Stiff unilateral com halter', 3, '8 cada perna'],
+        ['Subida no step com flexão de quadril', 3, '8 cada perna'],
+        ['Recuo no step', 3, '8 cada perna'],
+        ['Proprioceptivo de tornozelo', 3, '30 s cada perna'],
+        ['Conchinha', 2, '15 cada lado'],
+        ['Prancha lateral com apoio de joelho', 3, '20 a 30 s cada lado'],
+        ['Paravertebral isométrico', 3, '30 s'],
+      ]),
+      TR('Treino C', 'Força total e potência', [
+        ['Mobilidade de rotadores interno e externo de quadril', 1, '8 cada lado', 'Aquecimento.'],
+        ['Avanço com rotação torácica', 1, '6 cada lado', 'Aquecimento.'],
+        ['Coordenativo de corrida', 2, '20 s'],
+        ['Skipp com parada', 2, '20 s'],
+        ['Saltos vertical sobre os steps', 3, '5 saltos'],
+        ['Agachamento com salto- barra hexagonal', 3, '5', 'Carga leve e o máximo de velocidade na subida.'],
+        ['Levantamento terra - Barra', 4, '', 'Exercício principal de força.'],
+        ['Afundo com halteres', 3, '8 cada perna'],
+        ['Remada curvada halteres', 3],
+        ['Flexão de cotovelo', 3, '8 a 15'],
+        ['Farmer carry', 3, '30 m'],
+        ['Core Isométrico com 3 direções', 3, '20 s cada direção'],
+      ]),
+    ],
+  },
+];
+// semanas do programa: as fixas (seq) ou, nos programas Nexos, as que o treinador escolher (1 a 52)
+const pgComSemanas = (pg, n) =>
+  pg.semVar ? { ...pg, seq: pg.semVar.gerar(Math.max(1, Math.min(52, n || pg.semVar.pad))) } : pg;
 const PROGRAMAS_F = [
   {
     id: 'pg-glu4',
@@ -628,6 +767,7 @@ const PROGRAMAS_F = [
     treinos: null,
   },
 ];
+PROGRAMAS_F.unshift(...PG_NEXOS);
 const FB_C = TR('Treino C', 'Corpo inteiro', [
   ['Leg press', 3],
   ['Remada baixa no cabo', 3],
@@ -658,11 +798,8 @@ async function aplicarPrograma(pg, alunoId, iniISO, pausar) {
     marcados = (dispDe(m).forca || []).length;
   const dias = marcados >= nT || !pg.diasBase ? escolherDiasF(m, nT) : pg.diasBase;
   const nomes = [...new Set(trs.flatMap((t) => t.itens.map((x) => x[0])))];
-  const { data: exs } = await sb.from('nx_exercicios').select('id,nome,org_id').in('nome', nomes);
-  const idDe = {};
-  (exs || []).forEach((e) => {
-    if (!idDe[e.nome] || e.org_id === S.org.id) idDe[e.nome] = e.id;
-  });
+  const { data: exs } = await sb.from('nx_exercicios').select('id,nome,org_id,fonte,video_url').in('nome', nomes);
+  const idDe = idsPreferindoNexos(exs);
   if (pausar) {
     const { error } = await sb
       .from('nx_treinos')
@@ -727,7 +864,9 @@ async function aplicarPrograma(pg, alunoId, iniISO, pausar) {
   registrarCiclo(alunoId, 'forca', { id: pg.id, nome: pg.nome }, dia(iniISO), fs.length);
   return { dias: dias.slice(0, trs.length), n: trs.length };
 }
-async function programaSheet(pg, alunoPre) {
+async function programaSheet(pg0, alunoPre) {
+  // programa Nexos: o treinador escolhe quantas semanas (1 a 52); o padrão é 12
+  let pg = pgComSemanas(pg0, pg0.semVar && pg0.semVar.pad);
   const ms = await sb
     .from('nx_membros')
     .select(
@@ -750,20 +889,31 @@ async function programaSheet(pg, alunoPre) {
     return isoDia(d);
   })();
   const trs = treinosDoPrograma(pg),
-    fs = cfFases(pg);
+    fs = fasesComLeve(cfFases(pg));
   openSheet(
-    `<p class="eyebrow">Programa · ${CIC_NIV[pg.niv] || ''} · ${fs.length} semanas</p><div class="h2" style="margin-top:4px">${esc(pg.nome)}</div>
+    `<p class="eyebrow">Programa · ${CIC_NIV[pg.niv] || ''} · <span id="pg-n">${fs.length}</span> semanas</p><div class="h2" style="margin-top:4px">${esc(pg.nome)}</div>
     <p class="small muted" style="margin-top:6px">${esc(pg.desc)}</p>
-    ${cfBarra(fs)}
+    <div id="pg-barra">${cfBarra(fs)}</div>
     <div class="stack" style="margin-top:12px">${trs.map((t) => `<details class="card pg-tr"><summary><b>${esc(t.titulo)}</b><span class="small muted"> · ${esc(t.foco)}</span></summary><ol>${t.itens.map(([n, se, r]) => `<li>${esc(n)} <span class="dim">· ${se} séries${r ? ' · ' + esc(r) : ''}</span></li>`).join('')}</ol></details>`).join('')}</div>
     <form id="f-pg" style="margin-top:14px">
       <label class="field"><span>Aluno</span><select class="input" name="aluno" required><option value="">Escolha o aluno</option>${alunos.map((m) => `<option value="${m.user_id}" ${alunoPre === m.user_id ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}</select></label>
+      ${pg0.semVar ? `<label class="field"><span>Quantas semanas (1 a 52)</span><input class="input" name="sem" data-mask="num" data-max="2" inputmode="numeric" value="${fs.length}"></label>` : ''}
       <label class="field"><span>Começa na segunda-feira</span><input class="input" type="date" name="ini" value="${prox}" required></label>
       <label class="ck-check"><input type="checkbox" name="pausar" checked><span>Pausar os treinos de força que o aluno tem hoje (ficam guardados) e usar os do programa</span></label>
       <p class="tiny dim" style="margin:8px 0 12px">Os treinos vão para os dias de força do aluno, a partir da segunda escolhida. As semanas ficam em rascunho até você liberar.</p>
-      <button class="btn block" type="submit">Aplicar ${fs.length} semanas</button></form>`,
+      <button class="btn block" type="submit" id="pg-ok">Aplicar ${fs.length} semanas</button></form>`,
     (r) => {
       const f = r.querySelector('#f-pg');
+      if (f.sem)
+        f.sem.addEventListener('input', () => {
+          const n = Math.max(1, Math.min(52, +f.sem.value || 0));
+          if (!+f.sem.value) return;
+          pg = pgComSemanas(pg0, n);
+          const fs2 = fasesComLeve(cfFases(pg));
+          r.querySelector('#pg-barra').innerHTML = cfBarra(fs2);
+          r.querySelector('#pg-n').textContent = fs2.length;
+          r.querySelector('#pg-ok').textContent = `Aplicar ${fs2.length} semana${fs2.length > 1 ? 's' : ''}`;
+        });
       f.onsubmit = async (e) => {
         e.preventDefault();
         const alunoId = f.aluno.value;
@@ -842,7 +992,7 @@ async function bibliotecaForca({ alunoId = null, aoTreino, aba = 'programas', ci
         `<p class="sec-lbl">${esc(n)}</p><div class="stack">${PROGRAMAS_F.filter((p) => p.cat === k)
           .map(
             (p) =>
-              `<button type="button" class="list-item" data-pg="${p.id}" style="width:100%;text-align:left;color:inherit"><span class="ativ-ic">${I.lib}</span><div class="grow"><b>${esc(p.nome)}</b><div class="small muted">${CIC_NIV[p.niv] || ''} · ${treinosDoPrograma(p).length} treinos por semana · ${p.seq.length} semanas</div></div>${I.chev}</button>`,
+              `<button type="button" class="list-item" data-pg="${p.id}" style="width:100%;text-align:left;color:inherit"><span class="ativ-ic">${I.lib}</span><div class="grow"><b>${esc(p.nome)}</b><div class="small muted">${CIC_NIV[p.niv] || ''} · ${treinosDoPrograma(p).length} treinos por semana · ${p.semVar ? 'de 1 a 52 semanas, você escolhe' : p.seq.length + ' semanas'}</div></div>${I.chev}</button>`,
           )
           .join('')}</div>`,
     ).join('')}`;
@@ -995,11 +1145,8 @@ async function garantirTreinosForca(alunoId, s, inicio) {
   // 4 por semana: A, B, C e o D de prevenção (força pesada + pliometria + prevenção: Llanos-Lagos et al. 2024)
   const base = TREINOS_BASE_F.slice(0, s);
   const nomes = [...new Set(base.flatMap((t) => t.itens.map((x) => x[0])))];
-  const { data: exs } = await sb.from('nx_exercicios').select('id,nome,org_id').in('nome', nomes);
-  const idDe = {};
-  (exs || []).forEach((e) => {
-    if (!idDe[e.nome] || e.org_id === S.org.id) idDe[e.nome] = e.id;
-  });
+  const { data: exs } = await sb.from('nx_exercicios').select('id,nome,org_id,fonte,video_url').in('nome', nomes);
+  const idDe = idsPreferindoNexos(exs);
   const diasDe = base.map(() => []);
   dias.forEach((d, k) => diasDe[k % base.length].push(d));
   const agora = new Date().toISOString();

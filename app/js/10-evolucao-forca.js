@@ -772,7 +772,7 @@ async function viewExecucao(treinoId, preview) {
                 it._presc
                   ? `<span class="pill fase-p"><b>${it._presc.series}</b> séries</span><span class="pill fase-p"><b>${esc(it._presc.reps)}</b> reps</span><span class="pill fase-p">${it._presc.rapido ? '<b>rápido</b>, sem chegar perto da falha' : `sobrando <b>${it._presc.rir}</b>`}</span>`
                   : `${it.series ? `<span class="pill"><b>${it.series}</b> ${it.series == 1 ? 'série' : 'séries'}</span>` : ''}
-              ${tSeg ? `<span class="pill"><b>${tempoTxt(tSeg)}</b> por série</span>` : it.repeticoes ? `<span class="pill"><b>${esc(it.repeticoes)}</b> ${x.tec === 'uni' ? 'reps cada lado' : 'reps'}</span>` : ''}`
+              ${tSeg ? `<span class="pill"><b>${tempoTxt(tSeg)}</b> por série</span>` : it.repeticoes ? `<span class="pill"><b>${esc(it.repeticoes)}</b>${/[a-zà-ú]/i.test(it.repeticoes) ? '' : x.tec === 'uni' ? ' reps cada lado' : ' reps'}</span>` : ''}`
               }
               ${it.carga ? `<span class="pill">prescrita <b>${esc(it.carga)}</b></span>` : ''}
               ${x.cad ? `<span class="pill">cadência <b>${esc(x.cad)}</b></span>` : ''}
