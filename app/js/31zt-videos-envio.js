@@ -490,8 +490,6 @@ async function viewVideosEnvio() {
     try {
       if (trava) await trava.release();
     } catch {}
-    // as capas das listas saem dos vídeos novos, em segundo plano
-    if (typeof exvGerarCapas === 'function') exvGerarCapas({ limite: 40 }).catch(() => {});
     const ok = fila.filter((x) => x.estado === 'ok').length;
     toast(
       ok === fila.length ? 'Vídeos enviados para a biblioteca.' : `${ok} de ${fila.length} enviados.`,
@@ -556,7 +554,7 @@ async function veEnviarUm(it, existente, passo, video) {
   const base = arq === it.file ? 0 : 0.85;
   const url = await enviarMidiaEx(arq, (p) => passo(`Enviando… ${Math.round(p * 100)}%`, base + p * (0.98 - base)));
   passo('Salvando…');
-  const d = { video_url: url, com_audio: false, capa_url: null };
+  const d = { video_url: url, com_audio: false, capa_url: await veCapaNoEnvio(arq, it) };
   let r;
   if (existente) {
     // o vídeo novo substitui a foto da biblioteca externa (as próprias ficam guardadas no storage)
@@ -586,6 +584,36 @@ async function veEnviarUm(it, existente, passo, video) {
       .single();
   }
   if (r.error) throw r.error;
+}
+
+/** capa tirada do vídeo que está no celular, enviada junto (sem baixar o vídeo de volta depois).
+ *  Se o celular não conseguir tirar o quadro, usa a foto pequena feita quando o vídeo foi escolhido. */
+async function veCapaNoEnvio(arq, it) {
+  try {
+    let jpg = null;
+    try {
+      jpg = await exvCapaDoArquivo(arq);
+    } catch {
+      jpg = null;
+    }
+    if (!jpg && arq !== it.file) {
+      try {
+        jpg = await exvCapaDoArquivo(it.file);
+      } catch {
+        jpg = null;
+      }
+    }
+    if (!jpg && it.dig && it.dig.capa) jpg = await (await fetch(it.dig.capa)).blob();
+    if (!jpg) return null;
+    const path = `${S.org.id}/capa-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+    const up = await sb.storage
+      .from('nx-exvideos')
+      .upload(path, jpg, { cacheControl: '31536000', contentType: 'image/jpeg' });
+    if (up.error) return null;
+    return sb.storage.from('nx-exvideos').getPublicUrl(path).data.publicUrl;
+  } catch {
+    return null; // sem capa o vídeo vai assim mesmo; dá para gerar depois pelo botão da biblioteca
+  }
 }
 
 /** tela grande do vídeo: assiste rodando e escolhe onde começa e onde termina */

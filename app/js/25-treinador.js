@@ -3128,8 +3128,12 @@ async function formExercicio(exLista, opts = {}) {
             });
           else Object.assign(d, { video_url: yt, imagens: proprias.length ? [] : daBib });
           if (!d.video_url || midia !== 'video') d.com_audio = false;
-          // vídeo novo pede capa nova (a equipe gera sozinha em segundo plano)
-          if (novo || d.video_url !== ex.video_url) d.capa_url = null;
+          // vídeo novo pede capa nova: sai do arquivo que está no celular, sem baixar o vídeo de volta depois
+          if (novo || d.video_url !== ex.video_url)
+            d.capa_url =
+              midia === 'video' && arqFinal && url && typeof veCapaNoEnvio === 'function'
+                ? await veCapaNoEnvio(arqFinal, { file: arqFinal })
+                : null;
           const r = novo
             ? await sb
                 .from('nx_exercicios')

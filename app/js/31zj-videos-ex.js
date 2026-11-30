@@ -18,11 +18,22 @@ function exvLocal(url) {
     if (!r) {
       const rede = await fetch(url, { cache: 'force-cache' });
       if (!rede.ok) throw new Error('vídeo ' + rede.status);
-      if (c) await c.put(url, rede.clone()).catch(() => {});
-      r = rede;
+      // guarda primeiro e lê da cópia guardada: no iPhone, ler a resposta duplicada (clone) às vezes dava arquivo
+      // vazio, o app desistia e baixava o vídeo de novo da internet
+      if (c) {
+        const guardou = await c.put(url, rede).then(
+          () => true,
+          () => false,
+        );
+        r = guardou ? await c.match(url) : null;
+        if (!r) throw new Error('vídeo não guardou');
+      } else r = rede;
     }
     const b = await r.blob();
-    if (!b.size) throw new Error('vídeo vazio');
+    if (!b.size) {
+      if (c) await c.delete(url).catch(() => {});
+      throw new Error('vídeo vazio');
+    }
     return URL.createObjectURL(b.type && b.type.startsWith('video/') ? b : new Blob([b], { type: 'video/mp4' }));
   })();
   exvMemo.set(url, p);
@@ -126,9 +137,20 @@ if (window.MutationObserver)
     subtree: true,
   });
 
-// capa de cada vídeo: a equipe gera aos poucos, em segundo plano, a partir do vídeo já guardado no aparelho
+// capa de um vídeo da biblioteca: só pelo botão Gerar capas (baixa o vídeo uma vez); os vídeos novos já sobem com capa
 async function exvCapaDe(url) {
-  const local = await exvLocal(url);
+  return exvCapaDoLocal(await exvLocal(url));
+}
+// capa do arquivo escolhido no celular, na hora do envio: não baixa nada da internet
+async function exvCapaDoArquivo(file) {
+  const local = URL.createObjectURL(file);
+  try {
+    return await exvCapaDoLocal(local);
+  } finally {
+    URL.revokeObjectURL(local);
+  }
+}
+async function exvCapaDoLocal(local) {
   const v = document.createElement('video');
   v.muted = true;
   v.playsInline = true;
@@ -167,8 +189,7 @@ async function exvCapaDe(url) {
   return await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.8));
 }
 
-let exvCapasRodou = false,
-  exvCapasRodando = false;
+let exvCapasRodando = false;
 // exercícios com vídeo próprio e ainda sem capa
 const exvSemCapa = (exs) =>
   (exs || []).filter((e) => !e.capa_url && e.video_url && /\/storage\/v1\/object\//.test(e.video_url));
@@ -263,12 +284,5 @@ function exvBotaoCapas(box, exs, aoTerminar) {
     if (aoTerminar) aoTerminar();
   };
 }
-// começa um tempo depois de abrir o app, para não disputar a internet com a tela inicial
-setTimeout(function tentarCapas() {
-  if (typeof S !== 'undefined' && S.org) {
-    if (S.staff && !exvCapasRodou) {
-      exvCapasRodou = true;
-      exvGerarCapas();
-    }
-  } else setTimeout(tentarCapas, 30000);
-}, 45000);
+// Não gera capa sozinha em segundo plano: isso baixava os vídeos inteiros de volta (até 70 MB cada) no celular da
+// equipe a cada abertura do app. Vídeo novo já sobe com capa; os antigos sem capa só pelo botão da biblioteca.
