@@ -1140,8 +1140,8 @@ const buscarAvulsos = (alunoId, de, ate) =>
       (r) => r.data || [],
       () => [],
     );
-// o treino só aparece nos dias fixos a partir da semana em que começa (nada de "não fez" em semanas anteriores)
-const treinoVale = (t, semana) => !semana || !t.inicio || semana >= t.inicio;
+// o treino só aparece nos dias fixos entre a semana em que começa e a em que termina (programa com prazo)
+const treinoVale = (t, semana) => !semana || ((!t.inicio || semana >= t.inicio) && (!t.fim || semana <= t.fim));
 /** onde o treino cai naquela semana: [{ orig: dia fixo, dia: dia daquela semana, avulso }] (0 = segunda) */
 const diasNaSemana = (t, mov, semana, avul) => [
   ...(treinoVale(t, semana) ? t.dias || [] : []).map((d) => {

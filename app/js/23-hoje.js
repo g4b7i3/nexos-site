@@ -1316,7 +1316,7 @@ async function cartaoLiberarProxima(el, ativos) {
       .then(vazio, () => []),
     sb
       .from('nx_treinos')
-      .select('aluno_id,dias,inicio,ativo')
+      .select('aluno_id,dias,inicio,fim,ativo')
       .in('aluno_id', ids)
       .eq('ativo', true)
       .then(vazio, () => []),

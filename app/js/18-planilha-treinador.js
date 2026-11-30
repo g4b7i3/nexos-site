@@ -2198,7 +2198,7 @@ async function viewCorridaPainel(alunoId, box, staff, m, subs, silencioso) {
       comForca
         ? sb
             .from('nx_treinos')
-            .select('id,titulo,dias,inicio')
+            .select('id,titulo,dias,inicio,fim')
             .eq('aluno_id', alunoId)
             .eq('ativo', true)
             .then(

@@ -914,6 +914,10 @@ async function aplicarPrograma(pg, alunoId, iniISO, pausar) {
   }
   const { data: ex } = await sb.from('nx_treinos').select('id').eq('org_id', S.org.id).eq('aluno_id', alunoId);
   const agora = new Date().toISOString();
+  // o treino vale só durante o programa: termina no domingo da última semana
+  const fimD = new Date(`${iniISO}T12:00:00`);
+  fimD.setDate(fimD.getDate() + 7 * (pg.seq || []).length - 1);
+  const fimISO = (pg.seq || []).length ? isoDia(fimD) : null;
   const { data: novos, error } = await sb
     .from('nx_treinos')
     .insert(
@@ -927,6 +931,7 @@ async function aplicarPrograma(pg, alunoId, iniISO, pausar) {
         ordem: (ex || []).length + i,
         dias: dias[i] != null ? [dias[i]] : null,
         inicio: iniISO,
+        fim: fimISO,
         criado_por: S.user.id,
         atualizado_em: agora,
       })),
