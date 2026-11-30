@@ -5319,3 +5319,31 @@ body.sc-cam-on{overflow:hidden}
 
 .b-recado{color:inherit;font-weight:500;display:block;padding:6px 10px;margin-bottom:6px;border-left:3px solid var(--acc);border-radius:6px;background:rgba(127,160,255,.1);font-style:italic;white-space:normal}
 .b-recado b{display:block;font-style:normal;font-size:.72rem;margin-bottom:2px}
+
+/* reações estilo Instagram */
+[data-reac]{-webkit-touch-callout:none;touch-action:manipulation}
+.bubble[data-reac]{position:relative}
+.bubble.com-reac{margin-bottom:16px}
+.reac-row{display:flex;align-items:center;gap:8px}
+.bubble .reac-row{position:absolute;bottom:-14px;left:10px}
+.bubble.me .reac-row{left:auto;right:10px}
+.reac-row.cartao{margin-top:12px;flex-wrap:wrap}
+.reac-bol{display:inline-flex;align-items:center;gap:2px;padding:3px 7px;border-radius:999px;border:1.5px solid var(--line);background:var(--s1);box-shadow:0 2px 8px rgba(0,0,0,.18);font-size:.9rem;line-height:1;cursor:pointer;animation:reacIn .28s cubic-bezier(.2,1.6,.4,1)}
+.reac-bol.minha{border-color:var(--acc)}
+.reac-bol i{font-style:normal;font-size:.72rem;font-weight:800;color:var(--mute);margin:0 3px 0 1px}
+.reac-bt{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--mute);font:700 .8rem var(--f-b);cursor:pointer}
+.reac-bt svg{width:18px;height:18px}
+.reac-bt.on{color:var(--ink);border-color:var(--acc)}
+.reac-flut{position:fixed;z-index:9500}
+.reac-barra{display:flex;gap:4px;padding:6px 8px;border-radius:999px;background:var(--s2);border:1px solid var(--line2);box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.reac-flut .reac-barra{animation:reacIn .22s cubic-bezier(.2,1.4,.4,1)}
+#sheet .reac-barra{justify-content:center;margin:0 auto 14px;width:max-content}
+.reac-barra button{width:48px;height:48px;border-radius:50%;border:0;background:transparent;font-size:1.75rem;line-height:1;cursor:pointer;transition:transform .15s;animation:reacEmoji .32s cubic-bezier(.2,1.6,.4,1) both}
+.reac-barra button:active{transform:scale(1.35)}
+.reac-barra button.on{background:rgba(127,180,255,.22)}
+.reac-foco{transform:scale(1.02);transition:transform .15s}
+.reac-pop{position:fixed;z-index:9600;font-size:72px;pointer-events:none;transform:translate(-50%,-50%) scale(0);animation:reacPop .7s cubic-bezier(.2,1.4,.4,1) forwards;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
+@keyframes reacIn{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes reacEmoji{from{transform:translateY(10px) scale(.3);opacity:0}to{transform:none;opacity:1}}
+@keyframes reacPop{0%{transform:translate(-50%,-50%) scale(0);opacity:1}35%{transform:translate(-50%,-50%) scale(1.25)}60%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(-50%,-90%) scale(1.05);opacity:0}}
+@media (prefers-reduced-motion:reduce){.reac-bol,.reac-barra,.reac-barra button,.reac-pop{animation:none}}

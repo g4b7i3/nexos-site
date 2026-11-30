@@ -207,7 +207,7 @@ async function viewConversa(alunoId, box, staff, sessaoId) {
               ult = d;
               const meu = ladoMeu(m);
               const autor = porId[m.autor_id];
-              const bolha = `<div class="bubble ${meu ? 'me' : ''}" data-msg="${m.id}">${autor && (!meu || m.autor_id !== S.user.id) && !(staff && m.autor_id === alunoId) ? `<span class="b-autor">${esc(firstName(autor.nome))}</span>` : ''}${m.nx_sessoes ? `<span class="b-ref">Sobre: ${esc(m.nx_sessoes.treino_titulo || 'treino')} · ${fmtData(m.nx_sessoes.iniciado_em)}</span>` : ''}${m.recado_txt ? `<span class="b-ref b-recado"><b>${staff ? 'Respondeu ao seu recado' : 'Você respondeu ao recado do seu treinador'}</b>“${esc(m.recado_txt.length > 160 ? m.recado_txt.slice(0, 159) + '…' : m.recado_txt)}”</span>` : ''}${m.audio_path ? `<div class="b-audio" data-audio="${esc(m.audio_path)}"><audio controls preload="none"></audio></div>` : `<p>${esc(m.texto)}</p>`}<span class="b-meta">${fmtHora(m.criado_em)}${meu && m.lida ? ' · lida' : ''}</span></div>`;
+              const bolha = `<div class="bubble ${meu ? 'me' : ''}" data-msg="${m.id}" data-reac="msg:${m.id}">${autor && (!meu || m.autor_id !== S.user.id) && !(staff && m.autor_id === alunoId) ? `<span class="b-autor">${esc(firstName(autor.nome))}</span>` : ''}${m.nx_sessoes ? `<span class="b-ref">Sobre: ${esc(m.nx_sessoes.treino_titulo || 'treino')} · ${fmtData(m.nx_sessoes.iniciado_em)}</span>` : ''}${m.recado_txt ? `<span class="b-ref b-recado"><b>${staff ? 'Respondeu ao seu recado' : 'Você respondeu ao recado do seu treinador'}</b>“${esc(m.recado_txt.length > 160 ? m.recado_txt.slice(0, 159) + '…' : m.recado_txt)}”</span>` : ''}${m.audio_path ? `<div class="b-audio" data-audio="${esc(m.audio_path)}"><audio controls preload="none"></audio></div>` : `<p>${esc(m.texto)}</p>`}<span class="b-meta">${fmtHora(m.criado_em)}${meu && m.lida ? ' · lida' : ''}</span></div>`;
               return sep + (!meu && autor ? `<div class="b-linha">${fotoHTML(autor, 'sm')}${bolha}</div>` : bolha);
             })
             .join('')
@@ -269,7 +269,7 @@ async function viewConversa(alunoId, box, staff, sessaoId) {
       navigator.vibrate && navigator.vibrate(15);
     } catch {}
     openSheet(
-      `<div class="msg-prev">${m.audio_path ? 'Mensagem de áudio' : esc(m.texto.length > 160 ? m.texto.slice(0, 159) + '…' : m.texto)}</div>
+      `${reacBarraHTML('msg:' + m.id)}<div class="msg-prev">${m.audio_path ? 'Mensagem de áudio' : esc(m.texto.length > 160 ? m.texto.slice(0, 159) + '…' : m.texto)}</div>
       <div class="stack" style="margin-top:16px">
         <button class="list-item msg-ac" id="mc-copiar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><b>Copiar</b></button>
         ${

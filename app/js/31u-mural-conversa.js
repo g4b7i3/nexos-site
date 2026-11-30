@@ -280,7 +280,7 @@ async function abrirConversaTreino(ref, alunoId, titulo) {
           ? ms
               .map((m) => {
                 const meu = m.autor_id === S.user.id;
-                return `<div class="bubble ${meu ? 'me' : ''}">${meu ? '' : `<span class="b-autor">${esc(firstName(nomeDe(m.autor_id)))}</span>`}<p>${esc(m.texto)}</p><span class="b-meta">${fmtDia(m.criado_em)} · ${fmtHora(m.criado_em)}</span></div>`;
+                return `<div class="bubble ${meu ? 'me' : ''}" data-reac="tmsg:${m.id}">${meu ? '' : `<span class="b-autor">${esc(firstName(nomeDe(m.autor_id)))}</span>`}<p>${esc(m.texto)}</p><span class="b-meta">${fmtDia(m.criado_em)} · ${fmtHora(m.criado_em)}</span></div>`;
               })
               .join('')
           : `<p class="small muted">${S.staff ? 'Nenhuma mensagem neste treino ainda.' : 'Nenhuma mensagem ainda. Ficou com dúvida ou quer contar como foi? Escreva aqui.'}</p>`;

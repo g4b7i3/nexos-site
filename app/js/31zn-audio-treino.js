@@ -38,7 +38,7 @@ function taPlayerHTML(a, url, equipe) {
   const meu = S.staff;
   const novo = !S.staff && !a.ouvido_em;
   const ondas = taOndas(a);
-  return `<div class="ta-card${novo ? ' novo' : ''}" data-ta-id="${a.id}">
+  return `<div class="ta-card${novo ? ' novo' : ''}" data-ta-id="${a.id}" data-reac="audio:${a.id}">
     <div class="ta-top">
       <span class="ta-av">${typeof fotoHTML === 'function' ? fotoHTML(autor) : ''}<i>${TA_IC}</i></span>
       <div class="grow" style="min-width:0"><b>${S.staff ? 'Áudio para o aluno' : 'Áudio do seu treinador'}</b>
