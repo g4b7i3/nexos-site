@@ -54,9 +54,11 @@ const gpsSalvo = () => {
 // passos do treino em ordem, com o número da repetição (ex.: Tiro 3 de 6)
 function gpsPassos(p, perfil) {
   const out = [];
+  let nKm = 0;
   const add = (s, rep, nrep) => {
     const alvo = s.med === 'min' ? { t: s.v * 60 } : { d: s.med === 'km' ? s.v * 1000 : s.v };
-    const [a, b] = (perfil && perfil.pse) || alvoLivre(s) ? [null, null] : faixaZona(s.z, perfil);
+    if (temPc(s) && !nrep) alvo.kmN = s.med === 'km' && s.v === 1 ? ++nKm : 'Final'; // plano km por km: o passo se chama Km 1, Km 2...
+    const [a, b] = (perfil && perfil.pse && !temPc(s)) || alvoLivre(s) ? [null, null] : faixaPasso(s, perfil);
     out.push({ k: s.k, z: s.z, med: s.med, v: s.v, rep, nrep, ...alvo, pa: a, pb: b });
   };
   (estruturaDe(p) || []).forEach((s) => {
@@ -67,6 +69,7 @@ function gpsPassos(p, perfil) {
   return out;
 }
 const gpsNomePasso = (s, curto) => {
+  if (s.kmN) return s.kmN === 'Final' ? 'Final' : `Km ${s.kmN}`;
   const n = s.k === 'co' ? (s.nrep ? 'Tiro' : 'Corrida') : PASSOS[s.k] || 'Corrida';
   return s.nrep && !curto ? `${n} ${s.rep} de ${s.nrep}` : n;
 };

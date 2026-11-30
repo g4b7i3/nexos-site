@@ -3322,6 +3322,72 @@ const treinosAbas = (k) =>
   ]
     .map(([x, l, h]) => `<a class="${k === x ? 'on' : ''}" href="${h}">${l}</a>`)
     .join('')}</div>`;
+// plano de prova km por km salvo em "Meus": um passo por quilômetro, cada um com o seu ritmo
+function novoPlanoKmPorKm(perfil, depois) {
+  openSheet(
+    `<p class="eyebrow">Biblioteca · Meus</p><div class="h2" style="margin-top:4px">Plano de prova km por km</div>
+    <p class="small muted" style="margin-top:6px">Cria um quilômetro por passo, com o ritmo de cada um. Com o ritmo do último km diferente, o ritmo muda aos poucos de um km para o outro. Na planilha do aluno, você ajusta cada km.</p>
+    <label class="field" style="margin-top:12px"><span>Nome</span><input class="input" id="kp-nome" placeholder="Ex.: Meia maratona em 1h55"></label>
+    <div class="kpk-dist">${[
+      ['5', '5 km'],
+      ['10', '10 km'],
+      ['21.1', '21,1 km'],
+      ['42.2', '42,2 km'],
+    ]
+      .map(([v, l]) => `<button type="button" class="chip" data-kpkd="${v}">${l}</button>`)
+      .join('')}</div>
+    <div class="grid3" style="margin-top:8px"><label class="field"><span>Distância (km)</span><input class="input" id="kp-d" inputmode="decimal" placeholder="21,1"></label><label class="field"><span>Ritmo do 1º km</span><input class="input" id="kp-a" inputmode="decimal" maxlength="5" placeholder="5:40"></label><label class="field"><span>Ritmo do último (opcional)</span><input class="input" id="kp-b" inputmode="decimal" maxlength="5" placeholder="5:20"></label></div>
+    <p class="small" id="kp-prev" style="margin-top:4px"></p>
+    <label class="ck-check" style="margin-top:8px"><input type="checkbox" id="kp-aq" checked><span>Com aquecimento de 10 min antes da largada</span></label>
+    <button class="btn block" id="kp-salvar" style="margin-top:14px">Salvar em Meus ${I.check}</button>`,
+    (r) => {
+      const ler = () => {
+        const dist = num(r.querySelector('#kp-d').value),
+          pa = lerPace(r.querySelector('#kp-a').value),
+          bt = r.querySelector('#kp-b').value.trim(),
+          pb = bt ? lerPace(bt) : pa;
+        return { dist, pa, pb };
+      };
+      const prev = () => {
+        const { dist, pa, pb } = ler();
+        const el = r.querySelector('#kp-prev');
+        if (!(dist > 0) || !pa || !pb) return (el.textContent = '');
+        const est = passosKmPorKm(dist, pa, pb, perfil);
+        const seg = est.reduce((a, x) => a + (x.med === 'km' ? x.v : x.v / 1000) * x.pc, 0);
+        el.innerHTML = `Tempo final previsto <b>${tempoAsp(seg)}</b> · ${est.length} parciais`;
+      };
+      r.querySelector('.kpk-dist').onclick = (e) => {
+        const b = e.target.closest('[data-kpkd]');
+        if (!b) return;
+        r.querySelector('#kp-d').value = b.dataset.kpkd.replace('.', ',');
+        prev();
+      };
+      ['#kp-d', '#kp-a', '#kp-b'].forEach((q) => r.querySelector(q).addEventListener('input', prev));
+      r.querySelector('#kp-salvar').onclick = async (e) => {
+        const { dist, pa, pb } = ler();
+        if (!(dist > 0 && dist <= 100)) return toast('Informe a distância em km.', true);
+        if (!pa || !pb) return toast('Escreva o ritmo como 5:40.', true);
+        const estrutura = [
+          ...(r.querySelector('#kp-aq').checked ? [passo('aq', 10, 'min', 'leve')] : []),
+          ...passosKmPorKm(dist, pa, pb, perfil),
+        ];
+        const nome = r.querySelector('#kp-nome').value.trim() || `Prova ${f1(dist)} km · km por km`;
+        const b = e.currentTarget;
+        b.disabled = true;
+        const { error } = await sb
+          .from('nx_modelos_corrida')
+          .insert({ org_id: S.org.id, nome, tipo: 'prova', estrutura, criado_por: S.user.id });
+        if (error) {
+          b.disabled = false;
+          return toast('Não foi possível salvar.', true);
+        }
+        closeSheet();
+        toast(`“${nome}” salvo em Meus.`);
+        depois && depois();
+      };
+    },
+  );
+}
 async function staffTreinos(aba) {
   if (aba !== 'corrida') return staffBiblioteca('modelos');
   loading();
@@ -3357,6 +3423,7 @@ async function staffTreinos(aba) {
       <a class="card tap cic-cta" href="#/treinos/ciclos" style="color:inherit"><span class="ativ-ic">${I.cal}</span><div class="grow"><b>Ciclos prontos</b><div class="small muted">Do zero aos 5 km, 10 km, meia, maratona, ultra e blocos (base, limiar norueguês, VO₂, polimento). Aplica todas as semanas de uma vez na planilha do aluno, sem liberar.</div></div>${I.chev}</a>
       <div class="niv-tabs" id="niv-tabs">${[...NIVEIS_CORR, ['todos', 'Todos'], ['meus', 'Meus']].map(([k, l]) => `<button type="button" class="${sel === k ? 'on' : ''}" data-niv="${k}"><b>${l}</b><span>${cont(k)} treinos</span></button>`).join('')}</div>
       ${GUIA_NIV[sel] ? `<div class="card guia-niv"><span class="eyebrow">Como montar a semana · ${nomeNiv[sel]}</span><ul>${GUIA_NIV[sel].map((t) => `<li>${t}</li>`).join('')}</ul></div>` : ''}
+      ${sel === 'meus' ? `<button type="button" class="card tap cic-cta" id="novo-kpk" style="margin-top:16px;width:100%;text-align:left;color:inherit"><span class="ativ-ic">${I.flag || I.plus}</span><div class="grow"><b>Novo plano de prova km por km</b><div class="small muted">Meia, maratona ou outra distância, com o ritmo de cada quilômetro. Depois é só aplicar no dia da prova e ajustar km a km.</div></div>${I.chev}</button>` : ''}
       ${
         sel === 'meus'
           ? org.length
@@ -3380,6 +3447,7 @@ async function staffTreinos(aba) {
   };
   desenhar();
   $app.onclick = async (e) => {
+    if (e.target.closest('#novo-kpk')) return novoPlanoKmPorKm(perfil, () => staffTreinos('corrida'));
     const d = e.target.closest('[data-delmc]');
     if (!d) return;
     if (!confirm('Excluir este modelo de corrida?')) return;

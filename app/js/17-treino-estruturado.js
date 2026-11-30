@@ -784,7 +784,7 @@ function achatar(estrutura, perfil) {
   const add = (s, rep) => {
     // descanso parado: só tempo, sem distância
     if (s.k === 'dp' || s.k === 'es') return out.push({ ...s, metros: 0, seg: s.med === 'min' ? s.v * 60 : 0, rep });
-    const pace = s.k === 'ca' ? 600 : paceZona(s.z, perfil);
+    const pace = s.k === 'ca' ? 600 : temPc(s) ? s.pc : paceZona(s.z, perfil);
     const m = s.med === 'km' ? s.v * 1000 : s.med === 'm' ? s.v : ((s.v * 60) / pace) * 1000;
     const seg = s.med === 'min' ? s.v * 60 : (m / 1000) * pace;
     out.push({ ...s, metros: m, seg, rep });
@@ -808,6 +808,52 @@ function faixaZona(z, perfil) {
   const c = paceZona(z, perfil);
   return [c * 0.96, c * 1.04];
 }
+/* kmporkm:puro:inicio — testado em scripts/testes/kmporkm.test.js */
+/* ---------- ritmo próprio do passo (plano de prova km por km) ----------
+   Um passo pode ter s.pc (segundos por km): ritmo-alvo fixo, no lugar da faixa da zona. A zona continua no passo
+   só para a cor e o perfil de intensidade (escolhida pelo ritmo mais próximo). */
+const temPc = (s) => !!(s && s.pc > 0);
+function faixaPasso(s, perfil) {
+  return temPc(s) ? [s.pc - 3, s.pc + 3] : faixaZona(s && s.z, perfil);
+}
+function zonaDoRitmo(pc, perfil) {
+  let melhor = 'leve',
+    dif = 1e9;
+  ['leve', 'maratona', 'limiar', 'intervalado', 'tiros'].forEach((z) => {
+    const d = Math.abs(paceZona(z, perfil) - pc);
+    if (d < dif) {
+      dif = d;
+      melhor = z;
+    }
+  });
+  return melhor;
+}
+// "5:40", "5'40" ou "5.40" → segundos por km (entre 2:30 e 15:00)
+function lerPace(txt) {
+  const m = String(txt || '')
+    .trim()
+    .match(/^(\d{1,2})\s*[:'.,]\s*(\d{1,2})/);
+  if (!m) return 0;
+  const sg = +m[1] * 60 + +m[2];
+  return sg >= 150 && sg <= 900 ? sg : 0;
+}
+const paceCurto = (sg) => fmtPace(sg).replace('/km', '');
+// plano de prova km por km: um passo de 1 km por quilômetro, a sobra no fim (21,1 km → 21 × 1 km + 100 m).
+// Com ritmo final diferente do inicial, o ritmo muda aos poucos de um km para o outro (progressivo).
+function passosKmPorKm(distKm, paceIni, paceFim, perfil) {
+  const n = Math.floor(distKm + 1e-6),
+    sobra = Math.round((distKm - n) * 1000);
+  const tot = n + (sobra > 0 ? 1 : 0);
+  const fim = paceFim || paceIni;
+  const out = [];
+  for (let i = 0; i < tot; i++) {
+    const pc = Math.round(tot > 1 ? paceIni + ((fim - paceIni) * i) / (tot - 1) : paceIni);
+    const ult = i === n;
+    out.push({ ...passo('co', ult ? sobra : 1, ult ? 'm' : 'km', zonaDoRitmo(pc, perfil)), pc });
+  }
+  return out;
+}
+/* kmporkm:puro:fim */
 const kmTxt = (km) =>
   km < 1 ? `${Math.round(km * 100) * 10} m` : `${(Math.round(km * 10) / 10).toString().replace('.', ',')} km`;
 const faixaKmTxt = (a, b) => {
@@ -827,7 +873,7 @@ const faixaDurTxt = (a, b) => {
 };
 /** estimativa de um passo: por tempo → distância; por distância → tempo (pela faixa de pace do aluno) */
 function estimaPasso(s, perfil) {
-  const [a, b] = faixaZona(s.z, perfil);
+  const [a, b] = faixaPasso(s, perfil);
   if (s.med === 'min') {
     const seg = s.v * 60;
     return { tipo: 'dist', txt: faixaKmTxt(seg / b, seg / a) };
@@ -842,7 +888,7 @@ function estimaTotal(estrutura, perfil) {
     t0 = 0,
     t1 = 0;
   const add = (s, n = 1) => {
-    const [a, b] = faixaZona(s.z, perfil);
+    const [a, b] = faixaPasso(s, perfil);
     // estação: só tempo, sem distância de corrida
     if (s.k === 'es') {
       const seg = s.med === 'min' ? s.v * 60 * n : 0;
@@ -903,6 +949,10 @@ function linhasTreino(estrutura, perfil) {
     const z = ZONAS_INFO[s.z] || ZONAS_INFO.leve;
     if (alvoLivre(s))
       return `${verboOn ? `<b>${verbo[s.k]}</b> ` : ''}${s.med === 'min' ? `${String(s.v).replace('.', ',')} min` : medTxt(s)} <span class="lt-est">${alvoLivre(s)}</span>`;
+    if (temPc(s)) {
+      const seg = s.med === 'min' ? s.v * 60 : (s.med === 'km' ? s.v : s.v / 1000) * s.pc;
+      return `${verboOn ? `<b>${verbo[s.k] || 'Correr'}</b> ` : ''}${s.med === 'min' ? `${String(s.v).replace('.', ',')} min` : medTxt(s)} a <b>${fmtPace(s.pc)}</b> <span class="lt-est">${s.med === 'min' ? `cerca de ${kmTxt(seg / s.pc)}` : `em ${tempoAsp(seg)}`}</span>`;
+    }
     if (perfil && perfil.pse)
       return `${verboOn ? `<b>${verbo[s.k] || 'Correr'}</b> ` : ''}${s.med === 'min' ? `${String(s.v).replace('.', ',')} min` : medTxt(s)} em <b>${z.z}</b> · ${z.d} (${pseTxt(s.z)}) <span class="lt-est">sem olhar o ritmo: siga a sensação</span>`;
     const [a, b] = faixaZona(s.z, perfil);
@@ -914,11 +964,16 @@ function linhasTreino(estrutura, perfil) {
         : `completar entre ${tempoAsp(s.med === 'km' ? s.v * a : (s.v / 1000) * a)} e ${tempoAsp(s.med === 'km' ? s.v * b : (s.v / 1000) * b)}`;
     return `${verboOn ? `<b>${verbo[s.k] || 'Correr'}</b> ` : ''}${qto} em <b>${z.z}</b> · ${z.d} (${paceAsp(a, b)}) <span class="lt-est">${fim}</span>`;
   };
+  let nKm = 0;
   return (estrutura || [])
     .map((s) =>
       s.k === 'rep'
         ? `<li><b>Repetir ${s.n}×:</b><ul>${(s.passos || []).map((p) => `<li>${frase(p)}</li>`).join('')}</ul></li>`
-        : `<li>${frase(s)}</li>`,
+        : temPc(s)
+          ? s.med === 'km' && s.v === 1
+            ? `<li><b>Km ${++nKm}</b> a <b>${fmtPace(s.pc)}</b> <span class="lt-est">em ${tempoAsp(s.pc)}</span></li>`
+            : `<li><b>Final</b> ${frase(s, false)}</li>`
+          : `<li>${frase(s)}</li>`,
     )
     .join('');
 }
@@ -926,7 +981,7 @@ function estimaTotalSeg(estrutura, perfil) {
   let t0 = 0,
     t1 = 0;
   const add = (s, n = 1) => {
-    const [a, b] = faixaZona(s.z, perfil);
+    const [a, b] = faixaPasso(s, perfil);
     if (s.k === 'es' && s.med !== 'min') return;
     if (s.med === 'min') {
       t0 += s.v * 60 * n;
@@ -962,13 +1017,39 @@ const medTxt = (s) =>
       ? `${s.v} m`
       : `${String(s.v).replace('.', ',')} min`;
 function descreverEstrutura(estrutura, perfil) {
+  // plano km por km: em vez de listar cada quilômetro, resume a distância e os ritmos
+  const kms = (estrutura || []).filter(temPc);
+  if (kms.length > 3) {
+    const km = kms.reduce((a, s) => a + (s.med === 'km' ? s.v : s.med === 'm' ? s.v / 1000 : 0), 0);
+    const pcs = kms.map((s) => s.pc),
+      lo = Math.min(...pcs),
+      hi = Math.max(...pcs);
+    const resto = (estrutura || []).filter((s) => !temPc(s));
+    return `${
+      resto.length
+        ? descreverEstrutura(
+            resto.filter((s) => s.k === 'aq'),
+            perfil,
+          )
+        : ''
+    }${resto.some((s) => s.k === 'aq') ? ' · ' : ''}Km por km: ${kmTxt(km)} ${lo === hi ? `a ${paceCurto(lo)}` : pcs[0] !== pcs[pcs.length - 1] ? `de ${paceCurto(pcs[0])} a ${paceCurto(pcs[pcs.length - 1])}` : `com ritmos entre ${paceCurto(lo)} e ${paceCurto(hi)}`}${
+      resto.some((s) => s.k === 'dq')
+        ? ' · ' +
+          descreverEstrutura(
+            resto.filter((s) => s.k === 'dq'),
+            perfil,
+          )
+        : ''
+    }`;
+  }
   const zt = (p) => {
+    if (temPc(p)) return `a ${paceCurto(p.pc)}`;
     if (alvoLivre(p)) return `(${alvoLivre(p)})`;
     const z = ZONAS_INFO[p.z] || ZONAS_INFO.leve;
     return `${z.z}${perfil ? ' (' + paceZonaTxt(p.z, perfil).replace('/km', '') + ')' : ''}`;
   };
   const est = (p) =>
-    perfil && !perfil.pse && p.med === 'min' && !alvoLivre(p) ? ` ≈${estimaPasso(p, perfil).txt}` : '';
+    perfil && !perfil.pse && p.med === 'min' && !alvoLivre(p) && !temPc(p) ? ` ≈${estimaPasso(p, perfil).txt}` : '';
   return (estrutura || [])
     .map((s) =>
       s.k === 'rep'

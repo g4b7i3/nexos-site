@@ -5448,3 +5448,10 @@ html[data-tema="claro"] .est-pt-on{stroke:#fff}
 .conv-tr.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc,#fff)}
 .conv-tr.on small{color:inherit;opacity:.8}
 .conv-tr .cv-n{position:absolute;top:-4px;right:-2px}
+/* plano de prova km por km: ritmo próprio no passo */
+.pc-campo{display:flex;align-items:center;gap:6px;min-width:0}
+.pc-campo .pcin{min-width:0;font-variant-numeric:tabular-nums;font-weight:700}
+.pc-campo span{font-size:.8rem;color:var(--mute)}
+@media(max-width:560px){.passo .pc-campo{grid-column:2/4}}
+.kpk{margin-top:12px;border:1px solid var(--line2)}
+.kpk-dist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}

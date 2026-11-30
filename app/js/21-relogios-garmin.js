@@ -107,7 +107,7 @@ function garminItem(p, perfil) {
   };
   const conv = (s, emSerie) => {
     const zi = ZONAS_INFO[s.z] || ZONAS_INFO.leve;
-    const [pmin, pmax] = (perfil && perfil.pse) || alvoLivre(s) ? [null, null] : faixaZona(s.z, perfil); // todo passo leva a faixa de pace como alvo (no modo adaptação, sem alvo)
+    const [pmin, pmax] = (perfil && perfil.pse && !temPc(s)) || alvoLivre(s) ? [null, null] : faixaPasso(s, perfil); // todo passo leva a faixa de pace como alvo (no modo adaptação, sem alvo)
     return {
       int: s.k === 'co' && !emSerie ? 'ACTIVE' : INT[s.k] || 'ACTIVE',
       dur: s.med === 'min' ? 'TIME' : 'DISTANCE',
@@ -116,9 +116,11 @@ function garminItem(p, perfil) {
       pmax: pmax && Math.round(pmax),
       nota: alvoLivre(s)
         ? `${PASSOS[s.k]} · ${alvoLivre(s)}`
-        : pmin
-          ? `${zi.z} ${zi.d} · ${fmtPace(pmin).replace('/km', '')}–${fmtPace(pmax)}`
-          : `${zi.z} ${zi.d} · ${pseTxt(s.z, true)}`.slice(0, 100),
+        : temPc(s)
+          ? `Ritmo ${fmtPace(s.pc)}`
+          : pmin
+            ? `${zi.z} ${zi.d} · ${fmtPace(pmin).replace('/km', '')}–${fmtPace(pmax)}`
+            : `${zi.z} ${zi.d} · ${pseTxt(s.z, true)}`.slice(0, 100),
     };
   };
   const tot = estimaTotal(est, perfil);
@@ -135,6 +137,7 @@ function garminItem(p, perfil) {
   };
   const linhaPasso = (x) => {
     if (alvoLivre(x)) return `${NOMES[x.k]} ${medTxt(x)} · ${alvoLivre(x)}`;
+    if (temPc(x)) return `${NOMES[x.k] || 'Corrida'} ${medTxt(x)} · ritmo ${fmtPace(x.pc)}`;
     const zi = ZONAS_INFO[x.z] || ZONAS_INFO.leve;
     const [a, b] = perfil && perfil.pse ? [null, null] : faixaZona(x.z, perfil);
     return `${NOMES[x.k] || 'Corrida'} ${medTxt(x)} · ${zi.z} ${zi.d}${a && b ? ` (${fmtPace(a).replace('/km', '')}–${fmtPace(b)})` : perfil && perfil.pse ? ` (${pseTxt(x.z, true)})` : ''}`;
