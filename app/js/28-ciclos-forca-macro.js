@@ -530,19 +530,20 @@ const semanasHipertrofia = (n) =>
     if (j % 4 === 3 || (n >= 6 && i === n - 1)) return 'L';
     return Math.floor(j / 4) % 3 === 2 ? 'F' : 'H';
   }).join('');
+// base: a corrida ainda é leve, então a força é pesada (Rønnestad & Mujika 2014; Blagrove et al. 2018).
+// 2 semanas de adaptação, depois força como fase principal; do 3º bloco em diante, 1 semana de potência por bloco
 const semanasBaseCorrida = (n) =>
   Array.from({ length: n }, (_, i) => {
     if (i % 4 === 3 || (n >= 6 && i === n - 1)) return 'L';
-    const meso = Math.floor(i / 4);
-    if (meso === 0) return 'R';
-    return meso % 2 === 1 ? 'F' : i % 4 === 2 ? 'P' : 'F';
+    if (n >= 6 && i < 2) return 'R';
+    return Math.floor(i / 4) >= 2 && i % 4 === 2 ? 'P' : 'F';
   }).join('');
 const PG_NEXOS = [
   {
     id: 'pg-hip-nexos',
     cat: 'nexos',
     niv: 'int',
-    nome: 'Hipertrofia Nexos',
+    nome: 'Treinamento Nexos Hipertrofia',
     semVar: { pad: 12, gerar: semanasHipertrofia },
     diasBase: [0, 1, 3, 4],
     desc: '4 treinos por semana, todos com os vídeos da equipe Nexos: dois de inferiores (quadríceps e glúteo, posteriores e glúteo) e dois de superiores. Você escolhe quantas semanas aplicar, de 1 a 52. Começa com 2 semanas de adaptação, segue em blocos de 3 semanas de carga e 1 leve, com um bloco de força a cada três para continuar ganhando carga.',
@@ -588,10 +589,10 @@ const PG_NEXOS = [
     id: 'pg-base-nexos',
     cat: 'nexos',
     niv: 'int',
-    nome: 'Base de Corrida Nexos',
+    nome: 'Treinamento Nexos Base',
     semVar: { pad: 12, gerar: semanasBaseCorrida },
     diasBase: [0, 2, 4],
-    desc: '3 treinos por semana com o essencial para o corredor, todos com os vídeos da equipe Nexos: mobilidade, educativos de corrida, pliometria, força de pernas e glúteo, estabilidade unilateral, desaceleração e core. Você escolhe quantas semanas aplicar, de 1 a 52, para usar só no período de base. Começa por resistência, passa a força e depois força com potência, com semana leve a cada 4. Faça em dias sem treino forte de corrida ou com pelo menos 6 h de intervalo.',
+    desc: '3 treinos por semana com o essencial para o corredor, todos com os vídeos da equipe Nexos: mobilidade, educativos de corrida, pliometria, força de pernas e glúteo, estabilidade unilateral, desaceleração e core. Você escolhe quantas semanas aplicar, de 1 a 52, para usar só no período de base. Como a corrida da base é leve, a força é pesada: 2 semanas de adaptação e depois força como fase principal, com potência a partir do 3º bloco e semana leve a cada 4. Faça em dias sem treino forte de corrida ou com pelo menos 6 h de intervalo.',
     treinos: [
       TR('Treino A', 'Força de pernas e pliometria', [
         ['Mobilidade de tornozelo', 1, '10 cada lado', 'Aquecimento.'],
@@ -635,6 +636,108 @@ const PG_NEXOS = [
         ['Flexão de cotovelo', 3, '8 a 15'],
         ['Farmer carry', 3, '30 m'],
         ['Core Isométrico com 3 direções', 3, '20 s cada direção'],
+      ]),
+    ],
+  },
+
+  {
+    id: 'pg-base-casa',
+    cat: 'nexos',
+    niv: 'int',
+    nome: 'Treinamento Nexos Base em Casa',
+    semVar: { pad: 12, gerar: semanasBaseCorrida },
+    diasBase: [0, 2, 4],
+    desc: 'Para o corredor que treina em casa com barra, anilhas, halteres e um degrau ou banco. 3 treinos por semana, todos com os vídeos da equipe Nexos: mobilidade, educativos, pliometria, força pesada com barra, estabilidade, desaceleração e core. Como a corrida da base é leve, a força é pesada: 2 semanas de adaptação, depois força como fase principal e potência a partir do 3º bloco, com semana leve a cada 4. Você escolhe de 1 a 52 semanas.',
+    treinos: [
+      TR('Treino A', 'Força de pernas e pliometria', [
+        ['Mobilidade de tornozelo', 1, '10 cada lado', 'Aquecimento.'],
+        ['Mobilidade de quadril 90/90', 1, '8 cada lado', 'Aquecimento.'],
+        ['Skipp baixo', 2, '20 s'],
+        ['Skipp alto', 2, '20 s'],
+        ['Saltito', 2, '20 s'],
+        ['Salto horizontal', 3, '5 saltos', 'Aterrisse macio e segure 2 segundos antes do próximo.'],
+        ['Salto pliometrico', 3, '6 saltos', 'Contato com o chão o mais curto possível.'],
+        ['Agachamento livre - barra', 4, '', 'Exercício principal: carga pesada, subida rápida e descida controlada.'],
+        ['Agachamento búlgaro com barra', 3, '', 'Repetições de cada perna.'],
+        ['Elevação pélvica barra', 3],
+        ['Prancha trocando peso', 3, '30 s'],
+      ]),
+      TR('Treino B', 'Estabilidade, desaceleração e core', [
+        ['Livro aberto', 1, '8 cada lado', 'Aquecimento.'],
+        ['Mobilidade de flexão de quadril', 1, '8 cada lado', 'Aquecimento.'],
+        ['Skipp médio', 2, '20 s'],
+        ['Skipp com pé atrás', 2, '20 s'],
+        ['Soldadinho', 2, '20 s'],
+        ['Salto unilateral alternado', 3, '6 cada perna'],
+        ['Desaceleração com base de afundo', 3, '5 cada perna', 'Freie firme e segure a posição.'],
+        ['Desaceleração lateral', 3, '5 cada lado'],
+        ['Subida no step unilateral barra', 3, '', 'Repetições de cada perna.'],
+        ['Stiff unilateral com halter', 3, '8 cada perna'],
+        ['Proprioceptivo de tornozelo', 3, '30 s cada perna'],
+        ['Conchinha', 2, '15 cada lado'],
+        ['Prancha lateral com apoio de joelho', 3, '20 a 30 s cada lado'],
+        ['Superman', 3, '12'],
+      ]),
+      TR('Treino C', 'Força total e potência', [
+        ['Mobilidade de rotadores interno e externo de quadril deitado', 1, '8 cada lado', 'Aquecimento.'],
+        ['Avanço com rotação torácica', 1, '6 cada lado', 'Aquecimento.'],
+        ['Coordenativo de corrida', 2, '20 s'],
+        ['Skipp com parada', 2, '20 s'],
+        ['Aceleração lateral', 3, '5 cada lado'],
+        ['Pistol com aceleração', 3, '5 cada perna'],
+        ['Levantamento terra - Barra', 4, '', 'Exercício principal: carga pesada, costas neutras.'],
+        ['Passada com barra', 3, '', 'Repetições de cada perna.'],
+        ['Remada curvada barra', 3],
+        ['Push press halteres', 3, '5 a 8', 'Explosivo na subida.'],
+        ['Farmer carry', 3, '30 m'],
+        ['Paravertebral isométrico', 3, '30 s'],
+      ]),
+    ],
+  },
+  {
+    id: 'pg-hip-casa',
+    cat: 'nexos',
+    niv: 'int',
+    nome: 'Treinamento Nexos Hipertrofia em Casa',
+    semVar: { pad: 12, gerar: semanasHipertrofia },
+    diasBase: [0, 1, 3, 4],
+    desc: 'Hipertrofia para quem treina em casa com barra, anilhas, halteres e um degrau ou banco. 4 treinos por semana, todos com os vídeos da equipe Nexos: dois de inferiores e dois de superiores e core. Os exercícios principais com barra seguem a fase da semana; os de peso do corpo têm repetições fixas. Você escolhe de 1 a 52 semanas: 2 de adaptação, blocos de 3 semanas de carga e 1 leve, e um bloco de força a cada três.',
+    treinos: [
+      TR('Treino A', 'Inferior · quadríceps e glúteo', [
+        ['Agachamento livre - barra', 4, '', 'Exercício principal do dia.'],
+        ['Agachamento búlgaro com barra', 3, '', 'Repetições de cada perna.'],
+        ['Afundo com halteres', 3, '10 a 12 cada perna'],
+        ['Recuo no step', 3, '10 a 12 cada perna'],
+        ['Elevação de quadril com abdução dinâmica', 3, '15 a 20'],
+        ['Abdominal supra', 3, '15 a 20'],
+      ]),
+      TR('Treino B', 'Superior · peito, costas e ombros', [
+        ['Flexão de cotovelo', 4, '8 a 15', 'Se não completar 8, faça com apoio de joelho.'],
+        ['Remada curvada barra', 4],
+        ['Desenvolvimento com barra', 3],
+        ['Crucifixo com halteres', 3, '10 a 15'],
+        ['Remada serrote', 3, '10 a 12 cada lado'],
+        ['Rosca alternada', 3, '10 a 12'],
+        ['Prancha punch', 3, '20 a 30 s'],
+      ]),
+      TR('Treino C', 'Inferior · posteriores e glúteo', [
+        ['Levantamento terra - Barra', 3, '', 'Técnica impecável: pare a série se as costas arredondarem.'],
+        ['Elevação pélvica barra', 4, '', 'Pausa de 1 segundo em cima, apertando o glúteo.'],
+        ['Levantamento terra sumô', 3],
+        ['Stiff unilateral com halter', 3, '8 a 12 cada perna'],
+        ['Elevação pélvica unilateral- com batida de pé', 3, '10 a 15 cada perna'],
+        ['Conchinha', 3, '15 a 20 cada lado'],
+        ['Abdominal infra', 3, '12 a 15'],
+      ]),
+      TR('Treino D', 'Superior e core', [
+        ['Push press halteres', 3, '8 a 10'],
+        ['Remada curvada unilateral halteres', 3, '10 a 12 cada lado'],
+        ['Agachamento com desenvolvimento', 3, '10 a 12'],
+        ['Flexão de cotovelo com apoio de joelho', 3, '12 a 20'],
+        ['Farmer carry', 3, '40 s'],
+        ['Abdominal escalador', 3, '30 s'],
+        ['Abdomina oblíquo', 3, '15 cada lado'],
+        ['Paravertebral isométrico', 3, '30 s'],
       ]),
     ],
   },
