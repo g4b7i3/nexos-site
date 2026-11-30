@@ -3322,12 +3322,18 @@ const treinosAbas = (k) =>
   ]
     .map(([x, l, h]) => `<a class="${k === x ? 'on' : ''}" href="${h}">${l}</a>`)
     .join('')}</div>`;
-// plano de prova km por km salvo em "Meus": um passo por quilômetro, cada um com o seu ritmo
-function novoPlanoKmPorKm(perfil, depois) {
+// plano de prova km por km salvo em "Meus": um passo por quilômetro, cada um com o seu ritmo.
+// Com um modelo, abre para editar (cada km, a distância, o nome e o aquecimento).
+function novoPlanoKmPorKm(perfil, depois, modelo) {
+  const est0 = (modelo && modelo.estrutura) || [];
+  let kms = est0.filter(temPc).map((s) => ({ ...s }));
+  const comAq0 = modelo ? est0.some((s) => s.k === 'aq') : true;
+  const distDe = (l) => l.reduce((a, s) => a + (s.med === 'km' ? s.v : s.v / 1000), 0);
+  const nomeKm = (s, i) => (s.med === 'km' && s.v === 1 ? `Km ${i + 1}` : `Final · ${medTxt(s)}`);
   openSheet(
-    `<p class="eyebrow">Biblioteca · Meus</p><div class="h2" style="margin-top:4px">Plano de prova km por km</div>
-    <p class="small muted" style="margin-top:6px">Cria um quilômetro por passo, com o ritmo de cada um. Com o ritmo do último km diferente, o ritmo muda aos poucos de um km para o outro. Na planilha do aluno, você ajusta cada km.</p>
-    <label class="field" style="margin-top:12px"><span>Nome</span><input class="input" id="kp-nome" placeholder="Ex.: Meia maratona em 1h55"></label>
+    `<p class="eyebrow">Biblioteca · Meus</p><div class="h2" style="margin-top:4px">${modelo ? 'Editar plano km por km' : 'Plano de prova km por km'}</div>
+    <p class="small muted" style="margin-top:6px">Escolha a distância e o ritmo do 1º e do último km. Depois ajuste o ritmo de cada km na lista.</p>
+    <label class="field" style="margin-top:12px"><span>Nome</span><input class="input" id="kp-nome" value="${esc((modelo && modelo.nome) || '')}" placeholder="Ex.: Meia maratona em 1h55"></label>
     <div class="kpk-dist">${[
       ['5', '5 km'],
       ['10', '10 km'],
@@ -3336,53 +3342,80 @@ function novoPlanoKmPorKm(perfil, depois) {
     ]
       .map(([v, l]) => `<button type="button" class="chip" data-kpkd="${v}">${l}</button>`)
       .join('')}</div>
-    <div class="grid3" style="margin-top:8px"><label class="field"><span>Distância (km)</span><input class="input" id="kp-d" inputmode="decimal" placeholder="21,1"></label><label class="field"><span>Ritmo do 1º km</span><input class="input" id="kp-a" inputmode="decimal" maxlength="5" placeholder="5:40"></label><label class="field"><span>Ritmo do último (opcional)</span><input class="input" id="kp-b" inputmode="decimal" maxlength="5" placeholder="5:20"></label></div>
-    <p class="small" id="kp-prev" style="margin-top:4px"></p>
-    <label class="ck-check" style="margin-top:8px"><input type="checkbox" id="kp-aq" checked><span>Com aquecimento de 10 min antes da largada</span></label>
-    <button class="btn block" id="kp-salvar" style="margin-top:14px">Salvar em Meus ${I.check}</button>`,
+    <div class="grid3" style="margin-top:8px"><label class="field"><span>Distância (km)</span><input class="input" id="kp-d" data-mask="dec" data-int="3" inputmode="decimal" placeholder="21,1" value="${kms.length ? f1(distDe(kms)).replace('.', ',') : ''}"></label><label class="field"><span>Ritmo do 1º km</span><input class="input" id="kp-a" data-mask="pace" inputmode="numeric" placeholder="5:40" value="${kms.length ? paceCurto(kms[0].pc) : ''}"></label><label class="field"><span>Ritmo do último (opcional)</span><input class="input" id="kp-b" data-mask="pace" inputmode="numeric" placeholder="5:20" value="${kms.length ? paceCurto(kms[kms.length - 1].pc) : ''}"></label></div>
+    <button type="button" class="btn ghost block sm" id="kp-gerar">${kms.length ? 'Refazer todos os km com esses ritmos' : 'Montar os quilômetros'}</button>
+    <div id="kp-lista" class="kp-lista"></div>
+    <p class="small" id="kp-prev" style="margin-top:8px"></p>
+    <label class="ck-check" style="margin-top:8px"><input type="checkbox" id="kp-aq"${comAq0 ? ' checked' : ''}><span>Com aquecimento de 10 min antes da largada</span></label>
+    <button class="btn block" id="kp-salvar" style="margin-top:14px">${modelo ? 'Salvar alterações' : 'Salvar em Meus'} ${I.check}</button>`,
     (r) => {
-      const ler = () => {
+      const lista = r.querySelector('#kp-lista');
+      const total = () => {
+        const el = r.querySelector('#kp-prev');
+        if (!kms.length) return (el.textContent = '');
+        const seg = kms.reduce((a, x) => a + (x.med === 'km' ? x.v : x.v / 1000) * x.pc, 0);
+        el.innerHTML = `Tempo final previsto <b>${tempoAsp(seg)}</b> · ${kmTxt(distDe(kms))} em ${kms.length} parciais`;
+      };
+      const desenhar = () => {
+        lista.innerHTML = kms
+          .map(
+            (s, i) =>
+              `<div class="kp-km" style="--zc:${(ZONAS_INFO[s.z] || ZONAS_INFO.leve).c}"><b>${nomeKm(s, i)}</b><label class="pc-campo"><input class="input pcin" data-i="${i}" data-mask="pace" inputmode="numeric" value="${paceCurto(s.pc)}"><span>/km</span></label><em>${tempoAsp((s.med === 'km' ? s.v : s.v / 1000) * s.pc)}</em></div>`,
+          )
+          .join('');
+        total();
+      };
+      const gerar = () => {
         const dist = num(r.querySelector('#kp-d').value),
           pa = lerPace(r.querySelector('#kp-a').value),
           bt = r.querySelector('#kp-b').value.trim(),
           pb = bt ? lerPace(bt) : pa;
-        return { dist, pa, pb };
-      };
-      const prev = () => {
-        const { dist, pa, pb } = ler();
-        const el = r.querySelector('#kp-prev');
-        if (!(dist > 0) || !pa || !pb) return (el.textContent = '');
-        const est = passosKmPorKm(dist, pa, pb, perfil);
-        const seg = est.reduce((a, x) => a + (x.med === 'km' ? x.v : x.v / 1000) * x.pc, 0);
-        el.innerHTML = `Tempo final previsto <b>${tempoAsp(seg)}</b> · ${est.length} parciais`;
-      };
-      r.querySelector('.kpk-dist').onclick = (e) => {
-        const b = e.target.closest('[data-kpkd]');
-        if (!b) return;
-        r.querySelector('#kp-d').value = b.dataset.kpkd.replace('.', ',');
-        prev();
-      };
-      ['#kp-d', '#kp-a', '#kp-b'].forEach((q) => r.querySelector(q).addEventListener('input', prev));
-      r.querySelector('#kp-salvar').onclick = async (e) => {
-        const { dist, pa, pb } = ler();
         if (!(dist > 0 && dist <= 100)) return toast('Informe a distância em km.', true);
         if (!pa || !pb) return toast('Escreva o ritmo como 5:40.', true);
+        kms = passosKmPorKm(dist, pa, pb, perfil);
+        r.querySelector('#kp-gerar').textContent = 'Refazer todos os km com esses ritmos';
+        desenhar();
+      };
+      desenhar();
+      r.querySelector('.kpk-dist').onclick = (e) => {
+        const b = e.target.closest('[data-kpkd]');
+        if (b) r.querySelector('#kp-d').value = b.dataset.kpkd.replace('.', ',');
+      };
+      r.querySelector('#kp-gerar').onclick = gerar;
+      // trocar o ritmo de um km: vale ao sair do campo (ou ao completar o ritmo)
+      lista.addEventListener('change', (e) => {
+        const el = e.target.closest('[data-i]');
+        if (!el) return;
+        const pc = lerPace(el.value);
+        if (!pc) {
+          toast('Escreva o ritmo como 5:40.', true);
+          return desenhar();
+        }
+        Object.assign(kms[+el.dataset.i], { pc, z: zonaDoRitmo(pc, perfil) });
+        desenhar();
+      });
+      r.querySelector('#kp-salvar').onclick = async (e) => {
+        if (!kms.length) return toast('Monte os quilômetros primeiro.', true);
         const estrutura = [
           ...(r.querySelector('#kp-aq').checked ? [passo('aq', 10, 'min', 'leve')] : []),
-          ...passosKmPorKm(dist, pa, pb, perfil),
+          ...kms,
+          ...est0.filter((s) => s.k === 'dq'),
         ];
-        const nome = r.querySelector('#kp-nome').value.trim() || `Prova ${f1(dist)} km · km por km`;
+        const nome = r.querySelector('#kp-nome').value.trim() || `Prova ${f1(distDe(kms))} km · km por km`;
         const b = e.currentTarget;
         b.disabled = true;
-        const { error } = await sb
-          .from('nx_modelos_corrida')
-          .insert({ org_id: S.org.id, nome, tipo: 'prova', estrutura, criado_por: S.user.id });
+        const { error } =
+          modelo && modelo.id
+            ? await sb.from('nx_modelos_corrida').update({ nome, estrutura }).eq('id', modelo.id)
+            : await sb
+                .from('nx_modelos_corrida')
+                .insert({ org_id: S.org.id, nome, tipo: 'prova', estrutura, criado_por: S.user.id });
         if (error) {
           b.disabled = false;
           return toast('Não foi possível salvar.', true);
         }
         closeSheet();
-        toast(`“${nome}” salvo em Meus.`);
+        toast(modelo ? 'Plano atualizado.' : `“${nome}” salvo em Meus.`);
         depois && depois();
       };
     },
@@ -3404,7 +3437,7 @@ async function staffTreinos(aba) {
   const card = (
     md,
     meu,
-  ) => `<div class="card mod-corr"><div class="row between" style="gap:10px;align-items:flex-start"><div style="min-width:0"><b>${esc(md.nome)}</b><div class="mc-tags">${meu ? '<span class="tag acc">meu modelo</span>' : (md.niv || []).length === 4 ? '<span class="tag">todos os níveis</span>' : (md.niv || []).map((n) => `<span class="tag niv-${n}">${nomeNiv[n]}</span>`).join('')}</div></div>${meu ? `<button class="link-btn tiny" data-delmc="${md.id}" style="color:var(--err)">Excluir</button>` : ''}</div>
+  ) => `<div class="card mod-corr"><div class="row between" style="gap:10px;align-items:flex-start"><div style="min-width:0"><b>${esc(md.nome)}</b><div class="mc-tags">${meu ? '<span class="tag acc">meu modelo</span>' : (md.niv || []).length === 4 ? '<span class="tag">todos os níveis</span>' : (md.niv || []).map((n) => `<span class="tag niv-${n}">${nomeNiv[n]}</span>`).join('')}</div></div>${meu ? `<span class="row" style="gap:12px">${(md.estrutura || []).some(temPc) ? `<button class="link-btn tiny" data-editkpk="${md.id}">Editar</button>` : ''}<button class="link-btn tiny" data-delmc="${md.id}" style="color:var(--err)">Excluir</button></span>` : ''}</div>
     <div style="margin:10px 0 6px">${md.tipo === 'folga' ? `<div class="off-faixa grande">${OFF_IC}</div>` : md.tipo === 'forca' ? `<div class="off-faixa grande fo">${FORCA_IC}</div>` : DIA_EXTRA[md.tipo] ? `<div class="off-faixa grande fo ${DIA_EXTRA[md.tipo].cls}">${DIA_EXTRA[md.tipo].ic}</div>` : perfilHTML(md.estrutura, perfil, true)}</div>
     ${semCorrida(md) ? '' : `<p class="small"><b>${f1(resumoEstrutura(md.estrutura, perfil).km)} km</b> · ~${fmtDur(resumoEstrutura(md.estrutura, perfil).seg)}</p><p class="small muted" style="margin-top:2px">${esc(descreverEstrutura(md.estrutura))}</p>`}
     ${md.info ? `<p class="mc-info">${esc(md.info)}</p>` : ''}</div>`;
@@ -3448,6 +3481,13 @@ async function staffTreinos(aba) {
   desenhar();
   $app.onclick = async (e) => {
     if (e.target.closest('#novo-kpk')) return novoPlanoKmPorKm(perfil, () => staffTreinos('corrida'));
+    const ek = e.target.closest('[data-editkpk]');
+    if (ek)
+      return novoPlanoKmPorKm(
+        perfil,
+        () => staffTreinos('corrida'),
+        org.find((x) => x.id === ek.dataset.editkpk),
+      );
     const d = e.target.closest('[data-delmc]');
     if (!d) return;
     if (!confirm('Excluir este modelo de corrida?')) return;

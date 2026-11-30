@@ -5459,3 +5459,9 @@ html[data-tema="claro"] .est-pt-on{stroke:#fff}
 .mod.mod-novo .mn-ic{color:var(--acc)}
 .mod.mod-novo .mn-ic svg{width:26px;height:26px}
 .mod.mod-novo span:last-child{font-size:.8rem;color:var(--mute)}
+.kp-lista{display:flex;flex-direction:column;gap:6px;margin-top:12px;max-height:46vh;overflow-y:auto}
+.kp-km{display:grid;grid-template-columns:minmax(0,1fr) 120px 64px;align-items:center;gap:10px;padding:6px 10px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);border-left:5px solid var(--zc)}
+.kp-km b{font-size:.92rem}
+.kp-km em{font-style:normal;font-size:.82rem;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+.kp-km .pcin{padding:8px 10px}
+.mod-ed{margin-top:6px;align-self:flex-start;padding:6px 12px;border-radius:999px;border:1px solid var(--acc);background:transparent;color:var(--acc);font:700 .78rem/1 inherit;cursor:pointer}

@@ -942,7 +942,7 @@ function editorTreino({ alunoId, perfil, sessao, data, modelo, aoSalvar, modelos
         .map(([k, l]) => `<option value="${k}" ${s.k === k ? 'selected' : ''}>${l}</option>`)
         .join('')}</select>
       <input class="input vin" data-cam="${cam}" data-f="v" data-mask="dec" data-int="4" inputmode="decimal" value="${esc(String(s.v).replace('.', ','))}">
-      ${s.k === 'dp' || s.k === 'es' ? '<select class="input" disabled><option>min</option></select>' : medSel(s.med, cam)}${s.k === 'es' ? `<input class="input" data-cam="${cam}" data-f="t" maxlength="60" placeholder="Ex.: 20 afundos" value="${esc(s.t || '')}">` : alvoLivre(s) ? '<span></span>' : temPc(s) ? `<label class="pc-campo"><input class="input pcin" data-cam="${cam}" data-f="pc" inputmode="decimal" maxlength="5" placeholder="5:40" value="${paceCurto(s.pc)}"><span>/km</span></label>` : zonaSel(s.z, cam)}
+      ${s.k === 'dp' || s.k === 'es' ? '<select class="input" disabled><option>min</option></select>' : medSel(s.med, cam)}${s.k === 'es' ? `<input class="input" data-cam="${cam}" data-f="t" maxlength="60" placeholder="Ex.: 20 afundos" value="${esc(s.t || '')}">` : alvoLivre(s) ? '<span></span>' : temPc(s) ? `<label class="pc-campo"><input class="input pcin" data-cam="${cam}" data-f="pc" data-mask="pace" inputmode="numeric" placeholder="5:40" value="${paceCurto(s.pc)}"><span>/km</span></label>` : zonaSel(s.z, cam)}
       <em class="pace-dica">${alvoLivre(s) ? alvoLivre(s) : temPc(s) ? `ritmo próprio · ${s.med === 'min' ? 'dist.' : 'tempo'} ≈ ${s.med === 'min' ? kmTxt((s.v * 60) / s.pc) : tempoAsp((s.med === 'km' ? s.v : s.v / 1000) * s.pc)} · <button type="button" class="link-btn tiny" data-semPc="${cam}">usar zona</button>` : perfil.pse ? pseTxt(s.z, true) + ' <span>(modo adaptação)</span>' : `pace ${paceZonaTxt(s.z, perfil)}${perfil.paces && (perfil.paces[s.z] || s.z === 'rec') ? '' : ' <span>(média, sem teste)</span>'} · ${s.med === 'min' ? 'dist.' : 'tempo'} est. ≈ ${estimaPasso(s, perfil).txt}`}</em>
       <button type="button" class="x-passo" data-del="${cam}" aria-label="Remover">${I.x}</button></div>`;
   const desenhar = (r) => {
@@ -1039,7 +1039,7 @@ function editorTreino({ alunoId, perfil, sessao, data, modelo, aoSalvar, modelos
       ]
         .map(([v, l]) => `<button type="button" class="chip" data-kpkd="${v}">${l}</button>`)
         .join('')}</div>
-      <div class="grid3" style="margin-top:8px"><label class="field"><span>Distância (km)</span><input class="input" id="kpk-d" inputmode="decimal" placeholder="21,1"></label><label class="field"><span>Ritmo do 1º km</span><input class="input" id="kpk-a" inputmode="decimal" maxlength="5" placeholder="5:40"></label><label class="field"><span>Ritmo do último (opcional)</span><input class="input" id="kpk-b" inputmode="decimal" maxlength="5" placeholder="5:20"></label></div>
+      <div class="grid3" style="margin-top:8px"><label class="field"><span>Distância (km)</span><input class="input" id="kpk-d" data-mask="dec" data-int="3" inputmode="decimal" placeholder="21,1"></label><label class="field"><span>Ritmo do 1º km</span><input class="input" id="kpk-a" data-mask="pace" inputmode="numeric" placeholder="5:40"></label><label class="field"><span>Ritmo do último (opcional)</span><input class="input" id="kpk-b" data-mask="pace" inputmode="numeric" placeholder="5:20"></label></div>
       <div class="row" style="gap:8px;margin-top:4px"><button type="button" class="btn sm" id="kpk-gerar">Criar os quilômetros</button><button type="button" class="btn ghost sm" id="kpk-fechar">Cancelar</button></div></div>
     <label class="field" style="margin-top:16px"><span>Sua observação para o aluno (opcional)</span><textarea class="textarea" id="t-desc" placeholder="Ex.: terreno plano, hidrate a cada 20 min">${esc(t.descricao || '')}</textarea></label>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn grow" id="t-salvar">Salvar treino ${I.check}</button>${sessao ? '<button class="btn ghost" id="t-dup">Duplicar</button>' : ''}</div><div id="t-escopo" class="card" style="margin-top:10px" hidden></div>
@@ -2319,7 +2319,7 @@ async function viewCorridaPainel(alunoId, box, staff, m, subs, silencioso) {
                       ? `<div class="mod mod-forca" data-mod="${md.id}"><div class="off-faixa">${FORCA_IC}</div><b>Força</b><span>por conta do aluno</span></div>`
                       : DIA_EXTRA[md.tipo]
                         ? `<div class="mod mod-forca mod-${DIA_EXTRA[md.tipo].cls}" data-mod="${md.id}"><div class="off-faixa">${DIA_EXTRA[md.tipo].ic}</div><b>${DIA_EXTRA[md.tipo].nome}</b><span>${md.tipo === 'bike' ? 'por conta do aluno' : 'com minutos'}</span></div>`
-                        : `<div class="mod" data-mod="${md.id}" ${passaNiv(md, store.get('nx_bib_niv', 'todos')) ? '' : 'hidden'}>${perfilHTML(md.estrutura, perfil)}<b>${esc(md.nome)}</b><span>${f1(resumoEstrutura(md.estrutura, perfil).km)} km · ${md.org_id ? 'meu modelo' : esc((CATS_CORR.find((c) => c[0] === md.cat) || [])[1] || '')}</span></div>`,
+                        : `<div class="mod" data-mod="${md.id}" ${passaNiv(md, store.get('nx_bib_niv', 'todos')) ? '' : 'hidden'}>${perfilHTML(md.estrutura, perfil)}<b>${esc(md.nome)}</b><span>${f1(resumoEstrutura(md.estrutura, perfil).km)} km · ${md.org_id ? 'meu modelo' : esc((CATS_CORR.find((c) => c[0] === md.cat) || [])[1] || '')}</span>${md.org_id && (md.estrutura || []).some(temPc) ? `<button type="button" class="mod-ed" data-editkpk="${md.id}">Editar os km</button>` : ''}</div>`,
                 )
                 .join('')}</div></aside>`
             : ''
@@ -2778,6 +2778,19 @@ async function viewCorridaPainel(alunoId, box, staff, m, subs, silencioso) {
         const ab = bt.closest('.biblio').classList.toggle('aberta');
         store.set('nx_bib_aberta', ab);
       };
+    // editar um plano km por km de Meus sem sair da planilha
+    box.querySelectorAll('.mod-ed').forEach((b) => {
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      b.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+      b.onclick = (e) => {
+        e.stopPropagation();
+        novoPlanoKmPorKm(
+          perfil,
+          () => viewCorridaPainel(alunoId, box, staff, m, subs, true),
+          modelos.find((x) => x.id === b.dataset.editkpk),
+        );
+      };
+    });
     const nkp = q('#novo-kpk-pl');
     if (nkp) nkp.onclick = () => novoPlanoKmPorKm(perfil, () => viewCorridaPainel(alunoId, box, staff, m, subs, true));
     const bn = q('#bib-niv');
