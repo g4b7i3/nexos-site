@@ -5406,3 +5406,14 @@ body.sc-cam-on{overflow:hidden}
 .est-card .ajuda{margin-top:8px}
 html[data-tema="claro"] .est-pt-on{stroke:#fff}
 .zfm{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:0 10px}
+
+/* ===== foto de capa no cartão do topo da tela Hoje (31zx) ===== */
+.hoje-hero.com-capa{background:linear-gradient(180deg,rgba(3,8,22,.30) 0%,rgba(3,8,22,.55) 45%,rgba(3,8,22,.88) 100%),var(--capa) center var(--capa-y,50%)/cover no-repeat}
+.hoje-hero.com-capa:after{display:none}
+.hoje-hero.com-capa h1,.hoje-hero.com-capa p{text-shadow:0 1px 10px rgba(0,0,0,.45)}
+.hh-capa{width:34px;height:34px;align-self:center}
+.hh-capa svg{width:16px;height:16px}
+.capa-prev{margin-top:14px;height:170px;border-radius:18px;background:var(--s2) center 50%/cover no-repeat;touch-action:none;cursor:ns-resize;display:grid;place-items:center;overflow:hidden}
+.capa-prev span{display:none;align-items:center;gap:8px;color:var(--mute);font-weight:700;font-size:.9rem}
+.capa-prev span svg{width:18px;height:18px}
+.capa-prev.vazia{cursor:default}.capa-prev.vazia span{display:flex}
