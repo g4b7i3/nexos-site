@@ -123,8 +123,10 @@ function estEsforcoRel(c, hist, pc, Q) {
     return L.map((v, i) => (i <= ateDia ? v : null));
   };
   const hoje = new Date();
-  const semanaAtual = Date.now() - seg < 7 * 864e5;
-  const ateDia = semanaAtual ? Math.min(6, Math.floor((hoje - seg) / 864e5)) : 6;
+  // dias contados pelo calendário (meio-dia a meio-dia), para não errar antes do meio-dia de segunda
+  const diaHoje = Math.round((dia(isoDia(hoje)) - seg) / 864e5);
+  const semanaAtual = diaHoje >= 0 && diaHoje < 7;
+  const ateDia = semanaAtual ? Math.max(0, Math.min(6, diaHoje)) : 6;
   const esta = acum(seg, ateDia);
   const ant = [1, 2, 3].map((w) => acum(new Date(seg.getTime() - w * 7 * 864e5)));
   const temAnt = ant.some((a) => a[6] > 0);
