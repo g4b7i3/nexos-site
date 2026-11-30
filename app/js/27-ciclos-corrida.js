@@ -2019,7 +2019,10 @@ async function viewCiclos(id) {
   const st = S.cache.cicObj || (S.cache.cicObj = { o: store.get('nx-cic-obj', 'ini') });
   const desenha = () => {
     st.m = st.m || store.get('nx-cic-mod', 'trad');
-    const L = CICLOS_CORR.filter((c) => c.obj === st.o && (st.o !== 'modelos' || c.mod === st.m));
+    const L = CICLOS_CORR.filter(
+      (c) =>
+        c.obj === st.o && (st.o !== 'modelos' || c.mod === st.m) && (st.o !== 'basenx' || c.id === bnxId(bnxSel())),
+    );
     const mi = MOD_INFO[st.m];
     $app.innerHTML = `<a class="back" href="#/treinos/corrida">${I.back} Treinos de corrida</a><p class="eyebrow">Biblioteca de corrida</p><h1 class="h1">Ciclos prontos</h1>
       <p class="muted" style="margin-top:6px">Ciclos completos, semana a semana. Ao aplicar, todas as semanas vão para a planilha do aluno <b>sem liberar</b>: você ajusta o que quiser e libera semana a semana. Os ritmos de cada zona saem do perfil de corrida de cada aluno.</p>
@@ -2033,6 +2036,7 @@ async function viewCiclos(id) {
         <div class="card mod-info" style="margin-top:12px"><span class="eyebrow">${mi.tipo}</span><div class="h3" style="margin-top:2px">${esc((MOD_CORR.find((x) => x[0] === st.m) || [])[1])}</div><p class="small" style="margin-top:6px">${mi.oque}</p><p class="small" style="margin-top:6px"><b>Quando usar:</b> ${mi.quando}</p><p class="tiny dim" style="margin-top:6px">${mi.ci}</p></div>`
           : ''
       }
+      ${st.o === 'basenx' ? BNX_INFO + bnxPickerHTML() : ''}
       ${st.o === 'trail' ? CIC_INFO_TRAIL : st.o === 'volta' ? CIC_INFO_VOLTA : ''}
       ${st.o === 'bloco' ? `<div class="card cic-macro" style="margin-top:12px"><span class="eyebrow">Macrociclo sugerido da temporada</span><ol>${CIC_MACRO.map((x) => `<li>${x}</li>`).join('')}</ol><p class="tiny dim">Aplique um ciclo depois do outro, cada um começando na segunda-feira seguinte ao fim do anterior.</p></div>` : ''}
       ${st.o === 'trilhas' ? `<p class="small muted" style="margin-top:12px"><b>Trilhas</b> são ciclos encadeados na ordem certa: cada um começa na segunda-feira seguinte ao fim do anterior. Aplique a trilha inteira de uma vez ou abra cada ciclo para ver o que vem depois.</p><div class="stack" style="margin-top:12px">${TRILHAS_CORR.map((t) => trlCard(t, false)).join('')}</div>` : ''}
@@ -2066,6 +2070,7 @@ function viewCiclo(id) {
     return;
   }
   const ehMod = !!c.mod;
+  if (c.obj === 'basenx') store.set('nx-bnx', { n: c.bn, p: c.prova, d: c.dias });
   const S2 = cicSemanas(c),
     perfil = perfilNiv(c.niv);
   const CIENCIA = {
@@ -2074,6 +2079,8 @@ function viewCiclo(id) {
       'Progressão de corrida e caminhada: o tempo correndo cresce aos poucos para o corpo (tendões e ossos) se adaptar ao impacto. Três treinos por semana, com um dia de descanso entre eles.',
     corre30:
       'Aumento gradual do tempo contínuo, sempre em ritmo de conversa. Se uma semana ficar pesada, repita antes de avançar.',
+    basenx:
+      'Distribuição piramidal: quase todo o volume leve (Z2) e o estímulo da semana moderado (Z3), em repetições com pausa curta no estilo norueguês, que crescem em número e depois em distância. Moderado controlado dá estímulo aeróbio forte e pesa pouco na recuperação, o que deixa espaço para a força pesada. Volume e longão sobem aos poucos, com semana mais leve a cada 3, e nenhum treino passa muito do mais longo dos últimos 30 dias (Frandsen et al. 2025). Com 3 dias por semana, cada treino tem uma função: moderado, progressivo ou leve, e longão.',
     base: 'Base aeróbica: quase todo o volume leve (Z1–Z2), um pouco de limiar controlado e subidas curtas para força e técnica. Semana de recuperação a cada 4.',
     prova:
       'Periodização em fases: base (volume leve e técnica), construção (limiar norueguês com pausas curtas), específica (ritmo e intensidade da prova) e polimento (volume 40–60% menor, mantendo a intensidade). Semana de recuperação a cada 4, volume crescendo aos poucos. Nenhum treino deve passar muito do mais longo dos últimos 30 dias: saltos acima de 10% num treino isolado aumentaram o risco de lesão (Frandsen et al. 2025).',
@@ -2101,6 +2108,7 @@ function viewCiclo(id) {
   const slz = c.obj === 'slz';
   $app.innerHTML = `<a class="back" href="${slz ? '#/treinos/ciclos/slz' : '#/treinos/ciclos'}">${I.back} ${slz ? 'Macrociclo São Luís' : 'Ciclos prontos'}</a><p class="eyebrow">${ehMod ? 'Modelo de treino' : slz ? 'Macrociclo São Luís' : esc((CIC_OBJ.find((x) => x[0] === c.obj) || [])[1] || '')} · ${c.obj === 'volta' && c.modo === 'volta' ? 'Todos os níveis' : CIC_NIV[c.niv]}</p><h1 class="h1">${esc(c.nome)}</h1>
     ${c.desc ? `<p class="muted" style="margin-top:6px">${esc(c.desc)}</p>` : ''}
+    ${c.obj === 'basenx' ? bnxPickerHTML(c) : ''}
     <div class="card" style="margin-top:14px"><div class="ck-res cic-res"><div><b>${c.sem}</b><span>semanas</span></div><div><b>${Math.round(S2.reduce((a, s) => a + s.sess.length, 0) / S2.length)}</b><span>treinos por semana</span></div><div><b>${Math.round(Math.max(...S2.map((s) => cicKm(s, perfil))))}</b><span>km na semana mais forte</span></div></div>${cicBarra(S2)}</div>
     <button class="btn block" id="cic-apl" style="margin-top:12px">${I.users} Aplicar a um aluno</button>
     ${c.mod ? `<div class="card mod-info" style="margin-top:12px"><span class="eyebrow">${MOD_INFO[c.mod].tipo}</span><p class="small" style="margin-top:6px">${MOD_INFO[c.mod].oque}</p><p class="small" style="margin-top:6px"><b>Quando usar:</b> ${MOD_INFO[c.mod].quando}</p><p class="small" style="margin-top:6px"><b>Base científica:</b> ${MOD_INFO[c.mod].ci}</p><p class="tiny dim" style="margin-top:6px">A última semana termina com um teste para medir a evolução. Se o aluno tiver prova, troque o teste pela prova.</p></div>` : ''}
