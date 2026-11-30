@@ -455,6 +455,10 @@ function formPerfilCorrida(m, onSalvo) {
       <div class="grid2"><label class="field"><span>Distância do teste (km)</span><input class="input" name="km" data-mask="dec" data-int="3" inputmode="decimal" value="${esc(c.teste_km != null ? String(c.teste_km).replace('.', ',') : '')}" placeholder="5"></label><label class="field"><span>Tempo (h:mm:ss)</span><input class="input" name="tempo" data-mask="tempo" inputmode="numeric" value="${c.teste_seg ? fmtDurLongo(c.teste_seg) : ''}" placeholder="25:30"></label></div>
       <label class="field"><span>Data do teste</span><input class="input" type="date" name="data" value="${esc(c.teste_data || hojeISO())}"></label>
       <div class="grid2"><label class="field"><span>FC máxima medida (opcional)</span><input class="input" name="fcmax" data-mask="num" inputmode="numeric" value="${esc(c.fc_max ?? '')}" placeholder="se souber"></label><label class="field"><span>FC de repouso</span><input class="input" name="fcrep" data-mask="num" inputmode="numeric" value="${esc(c.fc_rep ?? '')}"></label></div>
+      <details class="ajuda" style="margin:0 0 12px"${zonasOk(c.zonas_fc_manual) ? ' open' : ''}><summary>Zonas de FC definidas por você (opcional)</summary>
+        <p class="tiny dim" style="margin:6px 0 8px">Preencha onde começa cada zona, em bpm. A Z5 vai até a FC máxima. Preenchidas, elas valem no lugar das zonas calculadas, para o aluno e para você. Deixe em branco para o app calcular.</p>
+        <div class="zfm">${[0, 1, 2, 3, 4].map((i) => `<label class="field"><span>Z${i + 1} começa em</span><input class="input" name="zfm${i}" data-mask="num" inputmode="numeric" value="${esc(zonasOk(c.zonas_fc_manual) ? c.zonas_fc_manual[i] : '')}" placeholder="bpm"></label>`).join('')}</div>
+      </details>
       <p class="small" id="pc-prev" style="margin:-4px 0 12px;color:var(--acc)"></p>
       <button class="btn block" type="submit">Salvar perfil</button>
       ${c.teste_km || c.zonas_auto ? '<button class="btn ghost block" type="button" id="pc-apagar" style="margin-top:8px;color:var(--err)">Apagar teste</button><p class="tiny dim" style="margin-top:6px">Apagando, o aluno fica sem zonas de ritmo até um teste novo, e você pode ligar o modo de esforço (0 a 10).</p>' : ''}</form>`,
@@ -505,6 +509,12 @@ function formPerfilCorrida(m, onSalvo) {
           fc_max: num(f.fcmax.value) ? Math.round(num(f.fcmax.value)) : null,
           fc_rep: num(f.fcrep.value) ? Math.round(num(f.fcrep.value)) : null,
         };
+        const zfm = [0, 1, 2, 3, 4].map((i) => Math.round(num(f['zfm' + i].value)) || 0);
+        if (zfm.some((v) => v) && !zonasOk(zfm))
+          return toast('Preencha o início das 5 zonas, cada uma maior que a anterior.', true);
+        corrida.zonas_fc_manual = zonasOk(zfm) ? zfm : null;
+        if (corrida.zonas_fc_manual && corrida.fc_max && corrida.fc_max <= zfm[4])
+          return toast('A FC máxima precisa ser maior que o início da Z5.', true);
         const { error } = await sb
           .from('nx_membros')
           .update({ corrida: { ...(m.corrida || {}), ...corrida } })

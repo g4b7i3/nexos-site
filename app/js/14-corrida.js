@@ -999,7 +999,7 @@ function cardZonasFC(c) {
   if (R && R.t && R.t.length >= 3 && R.t.some((x) => x > 0)) return { seg: R.t, lim: R.lim || null, rel: true };
   const p = c._x && c._x.perfil;
   if (!p || !c.duracao_s) return null;
-  const zs = p.lthr ? zonasFCLimiar(p.lthr, p.fc_max) : p.fc_max ? zonasFC(p.fc_max, p.fcRep) : null;
+  const zs = zonasOk(p.zonas_fc_manual) || p.lthr || p.fc_max ? zonasFCdoAluno(p, p.fc_max) : null;
   const fr = tempoZonasFC(c.analise && c.analise.serie, zs);
   return fr ? { seg: segZonas(fr, c.duracao_s), lim: zs.map((z) => z.de), rel: false } : null;
 }
@@ -3526,6 +3526,7 @@ async function cardContexto(c) {
       lthr: pc.lthr || null,
       fc_max: pc.fc_max || null,
       fcRep: pc.fc_rep || null,
+      zonas_fc_manual: pc.zonas_fc_manual || null,
     };
     const idade = memb.nascimento ? idadeEm(memb.nascimento, diaCorr) : null;
     if (vo2 && vo2.vo2max)

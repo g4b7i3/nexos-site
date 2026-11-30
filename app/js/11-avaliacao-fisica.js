@@ -198,7 +198,26 @@ function zonasFCLimiar(lthr, fcMax) {
     ate: b ? Math.round(b * lthr) : Math.round(fcMax && fcMax > lthr ? fcMax : lthr * 1.08),
   }));
 }
-const zonasFCPerfil = (p) => (p.lthr ? zonasFCLimiar(p.lthr, p.fcMax) : zonasFC(p.fcMax, p.fcRep));
+/** zonas de FC definidas pelo treinador: o início de Z1 a Z5 (o fim da Z5 é a FC máxima) */
+const zonasOk = (l) => Array.isArray(l) && l.length === 5 && l.every((v, i) => v > 0 && (!i || v > l[i - 1]));
+function zonasFCManual(l, fcMax) {
+  const N = ['Regenerativo', 'Aeróbico leve', 'Aeróbico moderado', 'Limiar', 'Máximo'];
+  return l.map((de, i) => ({
+    z: 'Z' + (i + 1),
+    n: N[i],
+    de,
+    ate: i < 4 ? l[i + 1] - 1 : Math.round(fcMax && fcMax > de ? fcMax : de + 10),
+  }));
+}
+/** as zonas de FC do aluno: as do treinador, as da FC de limiar ou as da FC máxima (com a reserva) */
+function zonasFCdoAluno(p, fcMax) {
+  if (!p) return null;
+  const fm = fcMax || p.fcMax || p.fc_max;
+  if (zonasOk(p.zonas_fc_manual)) return zonasFCManual(p.zonas_fc_manual, fm);
+  if (p.lthr) return zonasFCLimiar(p.lthr, fm);
+  return fm ? zonasFC(fm, p.fcRep || p.fc_rep) : null;
+}
+const zonasFCPerfil = (p) => zonasFCdoAluno(p);
 /** zona (0 a 4) de uma FC pelos limites do aluno: os mesmos que aparecem no perfil */
 const zonaFCIdx = (zs, f) => zs.slice(1).filter((z) => f >= z.de).length;
 function zonasFC(fcMax, fcRep) {

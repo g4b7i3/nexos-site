@@ -5405,3 +5405,4 @@ body.sc-cam-on{overflow:hidden}
 .est-lei p{font-size:.88rem;line-height:1.48;color:var(--ink)}
 .est-card .ajuda{margin-top:8px}
 html[data-tema="claro"] .est-pt-on{stroke:#fff}
+.zfm{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:0 10px}

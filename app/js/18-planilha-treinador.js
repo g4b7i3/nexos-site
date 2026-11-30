@@ -2384,7 +2384,7 @@ async function viewCorridaPainel(alunoId, box, staff, m, subs, silencioso) {
       }
       ${
         perfil.fcMax || perfil.lthr
-          ? `<div class="card" style="margin-top:12px"><span class="small muted">Zonas de FC · ${perfil.lthr ? `pela FC de limiar ${perfil.lthr} bpm (teste de 30 min, Friel)` : `FC máx ${Math.round(perfil.fcMax)} bpm${perfil.fc_max ? ' (medida)' : ' (estimada)'}${perfil.fcRep ? ` · repouso ${perfil.fcRep}` : ''}`}</span><div class="zonas" style="margin-top:12px">${zonasFCPerfil(
+          ? `<div class="card" style="margin-top:12px"><span class="small muted">Zonas de FC · ${zonasOk(perfil.zonas_fc_manual) ? (S.staff ? 'definidas por você' : 'definidas pelo seu treinador') : perfil.lthr ? `pela FC de limiar ${perfil.lthr} bpm (teste de 30 min, Friel)` : `FC máx ${Math.round(perfil.fcMax)} bpm${perfil.fc_max ? ' (medida)' : ' (estimada)'}${perfil.fcRep ? ` · repouso ${perfil.fcRep}` : ''}`}</span><div class="zonas" style="margin-top:12px">${zonasFCPerfil(
               perfil,
             )
               .map(

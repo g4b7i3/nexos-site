@@ -217,6 +217,10 @@ function tempoZonasFC(serie, zs) {
 }
 /** zonas da análise da corrida: as mesmas do perfil, com a frase que explica a base */
 function zonasDaAnalise(pc, fm) {
+  if (zonasOk(pc.zonas_fc_manual))
+    return Object.assign(zonasFCManual(pc.zonas_fc_manual, pc.fc_max || fm), {
+      base: 'Zonas definidas pelo treinador',
+    });
   if (pc.lthr) return Object.assign(zonasFCLimiar(pc.lthr, fm), { base: `Zonas pela FC de limiar de ${pc.lthr} bpm` });
   if (!fm) return null;
   return Object.assign(zonasFC(fm, pc.fcRep), {
@@ -482,10 +486,7 @@ function nexosInteligencia(c, { plano = null, perfil = {}, hist = [] } = {}) {
   } else if (!tiros) abertura += '';
   // ---------- 3. zonas de frequência ----------
   // zonas: pela FC de limiar (teste de 30 min) ou pela máxima medida, com a reserva quando há FC de repouso
-  const zf = tempoZonasFC(
-    A.serie,
-    perfil.lthr ? zonasFCLimiar(perfil.lthr, fcMax) : fcMax ? zonasFC(fcMax, perfil.fcRep) : null,
-  );
+  const zf = tempoZonasFC(A.serie, zonasFCdoAluno(perfil, fcMax));
   if (zf) {
     sec.fc.push(`Tempo em cada zona de FC: ${zf.map((x, i) => `Z${i + 1} ${Math.round(x * 100)}%`).join(' · ')}.`);
     if (leveP && zf[2] + zf[3] + zf[4] > 0.35) F.leveForte = true;
