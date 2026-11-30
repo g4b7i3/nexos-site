@@ -3,7 +3,7 @@
 // v5: o código do app vem sempre da internet primeiro (fechar e abrir já atualiza)
 // v6: cache novo (apaga as cópias velhas de quem ficou preso numa versão antiga) e espera mais a internet
 // v7: notificação de videochamada fica na tela, vibra longo e tem o botão Atender
-const CACHE = 'nx-app-v5';
+const CACHE = 'nx-app-v6';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('nx-app-') && k !== CACHE) await caches.delete(k);
@@ -35,7 +35,7 @@ self.addEventListener('fetch', (e) => {
   if (!ESTATICO.test(url.pathname)) return;
   // código do app (app/js e app.css): busca a versão nova primeiro, assim basta fechar e abrir o app para atualizar;
   // se a internet demorar mais de 2,5 s ou faltar, abre com a cópia guardada
-  if (/\/app\/(app\.css|js\/[^/]+\.js)$/.test(url.pathname)) {
+  if (/\/app\/((app|temas)\.css|js\/[^/]+\.js)$/.test(url.pathname)) {
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const rede = fetch(req, { cache: 'no-cache' }).then(async (r) => {

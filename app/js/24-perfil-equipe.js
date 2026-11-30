@@ -159,7 +159,7 @@ function viewPerfil() {
           .join('')}</div>
         <p class="small muted" style="margin-top:14px">Paletas de cor</p>
         <div class="ap-paletas" id="paleta">${PALETAS.map(([k, l, c1, c2]) => `<button type="button" data-paleta="${k}" class="${(document.documentElement.dataset.paleta || 'nexos') === k ? 'on' : ''}" aria-label="Paleta ${l}"><i style="background:linear-gradient(135deg,${c1} 0 45%,${c2} 55% 100%)"></i><span>${l}</span></button>`).join('')}</div>
-        <p class="tiny dim" style="margin-top:8px">A paleta muda os botões, os destaques e os cartões. Fica salva neste celular.</p></div>
+        <p class="tiny dim" style="margin-top:8px">A paleta muda os botões, os destaques e os cartões. Fica salva na sua conta.</p>${estilosHTML()}</div>
       <details class="list-item acc-item" style="margin-top:12px"><summary><span class="ativ-ic">${I.home}</span><div class="grow"><b>Instalar no celular</b><div class="small muted">Ter o app na tela de início</div></div>${I.chev}</summary><p class="small muted" style="margin-top:12px">No navegador, toque em “Compartilhar” ou no menu ⋮ e escolha “Adicionar à tela de início”.</p></details></div>
     <button class="btn danger block" id="sair" style="margin-top:16px">Sair da conta</button>
     <p class="tiny dim center" style="margin-top:16px">Nexos Performance e Saúde · app v1.9 · <a href="../privacidade.html" target="_blank" rel="noopener" class="dim">Política de Privacidade</a></p>

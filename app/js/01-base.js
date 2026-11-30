@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261130032219';
+const NX_BUILD = 'v20261130034405';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -1383,6 +1383,7 @@ async function carregarPerfil() {
   // aparência salva na conta acompanha a pessoa em qualquer aparelho
   if (m?.tema && m.tema !== document.documentElement.dataset.tema) aplicarTema(m.tema);
   if (m?.paleta && m.paleta !== document.documentElement.dataset.paleta) aplicarPaleta(m.paleta);
+  if (typeof estiloDaConta === 'function') estiloDaConta(m);
   // quem já tinha escolhido cores neste aparelho antes de existir o salvamento na conta: leva a escolha para a conta
   if (
     m &&
