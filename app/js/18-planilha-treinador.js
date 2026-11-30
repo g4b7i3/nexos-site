@@ -2272,14 +2272,7 @@ async function viewCorridaPainel(alunoId, box, staff, m, subs, silencioso) {
       ${staff ? '<div class="lixeira" id="lixeira">Solte aqui para excluir</div><p class="tiny dim" style="margin-top:12px">Dica: arraste os modelos da biblioteca para os dias. Arraste um treino de um dia para outro para mudar a data (segure Ctrl ou Alt no computador para copiar). Toque no treino para editar os passos.</p>' : ''}
       ${!staff && !plano.length ? '<p class="small muted" style="margin-top:12px">Quando o seu treinador montar a planilha de corrida, os treinos aparecem aqui.</p>' : ''}`;
   } else if (sub === 'evolucao') {
-    const c3 = cargaHTML3(cargaCorrida(corridas, perfil));
-    const sem = Array(12).fill(0);
-    const base = inicioSemana();
-    corridas.forEach((c) => {
-      const w = Math.floor((base - inicioSemana(new Date(c.data))) / (7 * 864e5));
-      if (w >= 0 && w < 12) sem[11 - w] += c.distancia_m / 1000;
-    });
-    const maxS = Math.max(10, ...sem);
+    const c3 = corridas.length ? '<div id="est-evo"></div>' : '';
     const c30 = corridas.filter((c) => diasDesde(c.data) < 30);
     const km30 = c30.reduce((a, c) => a + c.distancia_m, 0);
     const paceMed = c30.length ? c30.reduce((a, c) => a + c.duracao_s, 0) / (km30 / 1000) : null;
@@ -2293,7 +2286,6 @@ async function viewCorridaPainel(alunoId, box, staff, m, subs, silencioso) {
       c3 +
       `${staff ? `<div id="pv-evo" style="margin-top:${c3 ? 12 : 0}px"></div>` : ''}<div class="stats" style="margin-top:${c3 || staff ? 12 : 0}px"><div class="stat"><b>${f1(km30 / 1000)}</b><span>km em 30 dias</span></div><div class="stat"><b>${c30.length}</b><span>corridas em 30 dias</span></div><div class="stat"><b>${paceMed ? fmtPace(paceMed).replace('/km', '') : '–'}</b><span>pace médio (30 dias)</span></div></div>
       <div class="grid2 g-charts">
-        <div class="card" style="padding:14px"><div class="row between"><span class="small muted" style="font-weight:700">Km por semana</span><span class="tiny dim">12 semanas</span></div><div style="display:flex;gap:5px;margin-top:12px;align-items:flex-end;height:110px">${sem.map((v, i) => `<div title="${f1(v)} km" style="flex:1;height:${(v / maxS) * 100}%;min-height:${v ? 6 : 2}px;border-radius:5px;background:${i === 11 ? 'linear-gradient(180deg,var(--acc),var(--acc2))' : 'var(--s3)'}"></div>`).join('')}</div><div class="row between tiny dim" style="margin-top:6px"><span>12 semanas atrás</span><span>esta semana: ${f1(sem[11])} km</span></div></div>
         ${tend.length > 1 ? `<div class="card" style="padding:12px 8px;margin-top:0"><span class="small muted" style="padding-left:6px;font-weight:700">Pace médio por corrida · menor é melhor</span>${grafico(tend, { fmt: (v) => fmtPace(v * 60).replace('/km', '') })}</div>` : ''}
       </div>
       ${longa ? `<p class="small muted" style="margin-top:12px">Corrida mais longa: <b style="color:var(--ink)">${fmtKm(longa.distancia_m, 1)}</b> em ${fmtDia(longa.data)}</p>` : ''}
@@ -2526,7 +2518,8 @@ async function viewCorridaPainel(alunoId, box, staff, m, subs, silencioso) {
       }
     };
   const q = (s) => box.querySelector(s);
-  if (q('#pv-evo')) previsoesCard(q('#pv-evo'), corridas, perfil);
+  if (q('#pv-evo')) previsoesCard(q('#pv-evo'), corridas, perfil, { membro: m });
+  if (q('#est-evo')) estEvolucao(q('#est-evo'), alunoId, corridas, perfil, m).catch((e) => console.error(e));
   if (q('#reg-c'))
     q('#reg-c').onclick = () =>
       registrarCorrida(alunoId, (id) => {

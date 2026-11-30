@@ -325,7 +325,7 @@ const PV_PER = [
   ['6m', '6 M', 180],
 ];
 /** cartão completo para a tela: abas Hoje/1M/3M/6M e a curva dos 10 km nos últimos 6 meses */
-function previsoesCard(box, corridas, perfil, { titulo = true } = {}) {
+function previsoesCard(box, corridas, perfil, { titulo = true, membro = null } = {}) {
   let per = 'hoje';
   const agora = Date.now();
   const desenhar = () => {
@@ -343,6 +343,7 @@ function previsoesCard(box, corridas, perfil, { titulo = true } = {}) {
       ${titulo ? `<div class="row between" style="gap:8px"><b class="h3">Previsões de desempenho</b>${slashes}</div>` : ''}
       <p class="small muted" style="margin-top:4px">${off ? `Como estavam há ${off === 30 ? '1 mês' : off === 90 ? '3 meses' : '6 meses'}, comparadas com os 30 dias anteriores.` : 'Suas previsões atuais em comparação com as de 30 dias atrás.'}</p>
       ${previsoesGrade(at, an, '30 dias antes')}
+      ${off ? '' : estLeituraPrev(at, an, membro)}
       <div class="seg pv-per">${PV_PER.map(([k, l]) => `<button type="button" data-pv="${k}" class="${k === per ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${hist.length > 2 ? `<div style="margin-top:14px"><span class="small muted" style="font-weight:700">Previsão dos 10 km nos últimos 6 meses · menor é melhor</span>${grafico(hist, { fmt: (v) => fmtDurLongo(v * 60) })}</div>` : ''}
       <p class="pv-cred">Baseado nas equações de Jack Daniels e em estudos de fisiologia do exercício.</p>

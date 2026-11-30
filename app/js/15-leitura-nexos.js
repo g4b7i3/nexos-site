@@ -973,6 +973,7 @@ async function viewCorrida(id) {
           })()
         : ''
     }
+    <div id="est-corr"></div>
     ${analiseBlocos.slice(0, analiseBlocos.length - (c.analise && analiseBlocos.length && analiseBlocos[analiseBlocos.length - 1].includes('Todos os números') ? 1 : 0)).join('')}
     ${
       parc.length
@@ -1016,6 +1017,7 @@ async function viewCorrida(id) {
       usar: (t) => comentarTreino(c, nome, t),
     });
   if (c.analise) bindGraficos($app, c);
+  estCorrida(document.getElementById('est-corr'), c, pc, membroC, plano).catch((e) => console.error(e));
   document.getElementById('apagar-c').onclick = async () => {
     if (!confirm('Apagar esta corrida?')) return;
     const { error } = await sb.from('nx_corridas').delete().eq('id', c.id);
