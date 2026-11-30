@@ -5316,3 +5316,6 @@ body.sc-cam-on{overflow:hidden}
 .rc-ta{margin-top:8px;width:100%;min-height:84px}
 .rc-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .rc-chip{white-space:nowrap;padding:8px 12px;border-radius:999px;border:0;background:var(--s3);color:var(--ink);font:700 .82rem var(--f-b);cursor:pointer}
+
+.b-recado{color:inherit;font-weight:500;display:block;padding:6px 10px;margin-bottom:6px;border-left:3px solid var(--acc);border-radius:6px;background:rgba(127,160,255,.1);font-style:italic;white-space:normal}
+.b-recado b{display:block;font-style:normal;font-size:.72rem;margin-bottom:2px}

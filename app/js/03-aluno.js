@@ -1449,7 +1449,7 @@ async function recadoChecar() {
   recadoUlt = Date.now();
   const { data } = await sb
     .from('nx_notificacoes')
-    .select('id,titulo,corpo,remetente_nome,remetente_foto,criado_em')
+    .select('id,titulo,corpo,remetente_id,remetente_nome,remetente_foto,criado_em')
     .eq('user_id', S.user.id)
     .not('remetente_id', 'is', null)
     .is('visto_em', null)
@@ -1510,7 +1510,14 @@ function recadoAbrir(r) {
     env.textContent = 'Enviando…';
     const { data: nm, error } = await sb
       .from('nx_mensagens')
-      .insert({ org_id: S.org.id, aluno_id: S.user.id, autor_id: S.user.id, texto })
+      .insert({
+        org_id: S.org.id,
+        aluno_id: S.user.id,
+        autor_id: S.user.id,
+        texto,
+        recado_txt: String(r.corpo || '').slice(0, 300),
+        recado_autor: r.remetente_id || null,
+      })
       .select('id')
       .single();
     if (error) {
@@ -1518,7 +1525,13 @@ function recadoAbrir(r) {
       env.textContent = 'Enviar comentário';
       return toast('Não foi possível enviar agora. Tente de novo.', true);
     }
-    notificar('mensagem', nm && nm.id);
+    // aviso ao treinador já dizendo que é a resposta ao recado dele
+    if (r.remetente_id && nm && nm.id)
+      sb.functions.invoke('nx-comunicado', { body: { acao: 'resposta', id: nm.id } }).then(
+        (x) => x && x.error && notificar('mensagem', nm.id),
+        () => notificar('mensagem', nm.id),
+      );
+    else notificar('mensagem', nm && nm.id);
     toast(`Comentário enviado para o ${primeiro}.`);
     fechar();
   };
