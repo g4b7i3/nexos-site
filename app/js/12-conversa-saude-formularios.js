@@ -4,16 +4,26 @@
 
 /* ---------- conversa aluno ↔ treinador ---------- */
 async function contarMsgNovas() {
-  let q = sb.from('nx_mensagens').select('aluno_id,autor_id').eq('org_id', S.org.id).eq('lida', false).limit(1000);
+  let q = sb
+    .from('nx_mensagens')
+    .select('aluno_id,autor_id,treinador_id')
+    .eq('org_id', S.org.id)
+    .eq('lida', false)
+    .limit(1000);
   if (!S.staff) q = q.eq('aluno_id', S.user.id);
   const [{ data }, vis] = await Promise.all([q, S.staff ? idsMeusAlunos() : null]);
+  // cada treinador conta só a conversa dele com o aluno (as antigas sem dono contam para todos)
   const l = (data || []).filter((m) =>
-    S.staff ? m.autor_id === m.aluno_id && vis.has(m.aluno_id) : m.autor_id !== S.user.id,
+    S.staff
+      ? m.autor_id === m.aluno_id && vis.has(m.aluno_id) && (!m.treinador_id || m.treinador_id === S.user.id)
+      : m.autor_id !== S.user.id,
   );
   S.cache.msgNovas = l.length;
   S.cache.msgPorAluno = {};
+  S.cache.msgPorTr = {};
   l.forEach((m) => {
     S.cache.msgPorAluno[m.aluno_id] = (S.cache.msgPorAluno[m.aluno_id] || 0) + 1;
+    if (m.treinador_id) S.cache.msgPorTr[m.treinador_id] = (S.cache.msgPorTr[m.treinador_id] || 0) + 1;
   });
   return l;
 }
@@ -52,7 +62,12 @@ async function atendimentoHoje() {
       .join('')}
     <p class="tiny dim">Respondemos em até 12 horas úteis. Domingos e feriados: só relatos de dor ou lesão e dúvidas de véspera de prova. Horário sujeito a alterações.</p></div></details>`;
 }
-async function viewConversa(alunoId, box, staff, sessaoId) {
+// cada treinador tem a sua conversa com o aluno: o aluno com mais de um treinador escolhe com quem fala
+const convTreinadores = (porId) =>
+  [...new Set([S.me && S.me.treinador_id, S.me && S.me.treinador_forca_id, S.me && S.me.treinador_corrida_id])].filter(
+    (id) => id && porId[id],
+  );
+async function viewConversa(alunoId, box, staff, sessaoId, comQuem) {
   let ref = null;
   if (sessaoId) {
     const { data } = await sb
@@ -64,8 +79,19 @@ async function viewConversa(alunoId, box, staff, sessaoId) {
   }
   const equipeToda = await carregarEquipe();
   const porId = Object.fromEntries(equipeToda.map((p) => [p.user_id, p]));
-  const resp = !staff && S.me.treinador_id && porId[S.me.treinador_id];
+  const meusTr = staff ? [] : convTreinadores(porId);
+  let lembrado = null;
+  try {
+    lembrado = sessionStorage.getItem('nx-conv-tr');
+  } catch {}
+  // de qual treinador é esta conversa (para a equipe, sempre a de quem está usando)
+  const alvo = staff ? S.user.id : [comQuem, lembrado].find((id) => id && meusTr.includes(id)) || meusTr[0] || null;
+  const resp = !staff && alvo && porId[alvo];
   const equipe = resp ? [resp] : equipeToda;
+  // a conversa do responsável também guarda as mensagens antigas que não tinham treinador
+  const comAntigas = staff || (alvo && alvo === S.me.treinador_id);
+  const daConversa = (q) =>
+    !alvo ? q : comAntigas ? q.or(`treinador_id.eq.${alvo},treinador_id.is.null`) : q.eq('treinador_id', alvo);
   const nomesEq = equipe.map((p) => firstName(p.nome));
   if (staff) {
     const { data: al } = await sb
@@ -88,16 +114,46 @@ async function viewConversa(alunoId, box, staff, sessaoId) {
             .join('')}</div>`
         : ''
     }<div class="grow" style="min-width:0"><h1 class="h2">${equipe.length ? esc(nomesEq.length > 1 ? nomesEq.slice(0, -1).join(', ') + ' e ' + nomesEq[nomesEq.length - 1] : nomesEq[0]) : 'Seu treinador'}</h1><p class="small muted">${equipe.length > 1 ? 'Treinadores da Nexos' : 'Seu treinador na Nexos'}</p><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:4px">${equipe.map((p) => `<span data-pres="${p.user_id}" data-pres-pre="${equipe.length > 1 ? esc(firstName(p.nome)) + ': ' : ''}"></span>`).join('')}</div></div></div>
-    <p class="small muted" style="margin-top:12px">Dúvidas, ajustes no treino ou como você está se sentindo.</p>${atendimentoHTML(equipe)}`
+    ${
+      meusTr.length > 1
+        ? `<div class="conv-trs" role="tablist">${meusTr
+            .map((id) => {
+              const p = porId[id],
+                n = (S.cache.msgPorTr || {})[id] || 0;
+              const area =
+                id === S.me.treinador_forca_id
+                  ? 'Força'
+                  : id === S.me.treinador_corrida_id
+                    ? 'Corrida'
+                    : faz('corrida') && !S.me.treinador_corrida_id
+                      ? 'Corrida'
+                      : faz('musculacao') && !S.me.treinador_forca_id
+                        ? 'Força'
+                        : 'Responsável';
+              return `<button type="button" role="tab" class="conv-tr${id === alvo ? ' on' : ''}" data-conv-tr="${id}">${fotoHTML(p, 'sm')}<span><b>${esc(firstName(p.nome))}</b><small>${area}</small></span>${n && id !== alvo ? `<i class="cv-n">${n}</i>` : ''}</button>`;
+            })
+            .join('')}</div>`
+        : ''
+    }
+    <p class="small muted" style="margin-top:12px">Dúvidas, ajustes no treino ou como você está se sentindo.${meusTr.length > 1 ? ' Cada treinador tem a sua conversa com você.' : ''}</p>${atendimentoHTML(equipe)}`
   }
     <div class="chat" id="chat">${esqBloco('chat')}</div>
     ${staff && ref ? '<div id="sug-conv" style="margin-bottom:10px"></div>' : ''}
     <form class="composer" id="f-msg">
       <div id="ref-box"></div>
-      <div class="row" style="gap:8px;align-items:flex-end"><textarea class="textarea" name="texto" rows="1" maxlength="2000" placeholder="${staff ? 'Escreva para o aluno…' : 'Escreva para o seu treinador…'}" required></textarea>${staff ? botaoAudioHTML() : ''}<button class="btn send" aria-label="Enviar">${I.arrow}</button></div>
+      <div class="row" style="gap:8px;align-items:flex-end"><textarea class="textarea" name="texto" rows="1" maxlength="2000" placeholder="${staff ? 'Escreva para o aluno…' : resp ? `Escreva para ${esc(firstName(resp.nome))}…` : 'Escreva para o seu treinador…'}" required></textarea>${staff ? botaoAudioHTML() : ''}<button class="btn send" aria-label="Enviar">${I.arrow}</button></div>
     </form>`;
   const $chat = box.querySelector('#chat'),
     f = box.querySelector('#f-msg');
+  box.querySelectorAll('[data-conv-tr]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        try {
+          sessionStorage.setItem('nx-conv-tr', b.dataset.convTr);
+        } catch {}
+        viewConversa(alunoId, box, staff, null, b.dataset.convTr);
+      }),
+  );
   if (!staff) vigiarPresenca();
   try {
     const rk = 'nx-rasc-' + alunoId,
@@ -182,11 +238,13 @@ async function viewConversa(alunoId, box, staff, sessaoId) {
     contarMsgNovas();
   };
   const carregar = async () => {
-    const { data, error } = await sb
-      .from('nx_mensagens')
-      .select('*, nx_sessoes(treino_titulo,iniciado_em)')
-      .eq('org_id', S.org.id)
-      .eq('aluno_id', alunoId)
+    const { data, error } = await daConversa(
+      sb
+        .from('nx_mensagens')
+        .select('*, nx_sessoes(treino_titulo,iniciado_em)')
+        .eq('org_id', S.org.id)
+        .eq('aluno_id', alunoId),
+    )
       .order('criado_em')
       .limit(400);
     if (error || !document.body.contains($chat)) return;
@@ -219,7 +277,7 @@ async function viewConversa(alunoId, box, staff, sessaoId) {
     }
     const naoLidas = msgs.filter((m) => !m.lida && !ladoMeu(m));
     if (naoLidas.length) {
-      let q = sb.from('nx_mensagens').update({ lida: true }).eq('aluno_id', alunoId).eq('lida', false);
+      let q = daConversa(sb.from('nx_mensagens').update({ lida: true }).eq('aluno_id', alunoId).eq('lida', false));
       q = staff ? q.eq('autor_id', alunoId) : q.neq('autor_id', S.user.id);
       await q;
       await contarMsgNovas();
@@ -248,7 +306,14 @@ async function viewConversa(alunoId, box, staff, sessaoId) {
     btn.disabled = true;
     const { data: nm, error } = await sb
       .from('nx_mensagens')
-      .insert({ org_id: S.org.id, aluno_id: alunoId, autor_id: S.user.id, texto, sessao_id: ref ? ref.id : null })
+      .insert({
+        org_id: S.org.id,
+        aluno_id: alunoId,
+        autor_id: S.user.id,
+        texto,
+        sessao_id: ref ? ref.id : null,
+        treinador_id: alvo,
+      })
       .select('id')
       .single();
     btn.disabled = false;

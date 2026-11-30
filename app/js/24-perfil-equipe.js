@@ -256,7 +256,7 @@ function viewPerfil() {
           tc = outro(S.me.treinador_corrida_id);
         if (!box || !t) return;
         const item = (p, txt) =>
-          `<a class="list-item" href="#/conversa" style="color:inherit">${fotoHTML(p, 'md')}<div class="grow" style="min-width:0"><b class="ellip" style="display:block">${esc(p.nome)}</b><div class="small muted">${txt} · toque para conversar</div></div>${I.chev}</a>`;
+          `<a class="list-item" href="#/conversa/${p.user_id}" style="color:inherit">${fotoHTML(p, 'md')}<div class="grow" style="min-width:0"><b class="ellip" style="display:block">${esc(p.nome)}</b><div class="small muted">${txt} · toque para conversar</div></div>${I.chev}</a>`;
         // o responsável aparece com as modalidades que ele mesmo treina; os outros, com a modalidade de cada um
         const mods = [faz('corrida') && !tc ? 'corrida' : '', faz('musculacao') && !tf ? 'força' : ''].filter(Boolean);
         const txtResp = `${mods.length ? mods.join(' e ').replace(/^./, (c) => c.toUpperCase()) + ' e r' : 'R'}esponsável pelos seus treinos`;

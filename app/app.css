@@ -5440,3 +5440,11 @@ html[data-tema="claro"] .est-pt-on{stroke:#fff}
 .apl-trilho i:nth-child(1){left:0;width:7px;top:0;bottom:0}.apl-trilho i:nth-child(2){left:10px;right:4px;top:5px;height:14px;opacity:.5}.apl-trilho i:nth-child(3){left:10px;right:4px;top:23px;height:16px;opacity:.5}
 .apl-cartaz i:nth-child(1){left:0;right:0;top:0;height:26px}.apl-cartaz i:nth-child(2){left:4px;width:16px;top:30px;height:10px;opacity:.5}.apl-cartaz i:nth-child(3){left:22px;width:16px;top:30px;height:10px;opacity:.5}
 .apl-placar i:nth-child(1){left:4px;width:12px;top:4px;height:14px}.apl-placar i:nth-child(2){right:4px;width:12px;top:4px;height:14px}.apl-placar i:nth-child(3){left:4px;right:4px;top:22px;height:18px;opacity:.5}
+/* conversa: um botão para cada treinador do aluno */
+.conv-trs{display:flex;gap:8px;margin-top:14px;overflow-x:auto;scrollbar-width:none}
+.conv-tr{position:relative;display:flex;align-items:center;gap:10px;flex:1 0 auto;min-width:0;padding:8px 14px 8px 8px;border-radius:999px;border:1px solid var(--line2);background:var(--s1);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.conv-tr span{display:flex;flex-direction:column;line-height:1.15}
+.conv-tr small{color:var(--mute);font-size:.74rem}
+.conv-tr.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc,#fff)}
+.conv-tr.on small{color:inherit;opacity:.8}
+.conv-tr .cv-n{position:absolute;top:-4px;right:-2px}

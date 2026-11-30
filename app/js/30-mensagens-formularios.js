@@ -25,14 +25,15 @@ async function staffMensagens(alunoId) {
       .order('nome'),
     sb
       .from('nx_mensagens')
-      .select('aluno_id,autor_id,texto,criado_em,lida')
+      .select('aluno_id,autor_id,texto,criado_em,lida,treinador_id')
       .eq('org_id', S.org.id)
       .order('criado_em', { ascending: false })
       .limit(2000),
   ]);
   const membros = (membrosT || []).filter(ehMeuAluno),
     vis = new Set(membros.map((m) => m.user_id)),
-    msgs = (msgsT || []).filter((m) => vis.has(m.aluno_id));
+    // só a minha conversa com cada aluno (a de outro treinador com o mesmo aluno fica com ele)
+    msgs = (msgsT || []).filter((m) => vis.has(m.aluno_id) && (!m.treinador_id || m.treinador_id === S.user.id));
   dockStaff();
   const ult = {},
     nl = {};
@@ -92,7 +93,7 @@ async function staffMensagens(alunoId) {
     if (!lst || !location.hash.startsWith('#/mensagens')) return clearInterval(S.msgT);
     const { data } = await sb
       .from('nx_mensagens')
-      .select('aluno_id,autor_id,texto,criado_em,lida')
+      .select('aluno_id,autor_id,texto,criado_em,lida,treinador_id')
       .eq('org_id', S.org.id)
       .order('criado_em', { ascending: false })
       .limit(2000);
@@ -100,6 +101,7 @@ async function staffMensagens(alunoId) {
     Object.keys(ult).forEach((k) => delete ult[k]);
     Object.keys(nl).forEach((k) => delete nl[k]);
     data.forEach((m) => {
+      if (m.treinador_id && m.treinador_id !== S.user.id) return;
       if (!ult[m.aluno_id]) ult[m.aluno_id] = m;
       if (m.autor_id === m.aluno_id && !m.lida && m.aluno_id !== alunoId) nl[m.aluno_id] = (nl[m.aluno_id] || 0) + 1;
     });
