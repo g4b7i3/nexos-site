@@ -1346,14 +1346,17 @@ async function pagarComPix(c) {
     return openSheet(
       '<div class="h2">Pix ainda não configurado</div><p class="muted" style="margin:10px 0 18px">Fale com o seu treinador para combinar o pagamento.</p><button class="btn block" data-close>Entendi</button>',
     );
-  // a partir do toque em Pagar, o app fica na tela de pagamento até o comprovante ser enviado
-  try {
-    localStorage.setItem(TRAVA_PAG(), c.id);
-  } catch {}
+  // a trava (só sai depois do comprovante) vale só a partir do dia do vencimento; antes disso o aluno pode só olhar e voltar
+  if (pagTravaVale(c))
+    try {
+      localStorage.setItem(TRAVA_PAG(), c.id);
+    } catch {}
   closeSheet(true);
   return viewPagamentoTrava(c, pix);
 }
 const TRAVA_PAG = () => 'nx-pag-trava-' + (S.user && S.user.id);
+// a tela de pagamento só prende o aluno no dia do vencimento ou depois
+const pagTravaVale = (c) => !!c && !!c.vencimento && c.vencimento <= hojeISO();
 /** cobrança que o aluno começou a pagar e ainda não mandou o comprovante (ou null) */
 async function travaPagamento() {
   let id = null;
@@ -1363,7 +1366,7 @@ async function travaPagamento() {
   if (!id) return null;
   const { data: c, error } = await sb.from('nx_cobrancas').select('*').eq('id', id).maybeSingle();
   if (error) return null;
-  if (!c || c.aluno_id !== S.user.id || c.status !== 'aberta') {
+  if (!c || c.aluno_id !== S.user.id || c.status !== 'aberta' || !pagTravaVale(c)) {
     try {
       localStorage.removeItem(TRAVA_PAG());
     } catch {}
@@ -1389,7 +1392,7 @@ async function viewPagamentoTrava(c, pix) {
     <p class="eyebrow">Mensalidade de ${esc(nomeMes(c.competencia).split(' ')[0])}</p>
     <h1 class="h1" style="margin-top:4px">${brl(c.valor)}</h1>
     <p class="small muted">${esc(c.descricao || '')}${pix.nome ? ` · para ${esc(pix.nome)}` : ''}</p>
-    <p class="small" style="margin:12px 0 4px">Pague pelo Pix e envie o comprovante aqui. O app volta ao normal assim que o comprovante for enviado.</p>
+    <p class="small" style="margin:12px 0 4px">${pagTravaVale(c) ? 'Pague pelo Pix e envie o comprovante aqui. O app volta ao normal assim que o comprovante for enviado.' : `A mensalidade ${esc(quandoVence(c))}. Pague pelo Pix e envie o comprovante aqui, ou volte e pague mais perto do dia.`}</p>
     ${
       codigo
         ? `<div class="qr-box" id="qr"><div class="boot-bar"><i></i></div></div>
@@ -1399,8 +1402,19 @@ async function viewPagamentoTrava(c, pix) {
         : '<p class="small muted" style="margin:10px 0">Fale com o seu treinador para receber os dados do Pix.</p>'
     }
     ${comprovanteBlocoHTML()}
+    ${pagTravaVale(c) ? '' : '<button type="button" class="btn ghost block" id="pag-voltar" style="margin-top:14px">Voltar para o app</button>'}
   </section>`;
   const r = $app;
+  const volta = r.querySelector('#pag-voltar');
+  if (volta)
+    volta.onclick = () => {
+      try {
+        localStorage.removeItem(TRAVA_PAG());
+      } catch {}
+      $dock.hidden = false;
+      location.hash = '#/pagamentos';
+      router();
+    };
   if (codigo) {
     try {
       r.querySelector('#qr').innerHTML = await qrSVG(codigo);
