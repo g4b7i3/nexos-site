@@ -2309,7 +2309,7 @@ async function viewCorridaPainel(alunoId, box, staff, m, subs, silencioso) {
       <div class="${staff ? 'pl-grid' : ''}">
         ${
           staff
-            ? `<aside class="biblio ${store.get('nx_bib_aberta', false) ? 'aberta' : ''}"><div class="biblio-h"><b>Biblioteca</b><span class="tiny dim">arraste para um dia</span><button type="button" class="bib-tog" id="bib-tog" aria-label="Mostrar ou esconder a biblioteca"><span class="bt-abrir">Abrir</span><span class="bt-fechar">Fechar</span>${I.chev}</button></div><p class="bib-dica">Toque em <b>+</b> no dia para escolher um treino, ou abra a biblioteca para arrastar.</p>${chipsNivHTML(store.get('nx_bib_niv', 'todos'), 'bib-niv')}<div class="biblio-l">${modelos
+            ? `<aside class="biblio ${store.get('nx_bib_aberta', false) ? 'aberta' : ''}"><div class="biblio-h"><b>Biblioteca</b><span class="tiny dim">arraste para um dia</span><button type="button" class="bib-tog" id="bib-tog" aria-label="Mostrar ou esconder a biblioteca"><span class="bt-abrir">Abrir</span><span class="bt-fechar">Fechar</span>${I.chev}</button></div><p class="bib-dica">Toque em <b>+</b> no dia para escolher um treino, ou abra a biblioteca para arrastar.</p>${chipsNivHTML(store.get('nx_bib_niv', 'todos'), 'bib-niv')}<div class="biblio-l"><button type="button" class="mod mod-novo" id="novo-kpk-pl"${store.get('nx_bib_niv', 'todos') === 'meus' ? '' : ' hidden'}><span class="mn-ic">${I.flag}</span><b>Novo plano de prova km por km</b><span>cada km com o seu ritmo</span></button>${modelos
                 .slice()
                 .sort((x, y) => ordemCat(x) - ordemCat(y))
                 .map((md) =>
@@ -2778,6 +2778,8 @@ async function viewCorridaPainel(alunoId, box, staff, m, subs, silencioso) {
         const ab = bt.closest('.biblio').classList.toggle('aberta');
         store.set('nx_bib_aberta', ab);
       };
+    const nkp = q('#novo-kpk-pl');
+    if (nkp) nkp.onclick = () => novoPlanoKmPorKm(perfil, () => viewCorridaPainel(alunoId, box, staff, m, subs, true));
     const bn = q('#bib-niv');
     if (bn)
       bn.onclick = (e) => {
@@ -2785,7 +2787,9 @@ async function viewCorridaPainel(alunoId, box, staff, m, subs, silencioso) {
         if (!b) return;
         store.set('nx_bib_niv', b.dataset.niv);
         bn.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === b));
-        box.querySelectorAll('.biblio-l .mod').forEach((el) => {
+        const nk = q('#novo-kpk-pl');
+        if (nk) nk.hidden = b.dataset.niv !== 'meus';
+        box.querySelectorAll('.biblio-l .mod[data-mod]').forEach((el) => {
           const md = modelos.find((x) => x.id === el.dataset.mod);
           el.hidden = !!md && md.tipo !== 'folga' && !passaNiv(md, b.dataset.niv);
         });

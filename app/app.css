@@ -5455,3 +5455,7 @@ html[data-tema="claro"] .est-pt-on{stroke:#fff}
 @media(max-width:560px){.passo .pc-campo{grid-column:2/4}}
 .kpk{margin-top:12px;border:1px solid var(--line2)}
 .kpk-dist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.mod.mod-novo{display:flex;flex-direction:column;justify-content:center;gap:6px;text-align:left;border:2px dashed var(--acc);background:transparent;color:inherit;font:inherit;cursor:pointer}
+.mod.mod-novo .mn-ic{color:var(--acc)}
+.mod.mod-novo .mn-ic svg{width:26px;height:26px}
+.mod.mod-novo span:last-child{font-size:.8rem;color:var(--mute)}
