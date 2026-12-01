@@ -31,19 +31,31 @@ const PROTOCOLOS = {
     F: ['triceps', 'subescapular', 'suprailiaca', 'abdominal'],
   },
 };
+// [chave, nome, onde medir] (padronização da perimetria; fita justa, sem comprimir, aluno em pé e relaxado)
 const PERIM = [
-  ['pescoco', 'Pescoço'],
-  ['torax', 'Tórax'],
-  ['cintura', 'Cintura'],
-  ['abdomen', 'Abdômen'],
-  ['quadril', 'Quadril'],
-  ['braco_d', 'Braço dir.'],
-  ['braco_e', 'Braço esq.'],
-  ['antebraco', 'Antebraço'],
-  ['coxa_d', 'Coxa dir.'],
-  ['coxa_e', 'Coxa esq.'],
-  ['panturrilha_d', 'Panturrilha dir.'],
-  ['panturrilha_e', 'Panturrilha esq.'],
+  ['ombro', 'Ombro', 'Na maior porção dos deltoides, passando pelo centro dos dois.'],
+  ['torax', 'Tórax', 'Mulher: na linha axilar. Homem: em cima dos mamilos. No fim de uma expiração normal.'],
+  ['cintura', 'Cintura', 'No ponto mais estreito do tronco, abaixo das últimas costelas.'],
+  ['abdomen', 'Abdômen', 'Em cima da cicatriz umbilical.'],
+  ['quadril', 'Quadril', 'Na maior porção dos glúteos, pés juntos.'],
+  [
+    'pescoco',
+    'Pescoço',
+    'Logo abaixo da cartilagem da laringe (pomo de adão), com a fita levemente inclinada para a frente.',
+  ],
+  ['braco_d', 'Braço dir. relaxado', 'Ponto médio entre o acrômio e o olécrano, braço solto ao lado do corpo.'],
+  ['braco_e', 'Braço esq. relaxado', 'Ponto médio entre o acrômio e o olécrano, braço solto ao lado do corpo.'],
+  ['braco_f_d', 'Braço dir. contraído', 'Na maior porção do bíceps, com o cotovelo flexionado e o braço contraído.'],
+  ['braco_f_e', 'Braço esq. contraído', 'Na maior porção do bíceps, com o cotovelo flexionado e o braço contraído.'],
+  ['antebraco', 'Antebraço', 'Na maior porção do antebraço, braço estendido e mão relaxada.'],
+  ['coxa_prox_d', 'Coxa dir. proximal', 'Logo abaixo da prega glútea.'],
+  ['coxa_prox_e', 'Coxa esq. proximal', 'Logo abaixo da prega glútea.'],
+  ['coxa_d', 'Coxa dir. medial', 'Ponto médio entre a linha inguinal e a borda superior da patela.'],
+  ['coxa_e', 'Coxa esq. medial', 'Ponto médio entre a linha inguinal e a borda superior da patela.'],
+  ['coxa_dist_d', 'Coxa dir. distal', 'Ponto médio entre a coxa medial e a borda superior da patela.'],
+  ['coxa_dist_e', 'Coxa esq. distal', 'Ponto médio entre a coxa medial e a borda superior da patela.'],
+  ['panturrilha_d', 'Panturrilha dir.', 'Na maior porção da panturrilha, em pé com o peso nas duas pernas.'],
+  ['panturrilha_e', 'Panturrilha esq.', 'Na maior porção da panturrilha, em pé com o peso nas duas pernas.'],
 ];
 const BIO = [
   ['gordura', '% de gordura', '%'],
@@ -387,7 +399,14 @@ async function formAvaliacao(alunoId, avId) {
           <div id="b-bio"><div class="grid2">${BIO.map(([k, l, u]) => `<label class="field"><span>${l}</span>${inp('b_' + k, (av.bio || {})[k], '', u)}</label>`).join('')}</div></div>
         </div>
         <div class="card"><span class="eyebrow">Perímetros</span>
-          <div class="grid3" style="margin-top:12px">${PERIM.map(([k, l]) => `<label class="field"><span>${l}</span>${inp('p_' + k, (av.perimetros || {})[k], '', 'cm')}</label>`).join('')}</div></div>
+          <details class="perim-como" style="margin-top:10px"><summary class="small">Como medir cada ponto</summary><ul class="small muted">${PERIM.filter(
+            ([k]) => !/_e$/.test(k),
+          )
+            .map(([, l, como]) => `<li><b>${esc(l.replace(/ dir\./, ''))}:</b> ${esc(como)}</li>`)
+            .join(
+              '',
+            )}</ul><p class="tiny dim">Fita justa na pele, sem apertar, sempre do lado direito quando só houver um campo. Meça no mesmo horário e nas mesmas condições para comparar.</p></details>
+          <div class="grid3" style="margin-top:12px">${PERIM.map(([k, l, como]) => `<label class="field" title="${esc(como)}"><span>${l}</span>${inp('p_' + k, (av.perimetros || {})[k], '', 'cm')}</label>`).join('')}</div></div>
         <div class="card"><span class="eyebrow">Flexibilidade e observações</span>
           <label class="field" style="margin-top:12px"><span>Banco de Wells (sentar e alcançar)</span>${inp('flex', av.flexibilidade, '', 'cm')}</label>
           <label class="field"><span>Observações para o aluno</span><textarea class="textarea" name="obs" placeholder="Ex.: ótima evolução na cintura; manter foco no sono e hidratação">${esc(av.observacoes || '')}</textarea></label></div>

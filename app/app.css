@@ -5480,3 +5480,4 @@ html[data-tema="claro"] .est-pt-on{stroke:#fff}
 .vf-jan .ex-vid{margin:0}
 .vf-jan video{display:block;width:100%;max-height:60vh;background:#000}
 .vf-jan .tiny{padding:4px 10px 6px;color:#9aa8c0}
+.perim-como summary{cursor:pointer;color:var(--acc);font-weight:600}.perim-como ul{margin:8px 0 6px 18px;display:grid;gap:4px;line-height:1.4}
