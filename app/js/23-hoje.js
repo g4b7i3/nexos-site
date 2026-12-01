@@ -978,35 +978,39 @@ async function staffHoje() {
       (b.onclick = async () => {
         const m = pendentes.find((x) => x.user_id === b.dataset.aprovar);
         if (!m) return;
-        b.disabled = true;
-        b.textContent = 'Aprovando…';
-        const { data: r, error } = await sb.functions.invoke('nx-email', {
-          body: { org_id: S.org.id, acao: 'aprovar', aluno_id: m.user_id },
-        });
-        if (error || !r || r.erro) {
-          b.disabled = false;
-          b.innerHTML = `${I.check} Aprovar`;
-          return toast((r && r.erro) || 'Não foi possível aprovar agora.', true);
-        }
-        S.cache.nomes = null;
-        if (r.enviado) {
-          toast(`${firstName(m.nome)} aprovado! O acesso foi para ${r.email}.`);
-          return staffHoje();
-        }
-        if (r.senha)
-          return (
-            mostrarCredenciais(
-              { nome: m.nome, telefone: m.telefone, email: r.email, senha: r.senha },
-              false,
-              true,
-              'acesso',
-            ),
-            staffHoje()
-          );
-        toast(`${firstName(m.nome)} aprovado! Já pode entrar no app com a senha que criou.`);
-        staffHoje();
+        // primeiro quem cuida da força (se fechar sem escolher, nada é aprovado), depois aprova
+        perguntarTreinadorForca(m.user_id, m.nome, () => aprovarPendente(b, m));
       }),
   );
+  const aprovarPendente = async (b, m) => {
+    b.disabled = true;
+    b.textContent = 'Aprovando…';
+    const { data: r, error } = await sb.functions.invoke('nx-email', {
+      body: { org_id: S.org.id, acao: 'aprovar', aluno_id: m.user_id },
+    });
+    if (error || !r || r.erro) {
+      b.disabled = false;
+      b.innerHTML = `${I.check} Aprovar`;
+      return toast((r && r.erro) || 'Não foi possível aprovar agora.', true);
+    }
+    S.cache.nomes = null;
+    if (r.enviado) {
+      toast(`${firstName(m.nome)} aprovado! O acesso foi para ${r.email}.`);
+      return staffHoje();
+    }
+    if (r.senha)
+      return (
+        mostrarCredenciais(
+          { nome: m.nome, telefone: m.telefone, email: r.email, senha: r.senha },
+          false,
+          true,
+          'acesso',
+        ),
+        staffHoje()
+      );
+    toast(`${firstName(m.nome)} aprovado! Já pode entrar no app com a senha que criou.`);
+    staffHoje();
+  };
   $app.querySelectorAll('[data-recusar]').forEach(
     (b) =>
       (b.onclick = async () => {
@@ -1645,3 +1649,44 @@ function encaixarNumeros(raiz = document) {
   });
 }
 window.addEventListener('resize', () => encaixarNumeros());
+
+/** aluno novo que faz força: pergunta quem cuida dela (sem isso, a força fica com o responsável
+    e o aluno não aparece para o treinador de força) */
+async function perguntarTreinadorForca(alunoId, nome, depois) {
+  const { data: al } = await sb
+    .from('nx_membros')
+    .select('modalidades,treinador_id,treinador_forca_id')
+    .eq('org_id', S.org.id)
+    .eq('user_id', alunoId)
+    .maybeSingle();
+  if (!al || al.treinador_forca_id || !(al.modalidades || []).includes('musculacao')) return depois();
+  const eq = await carregarEquipe();
+  if (eq.length < 2) return depois();
+  const resp = al.treinador_id || S.user.id;
+  openSheet(
+    `<p class="eyebrow">Treino de força</p><div class="h2" style="margin-top:4px">Quem cuida da força de ${esc(firstName(nome))}?</div>
+    <p class="small muted" style="margin:6px 0 14px">O aluno aparece para esse treinador, com os treinos de força. Depois de escolher, a aprovação continua. Dá para trocar depois na ficha do aluno, em Dados.</p>
+    <div class="stack">${eq.map((p) => `<button class="btn ${p.user_id === resp ? 'ghost' : ''} block" data-forca="${p.user_id}">${esc(p.nome)}${p.user_id === S.user.id ? ' (você)' : ''}</button>`).join('')}</div>`,
+    (r) =>
+      r.querySelectorAll('[data-forca]').forEach(
+        (b) =>
+          (b.onclick = async () => {
+            const v = b.dataset.forca === resp ? null : b.dataset.forca;
+            b.disabled = true;
+            if (v) {
+              const { error } = await sb
+                .from('nx_membros')
+                .update({ treinador_forca_id: v })
+                .eq('org_id', S.org.id)
+                .eq('user_id', alunoId);
+              if (error) {
+                b.disabled = false;
+                return toast('Não foi possível salvar.', true);
+              }
+            }
+            closeSheet(true);
+            depois();
+          }),
+      ),
+  );
+}
