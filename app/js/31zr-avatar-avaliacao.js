@@ -18,15 +18,20 @@ const AV3D_ANEIS = [
   ['cintura', 'Cintura', 0.625, 'tronco', 'd'],
   ['abdomen', 'Abdômen', 0.59, 'tronco', 'e'],
   ['quadril', 'Quadril', 0.545, 'tronco', 'd'],
+  ['ombro', 'Ombro', 0.815, 'ombro', 'd'],
   ['braco_d', 'Braço dir.', 0.705, 'bracoD', 'e'],
   ['braco_e', 'Braço esq.', 0.705, 'bracoE', 'd'],
   ['antebraco', 'Antebraço', 0.585, 'bracoD', 'e'],
-  ['coxa_d', 'Coxa dir.', 0.44, 'pernaD', 'e'],
-  ['coxa_e', 'Coxa esq.', 0.44, 'pernaE', 'd'],
+  ['coxa_prox_d', 'Coxa prox. dir.', 0.47, 'pernaD', 'e'],
+  ['coxa_d', 'Coxa dir.', 0.42, 'pernaD', 'e'],
+  ['coxa_e', 'Coxa esq.', 0.42, 'pernaE', 'd'],
+  ['coxa_dist_d', 'Coxa dist. dir.', 0.36, 'pernaD', 'e'],
   ['panturrilha_d', 'Panturrilha dir.', 0.255, 'pernaD', 'e'],
   ['panturrilha_e', 'Panturrilha esq.', 0.255, 'pernaE', 'd'],
 ];
 const av3dMalhas = {};
+// fotos paradas (frente e costas) de cada avaliação, para o relatório em PDF
+const av3dFotos = {};
 function av3dMalha(sx) {
   const k = sx === 'F' ? 'f' : 'm';
   return (av3dMalhas[k] =
@@ -66,15 +71,17 @@ function av3dFatia(m, y, reg) {
     const vx = p[i * 3],
       b = m.braco[i] > 127;
     const ok =
-      reg === 'tronco'
-        ? !b && Math.abs(vx) < 0.24
-        : reg === 'bracoD'
-          ? b && vx < 0
-          : reg === 'bracoE'
-            ? b && vx > 0
-            : reg === 'pernaD'
-              ? !b && vx < -0.005 && vx > -0.2
-              : !b && vx > 0.005 && vx < 0.2;
+      reg === 'ombro'
+        ? Math.abs(vx) < 0.3
+        : reg === 'tronco'
+          ? !b && Math.abs(vx) < 0.24
+          : reg === 'bracoD'
+            ? b && vx < 0
+            : reg === 'bracoE'
+              ? b && vx > 0
+              : reg === 'pernaD'
+                ? !b && vx < -0.005 && vx > -0.2
+                : !b && vx > 0.005 && vx < 0.2;
     if (!ok) continue;
     const vz = p[i * 3 + 2];
     x0 = Math.min(x0, vx);
@@ -89,8 +96,7 @@ function av3dHTML() {
   return `<div class="card av3d no-print" id="av3d"><div class="av3d-palco"><div class="av3d-rot" aria-hidden="true"></div></div><p class="tiny dim av3d-dica">Arraste para girar</p></div><div class="av3d-print" id="av3d-print"></div>`;
 }
 /** monta o avatar no relatório; av e ant são a avaliação e a anterior */
-async function av3dMontar(av, ant) {
-  const box = document.getElementById('av3d');
+async function av3dMontar(av, ant, box = document.getElementById('av3d'), pr = document.getElementById('av3d-print')) {
   if (!box) return;
   const palco = box.querySelector('.av3d-palco'),
     rots = box.querySelector('.av3d-rot');
@@ -323,7 +329,7 @@ async function av3dMontar(av, ant) {
     desenha(0, false);
     fotos.push(renderer.domElement.toDataURL('image/png'));
   });
-  const pr = document.getElementById('av3d-print');
+  av3dFotos[av.id] = fotos;
   if (pr)
     pr.innerHTML = fotos
       .map((u, i) => `<figure><img src="${u}" alt=""><figcaption>${i ? 'Costas' : 'Frente'}</figcaption></figure>`)

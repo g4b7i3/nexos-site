@@ -80,6 +80,9 @@ function avalApresentar(D) {
   slides.push(
     `<div class="avp-capa"><img src="icons/simbolo.svg" alt=""><p class="avp-eyebrow">Avaliação física</p><h1>${esc(firstName(nome))}</h1><p>${fmtDia(av.data)}${av.idade ? ` · ${av.idade} anos` : ''}${av.altura ? ` · ${altM(av.altura)} m` : ''}</p><p class="avp-sub">${esc(D.metodo)}${ant ? ` · comparado a ${fmtDia(ant.data)}` : ''}</p></div>`,
   );
+  slides.push(
+    `<p class="avp-eyebrow">Seu corpo em 3D</p><h2>${D.perim.length ? 'As suas medidas no corpo' : 'O seu corpo'}</h2><div class="card av3d avp-3d"><div class="av3d-palco"><div class="av3d-rot" aria-hidden="true"></div></div><p class="tiny dim av3d-dica">Arraste para girar</p></div>`,
+  );
   if (D.comp.length)
     slides.push(
       `<p class="avp-eyebrow">Composição corporal</p><h2>Do que o seu corpo é feito</h2><div class="avp-grid">${D.comp.map(big).join('')}</div>`,
@@ -166,6 +169,8 @@ function avalApresentar(D) {
   document.body.classList.add('avp-on');
   document.body.appendChild(el);
   ir(0);
+  const a3 = el.querySelector('.avp-3d');
+  if (a3) av3dMontar(av, ant, a3, null).catch((e) => console.error(e));
   document.documentElement.requestFullscreen?.().catch(() => {});
 }
 
@@ -185,54 +190,177 @@ async function avrLogoPng(src, w, h) {
   });
   return cv.toDataURL('image/png');
 }
-function avrFolhaHTML(D, logo) {
-  const { av, ant, nome } = D;
-  const dif = (cur, prev, bom, dec) => {
+// cor da classificação: verde (dentro), amarelo (atenção) ou vermelho (fora)
+const avrTom = (c) =>
+  /adequado|Dentro|^Normal/.test(c || '')
+    ? 'ok'
+    : /Obesidade|muito|Hipertensão/.test(c || '')
+      ? 'mal'
+      : /Sobrepeso|Risco aumentado|Pré|Acima|Abaixo/.test(c || '')
+        ? 'at'
+        : 'neutro';
+// régua colorida com o marcador no valor (IMC, cintura, cintura/quadril)
+const avrRegua = (v, min, max, cortes, rotulos) => {
+  if (v == null) return '';
+  const pc = (x) => Math.max(0, Math.min(100, ((x - min) / (max - min)) * 100));
+  const fx = [min, ...cortes, max];
+  const cores = ['#2fbf7a', '#f2b43c', '#e8734a', '#d64545', '#a62e5c'];
+  return `<div class="avr-regua"><div class="avr-regua-b">${fx
+    .slice(0, -1)
+    .map((x, k) => `<i style="left:${pc(x)}%;width:${pc(fx[k + 1]) - pc(x)}%;background:${cores[k]}"></i>`)
+    .join(
+      '',
+    )}<b style="left:${pc(v)}%"></b></div><div class="avr-regua-r">${rotulos.map((t, k) => `<span style="left:${(pc(fx[k]) + pc(fx[k + 1])) / 2}%">${t}</span>`).join('')}</div></div>`;
+};
+// gráfico de linha desenhado em canvas (o gerador de PDF não desenha SVG)
+function avrGrafico(pts, cor, unid) {
+  if (pts.length < 2) return '';
+  const W = 640,
+    H = 230,
+    c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
+  const ys = pts.map((p) => p.y),
+    lo = Math.min(...ys),
+    hi = Math.max(...ys),
+    pad = Math.max(0.5, (hi - lo) * 0.25),
+    y0 = lo - pad,
+    y1 = hi + pad;
+  const X = (k) => 40 + (k * (W - 80)) / (pts.length - 1),
+    Y = (y) => 30 + (1 - (y - y0) / (y1 - y0)) * (H - 70);
+  const gr = g.createLinearGradient(0, 30, 0, H - 40);
+  gr.addColorStop(0, cor + '55');
+  gr.addColorStop(1, cor + '00');
+  g.beginPath();
+  pts.forEach((p, k) => (k ? g.lineTo(X(k), Y(p.y)) : g.moveTo(X(k), Y(p.y))));
+  g.lineTo(X(pts.length - 1), H - 40);
+  g.lineTo(X(0), H - 40);
+  g.closePath();
+  g.fillStyle = gr;
+  g.fill();
+  g.beginPath();
+  pts.forEach((p, k) => (k ? g.lineTo(X(k), Y(p.y)) : g.moveTo(X(k), Y(p.y))));
+  g.strokeStyle = cor;
+  g.lineWidth = 5;
+  g.lineJoin = 'round';
+  g.stroke();
+  g.font = '700 22px Manrope, sans-serif';
+  g.textAlign = 'center';
+  pts.forEach((p, k) => {
+    g.beginPath();
+    g.arc(X(k), Y(p.y), 8, 0, 7);
+    g.fillStyle = '#fff';
+    g.fill();
+    g.lineWidth = 4;
+    g.stroke();
+    g.fillStyle = '#0b1834';
+    g.fillText(fN(p.y) + unid, X(k), Y(p.y) - 18);
+    g.fillStyle = '#7a879f';
+    g.font = '600 19px Manrope, sans-serif';
+    g.fillText(p.x, X(k), H - 12);
+    g.font = '700 22px Manrope, sans-serif';
+  });
+  return c.toDataURL('image/png');
+}
+function avrFolhaHTML(D, logo, ex = {}) {
+  const { av, ant, nome, r } = D;
+  const pill = (cur, prev, bom, unid, dec = 1) => {
     const x = avrDif(cur, prev, bom, dec);
-    return `<td class="${x.cls}">${x.txt}</td>`;
+    return x.txt && x.txt !== '='
+      ? `<i class="avr-pill ${x.cls}">${x.txt}${unid ? ' ' + unid : ''}</i>`
+      : x.txt
+        ? '<i class="avr-pill">=</i>'
+        : '';
   };
-  const tabela = (tit, rows, cab = true) =>
-    rows.length
-      ? `<div class="avr-sec"><h3>${tit}</h3><table><thead><tr><th></th><th>Atual</th>${ant && cab ? '<th>Anterior</th><th>Diferença</th>' : ''}</tr></thead><tbody>${rows
-          .map(
-            ([l, v, p, u, bom, dec = 1, cls = '']) =>
-              `<tr><td>${esc(l)}${cls ? `<small>${esc(cls)}</small>` : ''}</td><td><b>${typeof v === 'string' ? v : fN(v, dec)}</b> ${u}</td>${ant && cab ? `<td>${p != null ? fN(p, dec) + ' ' + u : '–'}</td>${dif(v, p, bom, dec)}` : ''}</tr>`,
-          )
-          .join('')}</tbody></table></div>`
-      : '';
+  const kpi = ([l, v, p, u, bom], k) =>
+    `<div class="avr-kpi k${k}"><span>${esc(l)}</span><b>${fN(v)}<small>${u}</small></b>${pill(v, p, bom, u)}</div>`;
+  const sx = av.sexo,
+    cint = num((av.perimetros || {}).cintura);
+  const indicador = ([l, v, p, u, bom, dec = 1, cls = '']) =>
+    `<div class="avr-ind"><div class="avr-ind-t"><span>${esc(l)}</span>${cls ? `<em class="${avrTom(cls)}">${esc(cls)}</em>` : ''}</div><b>${typeof v === 'string' ? v : fN(v, dec)}<small>${u}</small></b>${p != null ? pill(v, p, bom, u, dec) : ''}${
+      l === 'IMC'
+        ? avrRegua(v, 15, 40, [18.5, 25, 30, 35], ['baixo', 'adequado', 'sobrepeso', 'obes. I', 'obes. II+'])
+        : l === 'Cintura' && sx
+          ? avrRegua(v, sx === 'M' ? 70 : 60, sx === 'M' ? 120 : 110, sx === 'M' ? [94, 102] : [80, 88], [
+              'referência',
+              'aumentado',
+              'muito aum.',
+            ])
+          : l === 'Cintura/quadril' && sx
+            ? avrRegua(v, 0.6, 1.1, [sx === 'M' ? 0.9 : 0.85], ['referência', 'acima'])
+            : ''
+    }</div>`;
   const saude = [...D.saude];
   if (D.pa) saude.push(['Pressão arterial', D.pa.txt, null, 'mmHg', null, 0, D.pa.cls]);
+  const linhas = (rows, unid) =>
+    `<table class="avr-tab"><thead><tr><th></th><th>Atual</th>${ant ? '<th>Anterior</th><th>Diferença</th>' : ''}</tr></thead><tbody>${rows
+      .map(
+        ([l, v, p, k, bom]) =>
+          `<tr><td>${esc(l)}</td><td><b>${fN(v)}</b> ${unid}</td>${ant ? `<td>${p != null ? fN(p) + ' ' + unid : '–'}</td><td>${pill(v, p, bom === undefined ? AVR_BOM[k] || null : bom, '')}</td>` : ''}</tr>`,
+      )
+      .join('')}</tbody></table>`;
+  const mg = r.massa_gorda,
+    mm = r.massa_magra,
+    tot = mg != null && mm != null ? mg + mm : null;
+  const zc = ['#7fb3ff', '#2fbf7a', '#f2b43c', '#e8734a', '#d64545'];
+  const fotos = ex.fotos || [];
   return `<div class="avr-folha">
-    <div class="avr-cab"><img src="${logo}" alt=""><div><p>Relatório de avaliação física</p><h1>${esc(nome)}</h1><span>${fmtDia(av.data)}${av.idade ? ` · ${av.idade} anos` : ''}${av.altura ? ` · ${altM(av.altura)} m` : ''}${av.sexo ? ` · ${av.sexo === 'M' ? 'masculino' : 'feminino'}` : ''} · ${esc(D.metodo)}${ant ? ` · comparado a ${fmtDia(ant.data)}` : ''}</span></div></div>
-    ${tabela('Composição corporal', D.comp)}
-    ${tabela('Indicadores de saúde', saude)}
-    ${tabela(
-      'Perímetros',
-      D.perim.map(([l, v, p, k]) => [l, v, p, 'cm', AVR_BOM[k] || null]),
-    )}
-    ${tabela(
-      D.metodo,
-      D.dobras.map(([l, v, p, k]) => [l, v, p, 'mm', 'down']),
-    )}${D.dobras.length && D.r.soma_dobras != null ? `<p class="avr-nota">Soma do protocolo: <b>${f1(D.r.soma_dobras)} mm</b></p>` : ''}
-    ${tabela(
-      'Bioimpedância',
-      D.bio.map(([l, v, p, u]) => [l, v, p, u, null]),
-    )}
+    <div class="avr-capa">
+      <div class="avr-capa-txt"><img class="avr-logo" src="${logo}" alt=""><p class="avr-sob">Relatório de avaliação física</p><h1>${esc(nome)}</h1>
+        <div class="avr-chips"><span>${fmtDia(av.data)}</span>${av.idade ? `<span>${av.idade} anos</span>` : ''}${av.altura ? `<span>${altM(av.altura)} m</span>` : ''}${av.sexo ? `<span>${av.sexo === 'M' ? 'Masculino' : 'Feminino'}</span>` : ''}<span>${esc(D.metodo)}</span></div>
+        ${ant ? `<p class="avr-comp">Comparado à avaliação de ${fmtDia(ant.data)}</p>` : '<p class="avr-comp">Primeira avaliação: o ponto de partida da sua evolução</p>'}
+        ${r.gordura != null ? `<div class="avr-capa-big"><b>${fN(r.gordura)}<small>%</small></b><span>de gordura corporal${ant && D.ra.gordura != null ? `<br>${pill(r.gordura, D.ra.gordura, 'down', 'pontos')}` : ''}</span></div>` : ''}
+      </div>
+      ${fotos.length ? `<div class="avr-capa-3d">${fotos.map((u, k) => `<figure><img src="${u}" alt=""><figcaption>${k ? 'Costas' : 'Frente'}</figcaption></figure>`).join('')}</div>` : ''}
+    </div>
     ${
-      D.hist.length > 1
-        ? `<div class="avr-sec"><h3>Evolução</h3><table><thead><tr><th>Data</th><th>Peso</th><th>% gordura</th><th>Cintura</th></tr></thead><tbody>${D.hist.map((h) => `<tr><td>${fmtDia(h.data)}</td><td>${h.peso != null ? fN(h.peso) + ' kg' : '–'}</td><td>${h.gordura != null ? fN(h.gordura) + '%' : '–'}</td><td>${h.cintura != null ? fN(h.cintura) + ' cm' : '–'}</td></tr>`).join('')}</tbody></table></div>`
+      D.comp.length
+        ? `<div class="avr-sec"><h3><i>01</i>Composição corporal</h3><div class="avr-kpis">${D.comp.slice(0, 4).map(kpi).join('')}</div>
+      ${tot ? `<div class="avr-barra"><div style="width:${(mm / tot) * 100}%"><span>Massa magra ${fN(mm)} kg</span></div><div style="width:${(mg / tot) * 100}%"><span>Gordura ${fN(mg)} kg</span></div></div>` : ''}</div>`
+        : ''
+    }
+    ${saude.length ? `<div class="avr-sec"><h3><i>02</i>Indicadores de saúde</h3><div class="avr-inds">${saude.map(indicador).join('')}</div></div>` : ''}
+    ${
+      D.perim.length
+        ? `<div class="html2pdf__page-break"></div><div class="avr-sec"><h3><i>03</i>Perímetros</h3>${linhas(
+            D.perim.map(([l, v, p, k]) => [l, v, p, k]),
+            'cm',
+          )}</div>`
         : ''
     }
     ${
-      D.zonas.length
-        ? `<div class="avr-sec"><h3>Zonas de frequência cardíaca</h3><table><tbody>${D.zonas.map((z) => `<tr><td><b>${z.z}</b> ${esc(z.n)}</td><td>${z.de} a ${z.ate} bpm</td></tr>`).join('')}</tbody></table><p class="avr-nota">FC máxima estimada ${Math.round(D.r.fc_max)} bpm (Tanaka)${av.fc_rep ? `; zonas pela FC de reserva (Karvonen), repouso ${av.fc_rep} bpm` : ''}.</p></div>`
+      D.dobras.length
+        ? `<div class="avr-sec"><h3><i>04</i>${esc(D.metodo)}</h3>${linhas(
+            D.dobras.map(([l, v, p, k]) => [l, v, p, k, 'down']),
+            'mm',
+          )}${r.soma_dobras != null ? `<p class="avr-nota">Soma do protocolo: <b>${f1(r.soma_dobras)} mm</b>${D.ra.soma_dobras != null ? ' ' + pill(r.soma_dobras, D.ra.soma_dobras, 'down', 'mm') : ''}</p>` : ''}</div>`
         : ''
     }
-    ${av.observacoes ? `<div class="avr-sec avr-recado"><h3>Recado do avaliador</h3><p>${esc(av.observacoes)}</p></div>` : ''}
-    ${av.proxima ? `<p class="avr-nota"><b>Próxima avaliação:</b> ${fmtDia(av.proxima)}</p>` : ''}
+    ${D.bio.length ? `<div class="avr-sec"><h3><i>04</i>Bioimpedância</h3><table class="avr-tab"><tbody>${D.bio.map(([l, v, p, u]) => `<tr><td>${esc(l)}</td><td><b>${fN(v)}</b> ${u}</td><td>${p != null ? pill(v, p, null, '') : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${ex.gPeso || ex.gGord ? `<div class="avr-sec avr-sec-inteira"><h3><i>05</i>Evolução</h3><div class="avr-grafs">${ex.gPeso ? `<figure><figcaption>Peso</figcaption><img src="${ex.gPeso}" alt=""></figure>` : ''}${ex.gGord ? `<figure><figcaption>Gordura corporal</figcaption><img src="${ex.gGord}" alt=""></figure>` : ''}</div></div>` : ''}
+    ${D.zonas.length ? `<div class="avr-sec avr-sec-inteira"><h3><i>06</i>Zonas de frequência cardíaca</h3><div class="avr-zonas">${D.zonas.map((z, k) => `<div><i style="background:${zc[k]};width:${34 + k * 11}%"><b>${z.z}</b> ${esc(z.n)}</i><span>${z.de} a ${z.ate} bpm</span></div>`).join('')}</div><p class="avr-nota">FC máxima estimada ${Math.round(r.fc_max)} bpm (Tanaka)${av.fc_rep ? `; zonas pela FC de reserva (Karvonen), repouso ${av.fc_rep} bpm` : ''}.</p></div>` : ''}
+    ${av.observacoes || av.proxima ? `<div class="avr-sec avr-fim">${av.observacoes ? `<div class="avr-recado"><span>“</span><p>${esc(av.observacoes)}</p><small>Recado do avaliador</small></div>` : ''}${av.proxima ? `<div class="avr-prox"><small>Próxima avaliação</small><b>${fmtDia(av.proxima)}</b></div>` : ''}</div>` : ''}
     <p class="avr-ref">Percentuais de gordura estimados por equações de referência (Jackson e Pollock, Petroski, Faulkner, conversão de Siri), pelas medidas de fita (Hodgdon e Beckett) ou pela bioimpedância. Servem para acompanhar a evolução e não são diagnóstico. IMC, cintura e cintura/quadril pela OMS; pressão arterial pela Diretriz Brasileira de Hipertensão Arterial (2025); FC máxima por Tanaka (2001); zonas por Karvonen.</p>
-    <p class="avr-rod">Nexos Performance e Saúde · São Luís–MA</p>
+    <div class="avr-rod"><img src="${logo}" alt=""><span>Nexos Performance e Saúde · São Luís–MA</span></div>
   </div>`;
+}
+// recorta a foto do avatar no centro (no computador o palco é largo e o boneco fica pequeno na foto)
+function avrRecorte(u) {
+  return new Promise((ok) => {
+    const im = new Image();
+    im.onload = () => {
+      const h = im.height,
+        w = Math.min(im.width, Math.round(h * 0.62)),
+        c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      c.getContext('2d').drawImage(im, (im.width - w) / 2, 0, w, h, 0, 0, w, h);
+      ok(c.toDataURL('image/png'));
+    };
+    im.onerror = () => ok(u);
+    im.src = u;
+  });
 }
 async function avalBaixarPDF(D, botao) {
   const txt = botao.innerHTML;
@@ -248,10 +376,17 @@ async function avalBaixarPDF(D, botao) {
         sc.onerror = erro;
         document.head.appendChild(sc);
       });
-    const logo = await avrLogoPng('icons/simbolo-escuro.svg', 54, 54);
+    const logo = await avrLogoPng('icons/simbolo.svg', 54, 54);
+    const pP = D.hist.filter((h) => h.peso != null).map((h) => ({ x: fmtCurto(h.data), y: h.peso })),
+      pG = D.hist.filter((h) => h.gordura != null).map((h) => ({ x: fmtCurto(h.data), y: h.gordura }));
+    const ex = {
+      fotos: await Promise.all((av3dFotos[D.av.id] || []).map(avrRecorte)),
+      gPeso: avrGrafico(pP, '#2f6bff', ' kg'),
+      gGord: avrGrafico(pG, '#0aa5c8', '%'),
+    };
     const caixa = document.createElement('div');
     caixa.style.cssText = 'position:fixed;left:0;top:0;width:760px;z-index:-1;pointer-events:none';
-    caixa.innerHTML = avrFolhaHTML(D, logo);
+    caixa.innerHTML = avrFolhaHTML(D, logo, ex);
     document.body.appendChild(caixa);
     const nomeArq = `Avaliacao-Nexos-${firstName(D.nome || 'aluno')}-${D.av.data}.pdf`;
     let blob;
@@ -259,12 +394,26 @@ async function avalBaixarPDF(D, botao) {
       blob = await window
         .html2pdf()
         .set({
-          margin: [8, 0, 8, 0],
+          margin: [0, 0, 6, 0],
           filename: nomeArq,
           image: { type: 'jpeg', quality: 0.95 },
           html2canvas: { scale: 2, backgroundColor: '#ffffff', width: 760, windowWidth: 760, scrollX: 0, scrollY: 0 },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          pagebreak: { mode: ['css'], avoid: ['.avr-sec', 'tr', '.avr-cab'] },
+          pagebreak: {
+            mode: ['css', 'legacy'],
+            avoid: [
+              '.avr-sec-inteira',
+              '.avr-kpis',
+              '.avr-ind',
+              'tr',
+              '.avr-capa',
+              '.avr-grafs',
+              '.avr-zonas',
+              '.avr-fim',
+              '.avr-barra',
+              'h3',
+            ],
+          },
         })
         .from(caixa.firstElementChild)
         .outputPdf('blob');
