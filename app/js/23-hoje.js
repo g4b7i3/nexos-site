@@ -899,7 +899,8 @@ async function staffHoje() {
           : '<div class="empty"><div class="h3">Nenhum treino nesta semana ainda</div><p class="small">A semana começa na segunda. As anteriores ficam em <a href="#/semanas">Semanas anteriores</a>.</p></div>'
       }</div>
       ${store.get('nx_ativ_oculta', false) ? `<p class="small muted" id="ativ-oculta-txt">${recentes.length} ${recentes.length === 1 ? 'atividade oculta' : 'atividades ocultas'}. Toque na seta para mostrar.</p>` : ''}
-    </div>`;
+    </div>
+    <div id="agenda-equipe"></div>`;
   encaixarNumeros($app);
   ajusteDiaEquipe(document.getElementById('aj-dia'), ativos).catch((e) => console.error(e));
   dadosSugestoes(

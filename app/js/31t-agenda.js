@@ -467,8 +467,11 @@ async function cartaoAgenda() {
   if (staff) {
     const al = await agAlunos();
     const meus = new Set(al.filter(ehMeuAluno).map((x) => x.user_id));
-    ags = ags.filter((a) => a.treinador_id === S.user.id || meus.has(a.aluno_id));
     el._alunos = Object.fromEntries(al.map((x) => [x.user_id, x]));
+    // marcados por outro treinador com aluno meu (ex.: avaliação de força do Orlando): só um aviso no fim da Hoje
+    const outros = ags.filter((a) => a.treinador_id && a.treinador_id !== S.user.id && meus.has(a.aluno_id));
+    agendaEquipeHTML(outros, el._alunos).catch(() => {});
+    ags = ags.filter((a) => a.treinador_id === S.user.id || (!a.treinador_id && meus.has(a.aluno_id)));
   }
   if (!ags.length || !document.getElementById('agenda-hoje')) return;
   const equipe = staff ? [] : await carregarEquipe().catch(() => []);
@@ -537,4 +540,27 @@ async function cartaoAgenda() {
   clearInterval(agTimer);
   desenha();
   agTimer = setInterval(desenha, 30000);
+}
+
+/** fim da Hoje do treinador: o que outro treinador marcou com um aluno seu, sem botão de ligar */
+async function agendaEquipeHTML(l, alunos) {
+  const box = document.getElementById('agenda-equipe');
+  if (!box) return;
+  if (!l.length) return void (box.innerHTML = '');
+  const eq = await carregarEquipe().catch(() => []);
+  const tr = (id) => firstName(((eq || []).find((p) => p.user_id === id) || {}).nome || '') || 'Outro treinador';
+  const hoje = hojeISO();
+  box.innerHTML = `<div class="section"><div class="section-h"><h2 class="h2">Na agenda da equipe</h2></div>
+    <p class="small muted" style="margin:-4px 0 10px">Marcado por outro treinador com alunos seus. Quem marcou é quem faz.</p>
+    <div class="stack">${l
+      .map((a) => {
+        const d = new Date(a.inicio);
+        const al = alunos[a.aluno_id] || { nome: 'Aluno' };
+        const dia =
+          agDiaIso(d) === hoje
+            ? 'hoje'
+            : `${AG_SEM[d.getDay()].slice(0, 3).toLowerCase()}, ${d.getDate()}/${d.getMonth() + 1}`;
+        return `<a class="list-item" href="#/agenda" style="color:inherit"><span class="ativ-ic">${agIc(a)}</span><div class="grow" style="min-width:0"><b class="ellip" style="display:block">${esc(tr(a.treinador_id))} · ${esc(agNome(a))}</b><div class="small muted">com ${esc(firstName(al.nome))}, ${dia} às ${agHora(d)}</div></div>${I.chev}</a>`;
+      })
+      .join('')}</div></div>`;
 }
