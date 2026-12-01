@@ -237,7 +237,11 @@ const planoCorridaForca = (pl) =>
 function repasseDo(a, pl, fz, valor) {
   const resp = a.treinador_id || S.user.id,
     forca = a.treinador_forca_id;
-  if (!forca || forca === resp || +fz.compromisso !== 12 || !planoCorridaForca(pl) || !(valor > 0)) return null;
+  if (!forca || forca === resp || !(valor > 0)) return null;
+  // valor combinado só para este aluno (ex.: mensal de corrida + força, a força inteira vai para o treinador de força)
+  if (fz.repasse_valor != null && fz.repasse_valor !== '')
+    return { para: forca, valor: Math.min(valor, +fz.repasse_valor) };
+  if (+fz.compromisso !== 12 || !planoCorridaForca(pl)) return null;
   return { para: forca, valor: Math.round(valor * 50) / 100 };
 }
 const liquidoDe = (c) => +c.valor - (c.repasse_para ? +c.repasse_valor || 0 : 0);
@@ -937,6 +941,11 @@ async function planoDoAlunoHTML(m) {
       )
         .map(([v, l]) => `<option value="${v}" ${(fz.forma || 'pix') === v ? 'selected' : ''}>${l}</option>`)
         .join('')}</select></label>
+      ${
+        m.treinador_forca_id && m.treinador_forca_id !== (m.treinador_id || S.user.id)
+          ? `<label class="field"><span>Repasse ao treinador de força, por mês</span><input class="input" name="repasse" data-mask="dec" data-int="5" inputmode="decimal" value="${fz.repasse_valor != null && fz.repasse_valor !== '' ? String(fz.repasse_valor).replace('.', ',') : ''}" placeholder="${+fz.compromisso === 12 ? 'metade da mensalidade' : 'sem repasse'}"></label>`
+          : ''
+      }
       ${adesaoStaffHTML(fz, adesao)}
       <button class="btn ghost block sm">Salvar plano do aluno</button></form>
       ${fz.fim && !fz.plano_id ? `<div class="fin-fim"><span><b>Sem mensalidade.</b> A mensalidade foi encerrada${fz.fim >= (fz.inicio || '') ? ` (último mês pago: ${esc(nomeMes(fz.fim))})` : ''}. Continua no app normalmente.</span>${fz.plano_anterior ? '<button type="button" class="link-btn small" id="pl-reat">Voltar a cobrar</button>' : ''}</div>` : fz.plano_id ? `<p class="tiny dim" style="margin-top:8px">A mensalidade se repete todo mês até você encerrar.</p><button type="button" class="btn ghost block sm" id="pl-enc" style="margin-top:8px;color:var(--err)">Encerrar mensalidade (aluno saiu)</button>` : ''}`
@@ -978,6 +987,7 @@ function bindPlanoDoAluno(m, info, recarregar) {
         compromisso: +f.compromisso.value || 1,
         forma: f.forma.value || 'pix',
       };
+      if (f.repasse && f.repasse.value.trim()) financeiro.repasse_valor = num(f.repasse.value);
       // novo compromisso (ou novo plano com compromisso): o aluno aceita o termo de adesão de novo ao abrir o app
       const ant = m.financeiro || {};
       if (termoExigido(financeiro.compromisso, financeiro.forma))
