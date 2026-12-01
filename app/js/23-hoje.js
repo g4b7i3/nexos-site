@@ -893,6 +893,7 @@ async function staffHoje() {
       }</div>
       ${store.get('nx_ativ_oculta', false) ? `<p class="small muted" id="ativ-oculta-txt">${recentes.length} ${recentes.length === 1 ? 'atividade oculta' : 'atividades ocultas'}. Toque na seta para mostrar.</p>` : ''}
     </div>`;
+  encaixarNumeros($app);
   ajusteDiaEquipe(document.getElementById('aj-dia'), ativos).catch((e) => console.error(e));
   dadosSugestoes(
     ativos.map((m) => m.user_id),
@@ -1616,3 +1617,31 @@ document.addEventListener(
   },
   true,
 );
+
+/** números dos quadros (.stat): se um valor longo (até R$ 1.000.000.000) não cabe, ele ganha a linha inteira
+    embaixo dos outros; e a letra diminui só o necessário para caber */
+function encaixarNumeros(raiz = document) {
+  raiz.querySelectorAll('.stats').forEach((g) => {
+    const bs = [...g.querySelectorAll('.stat b')];
+    if (!bs.length) return;
+    g.style.gridTemplateColumns = '';
+    bs.forEach((b) => {
+      b.style.fontSize = '';
+      b.closest('.stat').style.gridColumn = '';
+    });
+    const falta = (b) => (b.clientWidth ? b.scrollWidth / b.clientWidth : 1);
+    const pior = bs.reduce((m, b) => (falta(b) > falta(m) ? b : m), bs[0]);
+    if (falta(pior) > 1.3 && bs.length > 1) {
+      g.style.gridTemplateColumns = 'repeat(' + Math.min(2, bs.length - 1) + ', minmax(0, 1fr))';
+      pior.closest('.stat').style.gridColumn = '1 / -1';
+      g.appendChild(pior.closest('.stat'));
+    }
+    bs.forEach((b) => {
+      const w = b.clientWidth;
+      if (!w || b.scrollWidth <= w) return;
+      const f = parseFloat(getComputedStyle(b).fontSize);
+      b.style.fontSize = Math.max(10, Math.floor((f * w * 0.97) / b.scrollWidth)) + 'px';
+    });
+  });
+}
+window.addEventListener('resize', () => encaixarNumeros());

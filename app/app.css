@@ -201,8 +201,8 @@ img{display:block;max-width:100%}
 /* staff */
 /* a largura mínima em em acompanha a letra do sistema: com letra grande, os números vão para 2 colunas em vez de quebrar */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6em),1fr));gap:10px;margin:18px 0 6px}
-.stat{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:14px}
-.stat b{display:block;font-family:var(--f-h);font-size:1.4rem}
+.stat{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}
+.stat b{display:block;font-family:var(--f-h);font-size:1.4rem;white-space:nowrap;overflow:hidden}
 .stat span{font-size:.74rem;color:var(--mute)}
 .search{position:relative;margin-bottom:12px}
 .search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--dim)}
