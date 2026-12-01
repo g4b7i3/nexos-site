@@ -927,6 +927,42 @@ const MUSC_NOME = {
   panturrilha: 'Panturrilha',
   canela: 'Tibial',
 };
+// músculos do cadastro do exercício e grupos para as regiões do bonequinho
+const MUSC_DO_EX = {
+  Ombros: 'ombro',
+  'Posterior de coxa': 'coxa_t',
+  Glúteos: 'gluteo',
+  Quadríceps: 'coxa_f',
+  Tríceps: 'triceps',
+  Panturrilhas: 'panturrilha',
+  Abdômen: 'abdomen',
+  Oblíquos: 'abdomen',
+  Peito: 'peito',
+  Lombar: 'lombar',
+  Bíceps: 'braco',
+  Antebraços: 'antebraco',
+  'Meio das costas': 'costas',
+  Dorsais: 'costas',
+  Trapézio: 'pescoco',
+  Pescoço: 'pescoco',
+  Adutores: 'quadril',
+  Abdutores: 'gluteo',
+};
+const GRUPO_MUSC = {
+  Pernas: ['coxa_f', 'gluteo'],
+  Ombros: ['ombro'],
+  Costas: ['costas'],
+  Core: ['abdomen', 'lombar'],
+  Peito: ['peito'],
+  Tríceps: ['triceps'],
+  Bíceps: ['braco'],
+  Posterior: ['coxa_t'],
+  Glúteos: ['gluteo'],
+  Antebraço: ['antebraco'],
+  Panturrilha: ['panturrilha'],
+  Abdômen: ['abdomen'],
+  Pescoço: ['pescoco'],
+};
 const muscBase = (k) => String(k || '').replace(/_(d|e)$/, '');
 const NOMES_CARD_ATIV = ['Treino de força', 'Funcional', 'Musculação', 'Cardio', 'Pedal', 'Natação', 'Treino'];
 const nomeCardAtiv = (c) =>
@@ -2899,15 +2935,21 @@ async function desenharCard(cv, c, o) {
         m = Math.round((sg % 3600) / 60);
       return h ? `${h} h${m ? ' ' + m + ' min' : ''}` : m ? `${m} min` : `${Math.round(sg)} s`;
     };
-    const ns = ['tempo', 'fc', 'kcal', 'dist', 'elev', 'cad', 'passos', 'pace']
-      .filter((k) => o.stats[k] && V[k])
+    const T = c._forca;
+    const ns = [
+      ...(T && T.volume ? [{ l: 'Levantados', v: Math.round(T.volume).toLocaleString('pt-BR'), u: 'kg' }] : []),
+      ...(T ? [{ l: 'Exercícios', v: String(T.exs), u: '' }] : []),
+      ...['tempo', 'fc', 'kcal', 'dist', 'elev', 'cad', 'passos', 'pace'].filter((k) => o.stats[k] && V[k]),
+    ]
       .slice(0, 3)
       .map((k) =>
-        k === 'tempo' && c.duracao_s
-          ? { l: 'Tempo', v: durCurta(c.duracao_s), u: '' }
-          : k === 'fc'
-            ? { ...V[k], l: 'FC média' }
-            : V[k],
+        typeof k === 'object'
+          ? k
+          : k === 'tempo' && c.duracao_s
+            ? { l: 'Tempo', v: durCurta(c.duracao_s), u: '' }
+            : k === 'fc'
+              ? { ...V[k], l: 'FC média' }
+              : V[k],
       );
     const sexo = (S.me && S.me.sexo) || 'M';
     const [fr, co] = await Promise.all([
@@ -3660,7 +3702,7 @@ async function abrirCardForca(sessaoId) {
   const { data: its } = ids.length
     ? await sb
         .from('nx_treino_itens')
-        .select('id,ordem,series,series_det')
+        .select('id,ordem,series,series_det,nx_exercicios(grupo,musculos)')
         .in('id', ids)
         .then(
           (r) => r,
@@ -3696,17 +3738,27 @@ async function abrirCardForca(sessaoId) {
   });
   const top = Math.max(0, ...lista.map((e) => e._kg));
   if (top) lista.find((e) => e._kg === top).top = true;
+  // músculos trabalhados: os principais de cada exercício feito (ou o grupo, quando o exercício não tem a lista)
+  const musc = new Set();
+  feitos.forEach((r) => {
+    const ex = (IT[r.treino_item_id] || {}).nx_exercicios || {};
+    const ms = (ex.musculos || []).map((m) => MUSC_DO_EX[m]).filter(Boolean);
+    (ms.length ? ms : GRUPO_MUSC[ex.grupo] || []).forEach((k) => musc.add(k));
+  });
+  const min = s.finalizado_em ? minutos(s.iniciado_em, s.finalizado_em) : null;
   abrirCardCorrida(
     {
       id: s.id,
       aluno_id: s.aluno_id,
       data: s.iniciado_em,
+      duracao_s: min ? min * 60 : null,
       _forca: {
+        musc: [...musc],
         titulo: s.treino_titulo,
         volume,
         series,
         exs: feitos.length,
-        min: s.finalizado_em ? minutos(s.iniciado_em, s.finalizado_em) : null,
+        min,
         esforco: s.esforco,
         lista,
       },
@@ -3777,6 +3829,17 @@ async function abrirCardCorrida(c, plano) {
       rota: !ind,
     };
   }
+  if (c._forca) {
+    // força feita no app: começa no bonequinho com os músculos dos exercícios feitos (dá para ajustar tocando)
+    o.stats = { ...o.stats, dist: false, pace: false, oficial: false, fc: false, kcal: false, tempo: !!V.tempo };
+    o.layout = st.layoutForca === 'forca' ? 'forca' : 'atividade';
+    o.nomeAtiv = 'Treino de força';
+    o.musc = c._forca.musc || [];
+    try {
+      const m = JSON.parse(localStorage.getItem('nx-card-musc-' + c.id) || 'null');
+      if (m && m.musc) o.musc = m.musc.filter((k) => MUSC_NOME[k]);
+    } catch {}
+  }
   if (c._ativ) {
     // nos treinos sem corrida, começa com tempo, FC e calorias (a escolha não mexe no card das corridas)
     o.stats = { ...o.stats, dist: false, pace: false, oficial: false, tempo: true, fc: true, kcal: true };
@@ -3811,7 +3874,10 @@ async function abrirCardCorrida(c, plano) {
   const modelos = c._ativ
     ? [['atividade', 'Treino']]
     : c._forca
-      ? [['forca', 'Treino de força']]
+      ? [
+          ['atividade', 'Músculos trabalhados'],
+          ['forca', 'Exercícios e cargas'],
+        ]
       : CARD_LAYOUTS.map(([k, l]) => [k, k === 'tiros' ? c._serie.titulo : k === 'nome' ? c._serie.nome : l]).filter(
           ([k]) =>
             ((k !== 'parciais' && k !== 'parciais_total') || temParc) &&
@@ -3857,7 +3923,7 @@ async function abrirCardCorrida(c, plano) {
     c._ativ
       ? ['dist', 'tempo', 'fc', 'kcal', 'data', 'logo'].includes(k) && (k === 'data' || k === 'logo' || !!V[k])
       : c._forca
-        ? k === 'logo'
+        ? k === 'logo' || k === 'data' || (k === 'tempo' && !!V.tempo)
         : k === 'rota'
           ? c.rota && c.rota.length > 1
           : k === 'data' || k === 'logo'
@@ -3878,9 +3944,9 @@ async function abrirCardCorrida(c, plano) {
     )}</div>
     <input type="file" accept="image/*" id="cd-foto" hidden>
     ${
-      c._ativ
-        ? `<div class="field"><span>Músculos trabalhados</span><p class="tiny dim" style="margin:2px 0 6px">Toque nos músculos que você treinou hoje. Eles aparecem em destaque no card.</p><div class="corpo-map corpo-musc" id="cd-musc"><div class="corpo-v"><span>Frente</span>${corpoSVG((S.me && S.me.sexo) || 'M', 'frente')}</div><div class="corpo-v"><span>Costas</span>${corpoSVG((S.me && S.me.sexo) || 'M', 'costas')}</div></div><div class="small muted" id="cd-musc-sel" style="margin-top:6px"></div></div>
-    <div class="field"><span>Nome no card</span><div class="chips wrap" id="cd-nome">${NOMES_CARD_ATIV.map((n) => `<button type="button" class="chip${n === o.nomeAtiv ? ' on' : ''}" data-n="${n}">${n}</button>`).join('')}</div></div>`
+      c._ativ || c._forca
+        ? `<div class="field"${c._forca && o.layout !== 'atividade' ? ' hidden' : ''} id="cd-musc-f"><span>Músculos trabalhados</span><p class="tiny dim" style="margin:2px 0 6px">${c._forca ? 'Os músculos dos exercícios que você fez já vêm marcados. Toque para tirar ou colocar.' : 'Toque nos músculos que você treinou hoje. Eles aparecem em destaque no card.'}</p><div class="corpo-map corpo-musc" id="cd-musc"><div class="corpo-v"><span>Frente</span>${corpoSVG((S.me && S.me.sexo) || 'M', 'frente')}</div><div class="corpo-v"><span>Costas</span>${corpoSVG((S.me && S.me.sexo) || 'M', 'costas')}</div></div><div class="small muted" id="cd-musc-sel" style="margin-top:6px"></div></div>
+    <div class="field"${c._forca ? ' hidden' : ''}><span>Nome no card</span><div class="chips wrap" id="cd-nome">${NOMES_CARD_ATIV.map((n) => `<button type="button" class="chip${n === o.nomeAtiv ? ' on' : ''}" data-n="${n}">${n}</button>`).join('')}</div></div>`
         : ''
     }
     <div class="field"${c._ativ ? ' hidden' : ''}><span>Modelo</span><div class="card-gal" id="cd-gal">${modelos.map(([k, l]) => `<button type="button" class="cg-it ${k === o.layout ? 'on' : ''}" data-lay="${k}"><span class="cg-cv"><canvas></canvas></span><small>${l}</small></button>`).join('')}</div></div>
@@ -3922,10 +3988,11 @@ async function abrirCardCorrida(c, plano) {
             'nx-card',
             JSON.stringify({
               layout: c._forca || c._ativ || c._bike ? st.layout : o.layout,
+              layoutForca: c._forca ? o.layout : st.layoutForca,
               fundo: o.fundo === 'foto' ? 'transparente' : o.fundo,
               cor: o.cor,
               formato: o.formato,
-              stats: c._ativ || c._bike ? st.stats : o.stats,
+              stats: c._ativ || c._bike || c._forca ? st.stats : o.stats,
             }),
           );
         } catch {}
@@ -3971,6 +4038,8 @@ async function abrirCardCorrida(c, plano) {
         if (!b) return;
         o.layout = b.dataset.lay;
         r.querySelectorAll('#cd-gal [data-lay]').forEach((x) => x.classList.toggle('on', x === b));
+        const mf = r.querySelector('#cd-musc-f');
+        if (mf && c._forca) mf.hidden = o.layout !== 'atividade';
         r.querySelector('#cd-partes').hidden = !(o.layout === 'parciais_total' && o.fundo === 'transparente');
         salvar();
         pinta();
@@ -4280,14 +4349,15 @@ async function abrirCardCorrida(c, plano) {
           guarda();
           pinta();
         };
-        r.querySelector('#cd-nome').onclick = (e) => {
-          const b = e.target.closest('[data-n]');
-          if (!b) return;
-          o.nomeAtiv = b.dataset.n;
-          r.querySelectorAll('#cd-nome [data-n]').forEach((x) => x.classList.toggle('on', x === b));
-          guarda();
-          pinta();
-        };
+        if (r.querySelector('#cd-nome'))
+          r.querySelector('#cd-nome').onclick = (e) => {
+            const b = e.target.closest('[data-n]');
+            if (!b) return;
+            o.nomeAtiv = b.dataset.n;
+            r.querySelectorAll('#cd-nome [data-n]').forEach((x) => x.classList.toggle('on', x === b));
+            guarda();
+            pinta();
+          };
       }
       // a imagem salva sai em alta definição (2160 × 3840 no story), mesmo a prévia sendo menor
       const blob = async () => {
