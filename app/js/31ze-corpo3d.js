@@ -482,7 +482,11 @@ async function c3dCena(vp, reg, lado, atras = false) {
   const dir = new THREE.Vector3(lado === 'e' ? -v[0] : v[0], v[1], v[2]).normalize();
   ctr.minDistance = tam * 0.3;
   // dá para se afastar até ver o modelo inteiro (nos vasos e nervos, o corpo todo)
-  const tudo = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()).length();
+  const caixaTudo = new THREE.Box3().setFromObject(root);
+  const tudo = caixaTudo.getSize(new THREE.Vector3()).length();
+  // linha do meio do corpo (para saber o que é medial e o que é lateral nas marcas de origem e inserção)
+  const cxM = caixaTudo.getCenter(new THREE.Vector3()).x;
+  let marcas = null;
   ctr.maxDistance = Math.max(tam * 4, tudo * 1.6);
   let voo = null;
   const voar = (alvo, dist, d = dir) => {
@@ -571,6 +575,93 @@ async function c3dCena(vp, reg, lado, atras = false) {
     },
     enquadrar() {
       voar(centro, tam * 1.75, dir);
+    },
+    // destaca qualquer estrutura (órgão, vaso, osso), sem filtrar por tipo
+    destacar(nomes) {
+      const ms = porBase(nomes);
+      sel = null;
+      pulsar = [];
+      destaque = new Set(ms);
+      pintar();
+      focar(ms);
+    },
+    // vistas prontas: frente, costas e lado, mantendo a distância e o ponto olhado
+    vista(v) {
+      const d = { frente: [0, 0.05, 1], costas: [0, 0.05, -1], lado: [1, 0.05, 0] }[v];
+      if (!d) return;
+      voar(ctr.target, camera.position.distanceTo(ctr.target), new THREE.Vector3(...d).normalize());
+    },
+    // pontos de origem (verde) e de inserção (laranja) nas pontas do músculo.
+    // o e i dizem para que lado fica cada ponta: c (cima), b (baixo), m (perto da linha do meio), l (para fora),
+    // f (frente) e t (trás). O ponto é o centro das partes da malha mais avançadas para aquele lado.
+    marcar(nomes, o, i) {
+      api.desmarcar();
+      const ms = porBase(nomes);
+      if (!ms.length || !o || !i) return;
+      const g = new THREE.Group();
+      g.renderOrder = 5;
+      const raio = Math.max(0.006, Math.min(0.014, tam * 0.012));
+      const geo = new THREE.SphereGeometry(raio, 18, 12);
+      const mat = (c) => new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true, opacity: 0.95 });
+      const mo = mat('#22a861'),
+        mi = mat('#f08c00');
+      const p = new THREE.Vector3();
+      const nota = (lado, v) =>
+        lado === 'c'
+          ? v.y
+          : lado === 'b'
+            ? -v.y
+            : lado === 'f'
+              ? v.z
+              : lado === 't'
+                ? -v.z
+                : lado === 'm'
+                  ? -Math.abs(v.x - cxM)
+                  : Math.abs(v.x - cxM);
+      // a ponta pega os 7% da malha mais avançados para aquele lado
+      const ponta = (pts, lado, mt) => {
+        const ns = pts.map((v) => nota(lado, v));
+        const mx = Math.max(...ns),
+          mn = Math.min(...ns);
+        const corte = mx - (mx - mn) * 0.07;
+        const c = new THREE.Vector3();
+        let n = 0;
+        pts.forEach((v, k) => {
+          if (ns[k] >= corte) {
+            c.add(v);
+            n++;
+          }
+        });
+        if (!n) return;
+        const s = new THREE.Mesh(geo, mt);
+        s.position.copy(c.divideScalar(n));
+        s.renderOrder = 6;
+        g.add(s);
+      };
+      // origem: uma por parte (cada cabeça nasce num lugar); inserção: uma por lado do corpo (as cabeças se juntam)
+      const lados = {};
+      ms.forEach((m) => {
+        const pos = m.geometry.attributes.position;
+        const pts = [];
+        const passo = Math.max(1, Math.floor(pos.count / 1500));
+        for (let k = 0; k < pos.count; k += passo)
+          pts.push(p.fromBufferAttribute(pos, k).applyMatrix4(m.matrixWorld).clone());
+        if (!pts.length) return;
+        ponta(pts, o, mo);
+        const mx = pts.reduce((t, v) => t + v.x, 0) / pts.length;
+        (lados[mx < cxM ? 'e' : 'd'] = lados[mx < cxM ? 'e' : 'd'] || []).push(...pts);
+      });
+      Object.values(lados).forEach((pts) => ponta(pts, i, mi));
+      marcas = g;
+      scene.add(g);
+      sujo = true;
+    },
+    desmarcar() {
+      if (!marcas) return;
+      scene.remove(marcas);
+      marcas.traverse((x) => x.isMesh && x.material.dispose());
+      marcas = null;
+      sujo = true;
     },
   };
   // toque: seleciona a estrutura (só se o dedo quase não andou, para não brigar com o giro)

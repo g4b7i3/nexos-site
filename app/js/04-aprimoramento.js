@@ -571,5 +571,9 @@ async function aprEquipe() {
           return `<div class="card apr-eq"><div class="row" style="gap:12px">${avAluno(x, 'sm')}<div class="grow" style="min-width:0"><b class="ellip" style="display:block">${k + 1}. ${esc(x.nome)}${x.user_id === S.user.id ? ' (você)' : ''}</b><span class="small muted">${x.respondidas} de ${tot} respondidas${x.ultima ? ` · última em ${fmtCurto(x.ultima)}` : ''}</span></div>${pct != null ? `<b class="apr-pct ${pct >= 70 ? 'ok' : pct >= 50 ? 'mid' : 'bad'}">${pct}%</b>` : ''}</div><div class="apr-barra"><i style="width:${(x.respondidas / tot) * 100}%"></i></div></div>`;
         })
         .join('') || '<div class="empty"><div class="h3">Ninguém respondeu ainda</div></div>'
-    }</div>`;
+    }</div>
+    <p class="sec-lbl" style="margin-top:20px">Desafio 3D do Atlas</p><div class="stack" id="apr-atl-rk"><span class="small muted">Carregando…</span></div>`;
+  const rk = await atlRankingDados();
+  const el = document.getElementById('apr-atl-rk');
+  if (el) el.innerHTML = atlRankingHTML(rk);
 }

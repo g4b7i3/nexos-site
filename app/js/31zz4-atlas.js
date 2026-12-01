@@ -99,7 +99,8 @@ function atlVisorHTML(id = 'atl-vp') {
   return `<div class="c3d-vp atl-vp" id="${id}"><div class="c3d-carga"><span class="c3d-spin"></span><span class="small muted">Carregando o modelo 3D</span></div>
     <div class="c3d-rot" hidden></div>
     <div class="c3d-ferr"><button type="button" class="c3d-fb" data-atl="cam" aria-label="Camadas">${C3D_IC_CAM}</button><button type="button" class="c3d-fb" data-atl="centro" aria-label="Centralizar">${C3D_IC_CENTRO}</button></div>
-    <div class="c3d-camadas" hidden></div></div>`;
+    <div class="c3d-camadas" hidden></div>
+    <div class="atl-vistas" role="group" aria-label="Vista"><button type="button" data-vista="frente">Frente</button><button type="button" data-vista="costas">Costas</button><button type="button" data-vista="lado">Lado</button></div></div>`;
 }
 async function atlVisor(vp, reg = 'musculos', aoTocar = null, atras = false) {
   let cena;
@@ -132,6 +133,7 @@ async function atlVisor(vp, reg = 'musculos', aoTocar = null, atras = false) {
   box.querySelectorAll('[data-camada]').forEach((i) => (i.onchange = () => cena.camada(i.dataset.camada, i.checked)));
   vp.querySelector('[data-atl="cam"]').onclick = () => (box.hidden = !box.hidden);
   vp.querySelector('[data-atl="centro"]').onclick = () => cena.enquadrar();
+  vp.querySelectorAll('[data-vista]').forEach((b) => (b.onclick = () => cena.vista(b.dataset.vista)));
   return cena;
 }
 
@@ -141,14 +143,16 @@ async function viewAtlas(aba, id) {
   if (aba === 'sistemas') return id ? atlSistema(id) : atlListaSistemas();
   if (aba === 'musculos') return id ? atlMusculo(id) : atlListaMusculos();
   if (aba === 'lesoes') return id ? atlLesoesRegiao(id) : atlMapaLesoes();
+  if (aba === 'orgaos') return id ? atlOrgao(id) : atlListaOrgaos();
   if (aba === 'desafio') return atlDesafio();
+  if (aba === 'ranking') return atlRanking();
   return atlHub();
 }
 const atlVolta = (href, txt) => `<a class="back" href="${href}">${I.back} ${txt}</a>`;
 const atlNLes = () => Object.values(ATL_LES).reduce((t, l) => t + l.length, 0);
 // card de entrada na tela inicial do Aprimoramento
 function atlCardHTML() {
-  return `<a class="card atl-hero" href="#/atlas" style="color:inherit"><span class="atl-hero-ic">${ATL_IC}</span><div class="grow" style="min-width:0"><span class="apr-mod">Novo · 3D interativo</span><b class="h3" style="display:block">Atlas do corpo humano</b><p class="small muted" style="margin-top:4px">${ATL_SIS.length} sistemas, ${ATL_MUSC.length} músculos em detalhe e ${atlNLes()} lesões por região, ligadas aos exercícios do app.</p></div>${I.chev}</a>`;
+  return `<a class="card atl-hero" href="#/atlas" style="color:inherit"><span class="atl-hero-ic">${ATL_IC}</span><div class="grow" style="min-width:0"><span class="apr-mod">Novo · 3D interativo</span><b class="h3" style="display:block">Atlas do corpo humano</b><p class="small muted" style="margin-top:4px">${ATL_SIS.length} sistemas, ${ATL_ORG.length} órgãos, ${ATL_MUSC.length} músculos em detalhe e ${atlNLes()} lesões por região, ligadas aos exercícios do app.</p></div>${I.chev}</a>`;
 }
 
 function atlHub() {
@@ -158,9 +162,10 @@ function atlHub() {
     <p class="muted" style="margin-top:6px">Como o corpo funciona, o que muda com o treino e onde ele costuma se machucar. Tudo em 3D, com base científica e ligado aos exercícios da biblioteca.</p>
     <div class="atl-grid" style="margin-top:16px">
       ${it('#/atlas/sistemas', 'Sistemas do corpo', 'Esquelético, muscular, nervoso, cardiovascular, respiratório e mais. Como funciona, o que muda com o treino e os números que importam.', ATL_SIS.length)}
-      ${it('#/atlas/musculos', 'Músculos em detalhe', 'Origem, inserção, inervação e ação de cada músculo, aceso no modelo 3D, com os exercícios que o trabalham.', ATL_MUSC.length)}
+      ${it('#/atlas/orgaos', 'Órgãos', 'Coração, pulmões, fígado, rins, intestino e glândulas. Onde fica, para que serve e o que acontece com cada um no treino.', ATL_ORG.length)}
+      ${it('#/atlas/musculos', 'Músculos em detalhe', 'Origem, inserção, inervação e ação de cada músculo, aceso no 3D com os pontos onde nasce e onde prende, e os exercícios que o trabalham.', ATL_MUSC.length)}
       ${it('#/atlas/lesoes', 'Lesões por região', 'Toque numa parte do corpo e veja as lesões comuns e as menos comuns, como prevenir, sinais de alerta e exercícios.', atlNLes())}
-      ${it('#/atlas/desafio', 'Desafio 3D', 'Um músculo acende no modelo e você diz qual é. Bom para fixar a anatomia em poucos minutos.', '?')}
+      ${it('#/atlas/desafio', 'Desafio 3D', 'Um músculo acende no modelo e você diz qual é. O placar fica salvo e entra no ranking da equipe.', '?')}
     </div>
     <p class="tiny dim c3d-pe">${C3D_AVISO}</p>`;
   c3dLib().catch(() => {});
@@ -186,6 +191,7 @@ async function atlSistema(id) {
       <div>${s.m ? atlVisorHTML() + '<p class="tiny dim" style="margin-top:6px">Toque numa estrutura para ver o nome. As camadas ficam no botão de cima.</p><div id="atl-est"></div>' : ''}
         <div class="atl-nums">${s.nums.map(([v, t]) => `<div class="atl-num"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('')}</div></div>
       <div>${s.sec.map(([t, x]) => `<section class="card atl-txt"><h2 class="h3">${esc(t)}</h2><p class="small">${esc(x)}</p></section>`).join('')}
+        ${atlOrgaosDoSistema(s.id)}
         <p class="tiny dim atl-ref"><b>Referências.</b> ${esc(s.ref)} Base: Guyton & Hall (14ª ed.) e McArdle, Katch & Katch (8ª ed.).</p></div>
     </div>
     <div class="grid2" style="gap:8px;margin-top:14px">${ant ? `<a class="btn ghost sm" href="#/atlas/sistemas/${ant.id}">${I.back} ${esc(ant.t)}</a>` : '<span></span>'}${prox ? `<a class="btn ghost sm" href="#/atlas/sistemas/${prox.id}">${esc(prox.t)} ${I.chev}</a>` : ''}</div>`;
@@ -239,7 +245,8 @@ async function atlMusculo(id) {
   const lin = (t, v) => `<div class="atl-ficha-l"><span>${t}</span><p>${esc(v)}</p></div>`;
   $app.innerHTML = `${atlVolta('#/atlas/musculos', 'Músculos em detalhe')}<p class="eyebrow">${esc(m.g)}</p><h1 class="h1">${esc(m.t)}</h1>
     <div class="atl-duo">
-      <div>${atlVisorHTML()}<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="atl-acende">Acender de novo</button><button type="button" class="btn ghost sm" id="atl-todos">Ver o corpo todo</button></div></div>
+      <div>${atlVisorHTML()}${m.oi ? '<p class="atl-leg"><span><i class="o"></i>Origem</span><span><i class="i"></i>Inserção</span><span class="dim">pontos aproximados, nas pontas do músculo</span></p>' : ''}
+        <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="atl-acende">Acender de novo</button>${m.oi ? '<button type="button" class="btn ghost sm" id="atl-oi" aria-pressed="true">Esconder origem e inserção</button>' : ''}<button type="button" class="btn ghost sm" id="atl-todos">Ver o corpo todo</button></div></div>
       <div><div class="card atl-ficha">${lin('Origem', m.o)}${lin('Inserção', m.i)}${lin('Inervação', m.n)}${lin('Ação', m.a)}${lin('Na prática', m.p)}</div>
         ${m.ex.length ? `<p class="sec-lbl" style="margin-top:14px">Exercícios que trabalham</p><div id="atl-ex"><span class="small muted">Carregando…</span></div><p class="tiny dim" style="margin-top:6px">Com o play, abre o vídeo. Sem o play, ainda não tem vídeo ou não está na biblioteca do app.</p>` : ''}
         ${regs.length ? `<p class="sec-lbl" style="margin-top:14px">Lesões da região</p><div class="row" style="gap:8px;flex-wrap:wrap">${regs.map((r) => `<a class="btn ghost sm" href="#/atlas/lesoes/${r}">${esc(REG_DOR[r])}</a>`).join('')}</div>` : ''}
@@ -252,9 +259,24 @@ async function atlMusculo(id) {
     });
   const cena = await atlVisor($app.querySelector('#atl-vp'), 'musculos', null, ATL_ATRAS.includes(m.id));
   if (!cena) return;
-  cena.exercicio(m.k);
-  $app.querySelector('#atl-acende').onclick = () => cena.exercicio(m.k);
+  let comOi = !!m.oi;
+  const acender = () => {
+    cena.exercicio(m.k);
+    if (comOi) cena.marcar(m.k, m.oi[0], m.oi[1]);
+    else cena.desmarcar();
+  };
+  acender();
+  $app.querySelector('#atl-acende').onclick = acender;
+  const bOi = $app.querySelector('#atl-oi');
+  if (bOi)
+    bOi.onclick = () => {
+      comOi = !comOi;
+      bOi.textContent = comOi ? 'Esconder origem e inserção' : 'Mostrar origem e inserção';
+      bOi.setAttribute('aria-pressed', comOi);
+      acender();
+    };
   $app.querySelector('#atl-todos').onclick = () => {
+    cena.desmarcar();
     cena.limpar();
     cena.enquadrar();
   };
@@ -348,7 +370,11 @@ async function atlDesafio() {
     if (n >= TOTAL) {
       cena.limpar();
       cena.enquadrar();
-      box.innerHTML = `<p class="eyebrow">Resultado</p><b class="h2">${pts} de ${TOTAL}</b><p class="small muted" style="margin-top:6px">${pts >= 9 ? 'Excelente. Anatomia em dia.' : pts >= 6 ? 'Bom resultado. Reveja as fichas dos que errou.' : 'Vale rever as fichas dos músculos e tentar de novo.'}</p><button type="button" class="btn block" id="atl-de-novo" style="margin-top:12px">Jogar de novo</button>`;
+      box.innerHTML = `<p class="eyebrow">Resultado</p><b class="h2">${pts} de ${TOTAL}</b><p class="small muted" style="margin-top:6px">${pts >= 9 ? 'Excelente. Anatomia em dia.' : pts >= 6 ? 'Bom resultado. Reveja as fichas dos que errou.' : 'Vale rever as fichas dos músculos e tentar de novo.'}</p><p class="small" id="atl-salvo" style="margin-top:8px">Salvando o placar…</p><button type="button" class="btn block" id="atl-de-novo" style="margin-top:12px">Jogar de novo</button><a class="btn ghost block" href="#/atlas/ranking" style="margin-top:8px">Ranking da equipe</a>`;
+      atlSalvarPlacar(pts, TOTAL).then((txt) => {
+        const el = box.querySelector('#atl-salvo');
+        if (el) el.textContent = txt;
+      });
       box.querySelector('#atl-de-novo').onclick = () => {
         pts = 0;
         n = 0;
@@ -365,6 +391,7 @@ async function atlDesafio() {
     const outros = embaralha(pool.filter((x) => x !== m && x.g !== m.g));
     const ops = embaralha([m, ...mesmo.concat(outros).slice(0, 3)]);
     cena.exercicio(m.k);
+    cena.vista(ATL_ATRAS.includes(m.id) ? 'costas' : 'frente');
     box.innerHTML = `<p class="eyebrow">Pergunta ${n + 1} de ${TOTAL} · ${pts} ${pts === 1 ? 'acerto' : 'acertos'}</p><b class="h3">Qual músculo está aceso?</b>
       <div class="stack" style="margin-top:12px">${ops.map((o) => `<button type="button" class="opcao atl-op" data-id="${o.id}">${esc(o.t)}</button>`).join('')}</div><div id="atl-fb"></div>`;
     box.querySelectorAll('.atl-op').forEach(
@@ -386,4 +413,100 @@ async function atlDesafio() {
     );
   };
   rodada();
+}
+
+/* ---------- placar do desafio ---------- */
+async function atlSalvarPlacar(pontos, total) {
+  try {
+    const { error } = await sb.from('nx_atlas_desafio').insert({ org_id: S.org.id, user_id: S.user.id, pontos, total });
+    if (error) throw error;
+    const { data } = await sb
+      .from('nx_atlas_desafio')
+      .select('pontos,total')
+      .eq('user_id', S.user.id)
+      .eq('org_id', S.org.id);
+    const lista = data || [];
+    const melhor = Math.max(...lista.map((x) => x.pontos), pontos);
+    const n = Math.max(lista.length, 1);
+    return `Placar salvo. ${n} ${n === 1 ? 'partida' : 'partidas'}, melhor resultado ${melhor} de ${total}.`;
+  } catch (e) {
+    console.error(e);
+    return 'Não foi possível salvar o placar agora. Confira a internet.';
+  }
+}
+async function atlRankingDados() {
+  return sb.rpc('nx_atlas_ranking', { p_org: S.org.id }).then(
+    (r) => r.data || [],
+    () => [],
+  );
+}
+function atlRankingHTML(lista) {
+  return lista.length
+    ? lista
+        .map(
+          (x, k) =>
+            `<div class="card apr-eq"><div class="row" style="gap:12px">${avAluno(x, 'sm')}<div class="grow" style="min-width:0"><b class="ellip" style="display:block">${k + 1}. ${esc(x.nome)}${x.user_id === S.user.id ? ' (você)' : ''}</b><span class="small muted">${x.partidas} ${x.partidas === 1 ? 'partida' : 'partidas'} · média ${x.media}%${x.ultima ? ` · última em ${fmtCurto(x.ultima)}` : ''}</span></div><b class="apr-pct ${x.melhor / x.total >= 0.7 ? 'ok' : x.melhor / x.total >= 0.5 ? 'mid' : 'bad'}">${x.melhor}/${x.total}</b></div></div>`,
+        )
+        .join('')
+    : '<div class="empty"><div class="h3">Ninguém jogou ainda</div><p class="small muted">O primeiro placar aparece aqui.</p></div>';
+}
+async function atlRanking() {
+  $app.innerHTML = `${atlVolta('#/atlas/desafio', 'Desafio 3D')}<p class="eyebrow">Desafio 3D</p><h1 class="h1">Ranking da equipe</h1>
+    <p class="muted" style="margin-top:6px">Melhor placar de cada treinador, com o número de partidas e a média de acertos.</p>
+    <div class="stack" id="atl-rk" style="margin-top:14px"><span class="small muted">Carregando…</span></div>`;
+  const lista = await atlRankingDados();
+  const el = document.getElementById('atl-rk');
+  if (el) el.innerHTML = atlRankingHTML(lista);
+}
+
+/* ---------- órgãos ---------- */
+const atlSisNome = (id) => (ATL_SIS.find((s) => s.id === id) || {}).t || '';
+function atlOrgaosDoSistema(sis) {
+  const os = ATL_ORG.filter((o) => o.sis === sis);
+  return os.length
+    ? `<p class="sec-lbl" style="margin-top:14px">Órgãos deste sistema</p><div class="row" style="gap:8px;flex-wrap:wrap">${os.map((o) => `<a class="btn ghost sm" href="#/atlas/orgaos/${o.id}">${esc(o.t)}</a>`).join('')}</div>`
+    : '';
+}
+function atlListaOrgaos() {
+  const sis = [...new Set(ATL_ORG.map((o) => o.sis))];
+  $app.innerHTML = `${atlVolta('#/atlas', 'Atlas do corpo humano')}<p class="eyebrow">Atlas</p><h1 class="h1">Órgãos</h1>
+    <p class="muted" style="margin-top:6px">Cada órgão aceso no modelo 3D, com onde fica, para que serve e o que acontece com ele no treino.</p>
+    ${sis
+      .map(
+        (id) =>
+          `<p class="sec-lbl" style="margin-top:16px">${esc(atlSisNome(id))}</p><div class="stack">${ATL_ORG.filter(
+            (o) => o.sis === id,
+          )
+            .map(
+              (o) =>
+                `<a class="list-item" href="#/atlas/orgaos/${o.id}" style="color:inherit"><span class="ativ-ic">${C3D_IC}</span><div class="grow"><b>${esc(o.t)}</b><div class="small muted ellip">${esc(o.f)}</div></div>${I.chev}</a>`,
+            )
+            .join('')}</div>`,
+      )
+      .join('')}`;
+}
+async function atlOrgao(id) {
+  const o = ATL_ORG.find((x) => x.id === id);
+  if (!o) return atlListaOrgaos();
+  const k = ATL_ORG.indexOf(o),
+    ant = ATL_ORG[k - 1],
+    prox = ATL_ORG[k + 1];
+  const lin = (t, v) => `<div class="atl-ficha-l"><span>${t}</span><p>${esc(v)}</p></div>`;
+  $app.innerHTML = `${atlVolta('#/atlas/orgaos', 'Órgãos')}<p class="eyebrow">${esc(atlSisNome(o.sis))}</p><h1 class="h1">${esc(o.t)}</h1>
+    <div class="atl-duo">
+      <div>${atlVisorHTML()}<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="atl-acende">Acender de novo</button><button type="button" class="btn ghost sm" id="atl-todos">Ver tudo em volta</button></div>
+        <div class="atl-nums">${o.nums.map(([v, t]) => `<div class="atl-num"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('')}</div></div>
+      <div><div class="card atl-ficha">${lin('Onde fica', o.o)}${lin('Para que serve', o.f)}${lin('No treino', o.tr)}</div>
+        <a class="btn ghost sm" href="#/atlas/sistemas/${o.sis}" style="margin-top:12px">${esc(atlSisNome(o.sis))} ${I.chev}</a>
+        <p class="tiny dim atl-ref"><b>Referências.</b> Gray's Anatomy (42ª ed.); Guyton & Hall, Tratado de Fisiologia Médica (14ª ed.); McArdle, Katch & Katch, Fisiologia do Exercício (8ª ed.).</p></div>
+    </div>
+    <div class="grid2" style="gap:8px;margin-top:14px">${ant ? `<a class="btn ghost sm" href="#/atlas/orgaos/${ant.id}">${I.back} ${esc(ant.t)}</a>` : '<span></span>'}${prox ? `<a class="btn ghost sm" href="#/atlas/orgaos/${prox.id}">${esc(prox.t)} ${I.chev}</a>` : ''}</div>`;
+  const cena = await atlVisor($app.querySelector('#atl-vp'), o.m);
+  if (!cena) return;
+  cena.destacar(o.k);
+  $app.querySelector('#atl-acende').onclick = () => cena.destacar(o.k);
+  $app.querySelector('#atl-todos').onclick = () => {
+    cena.limpar();
+    cena.enquadrar();
+  };
 }
