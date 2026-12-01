@@ -212,7 +212,10 @@ function cobrancaDoMes(a, comp, base) {
   const [y, m] = comp.split('-').map(Number);
   const diaV = Math.min(+fz.dia || 10, new Date(y, m, 0).getDate());
   const valor = fz.valor != null && fz.valor !== '' ? +fz.valor : +pl.valor;
-  const parc = ehParceria(pl, valor) ? { status: 'paga', forma: 'parceria', pago_em: new Date().toISOString() } : {};
+  // todas as linhas com as mesmas colunas: na gravação em lote, coluna que falta em uma linha vai vazia (e status vazio é recusado)
+  const parc = ehParceria(pl, valor)
+    ? { status: 'paga', forma: 'parceria', pago_em: new Date().toISOString() }
+    : { status: 'aberta', forma: null, pago_em: null };
   return {
     ...parc,
     org_id: S.org.id,
@@ -238,7 +241,11 @@ async function gerarCobrancas(comp, base, soAluno) {
     .filter((a) => (!soAluno || a.user_id === soAluno) && !ja.has(a.user_id))
     .map((a) => cobrancaDoMes(a, comp, base))
     .filter(Boolean);
-  if (novas.length) await sb.from('nx_cobrancas').insert(novas);
+  if (novas.length) {
+    const { error } = await sb.from('nx_cobrancas').insert(novas);
+    if (error)
+      reportarErro(new Error('Mensalidades de ' + comp + ' não foram criadas: ' + error.message), 'Financeiro');
+  }
   return novas.length;
 }
 /** meses à frente: as mensalidades que vão vir, pelo plano de cada aluno (nada é gravado) */
