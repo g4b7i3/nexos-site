@@ -62,7 +62,54 @@ function avrDados(av, ant, ate, nome) {
     return { data: a.data, peso: num(a.peso), gordura: x.gordura ?? null, cintura: num((a.perimetros || {}).cintura) };
   });
   const zonas = r.fc_max ? zonasFC(r.fc_max, av.fc_rep) : [];
-  return { av, ant, r, ra, nome, metodo, comp, saude, pa, perim, dobras, bio, hist, zonas };
+  const metas = avrMetas(av, r);
+  return { av, ant, r, ra, nome, metodo, comp, saude, pa, perim, dobras, bio, hist, zonas, metas };
+}
+
+// faixa saudável de cada indicador e onde o aluno está hoje, com a meta de gordura (mesma lógica das metas do relatório)
+function avrMetas(av, r) {
+  const sx = av.sexo,
+    idade = num(av.idade),
+    peso = num(av.peso),
+    cint = num((av.perimetros || {}).cintura);
+  if (!sx) return null;
+  const L = [];
+  let meta = null;
+  if (r.gordura != null && r.massa_magra && idade >= 18) {
+    const [, gMin, gMax, gOb] = GALLAGHER[sx].find((x) => idade <= x[0]),
+      g = r.gordura,
+      mm = r.massa_magra,
+      mid = Math.round((gMin + gMax) / 2),
+      pesoCom = (pct) => mm / (1 - pct / 100);
+    if (g > mid + 1) meta = mid;
+    else if (g < gMin) meta = gMin;
+    L.push([
+      'Gordura corporal',
+      `${gMin} a ${gMax}%`,
+      `${fN(g)}%`,
+      g >= gMin && g <= gMax,
+      g > gOb ? 'Obesidade' : g > gMax ? 'Acima do ideal' : g < gMin ? 'Abaixo do ideal' : 'Saudável',
+    ]);
+    L.push([
+      'Peso saudável mantendo a massa magra',
+      `${fN(pesoCom(gMin))} a ${fN(pesoCom(gMax))} kg`,
+      `${fN(peso)} kg`,
+      peso >= pesoCom(gMin) - 0.5 && peso <= pesoCom(gMax) + 0.5,
+    ]);
+    L.push(['Massa magra', 'manter ou aumentar', `${fN(mm)} kg`, null, 'Proteger']);
+    if (meta != null) meta = { g: meta, peso: pesoCom(meta), perde: Math.max(0, peso - pesoCom(meta)) };
+  }
+  if (r.imc != null) L.push(['IMC', '18,5 a 24,9', fN(r.imc), r.imc >= 18.5 && r.imc < 25]);
+  if (cint != null)
+    L.push(['Cintura', `abaixo de ${sx === 'M' ? 94 : 80} cm`, `${fN(cint)} cm`, cint < (sx === 'M' ? 94 : 80)]);
+  if (r.rcq != null)
+    L.push([
+      'Cintura/quadril',
+      `abaixo de ${sx === 'M' ? '0,90' : '0,85'}`,
+      fN(r.rcq, 2),
+      r.rcq < (sx === 'M' ? 0.9 : 0.85),
+    ]);
+  return L.length ? { linhas: L, meta } : null;
 }
 
 /* ---------- apresentar na hora ---------- */
@@ -111,6 +158,10 @@ function avalApresentar(D) {
         D.bio.map(([l, v, p, u]) => [l, v, p, u, '']),
         '',
       )}`,
+    );
+  if (D.metas)
+    slides.push(
+      `<p class="avp-eyebrow">${ant ? 'Metas' : 'Ponto de partida'}</p><h2>${ant ? 'Onde você está e aonde vamos' : 'Onde você está hoje e aonde vamos'}</h2><div class="avp-tab avp-metas">${D.metas.linhas.map(([l, ref, hoje, ok, st]) => `<div><span>${esc(l)}<small>Saudável: ${esc(ref)}</small></span><b>${hoje}</b><i class="avp-dif ${ok === true ? 'bom' : ok === false ? 'ruim' : ''}">${esc(st || (ok ? 'Dentro' : 'Fora'))}</i></div>`).join('')}</div>${D.metas.meta ? `<p class="avp-nota">Meta: <b>${D.metas.meta.g}% de gordura</b>, cerca de ${fN(D.metas.meta.peso)} kg mantendo a massa magra${D.metas.meta.perde >= 0.5 ? ` (${fN(D.metas.meta.perde)} kg de gordura a menos)` : ''}.</p>` : ''}`,
     );
   const pP = D.hist.filter((h) => h.peso != null).map((h) => ({ x: fmtCurto(h.data), y: h.peso })),
     pG = D.hist.filter((h) => h.gordura != null).map((h) => ({ x: fmtCurto(h.data), y: h.gordura }));
@@ -278,9 +329,9 @@ function avrFolhaHTML(D, logo, ex = {}) {
   const sx = av.sexo,
     cint = num((av.perimetros || {}).cintura);
   const indicador = ([l, v, p, u, bom, dec = 1, cls = '']) =>
-    `<div class="avr-ind"><div class="avr-ind-t"><span>${esc(l)}</span>${cls ? `<em class="${avrTom(cls)}">${esc(cls)}</em>` : ''}</div><b>${typeof v === 'string' ? v : fN(v, dec)}<small>${u}</small></b>${p != null ? pill(v, p, bom, u, dec) : ''}${
+    `<div class="avr-ind"><div class="avr-ind-t"><span>${esc(l)}</span>${cls ? `<em class="${avrTom(cls)}">${esc(cls)}</em>` : ''}</div><b>${typeof v === 'string' ? v : fN(v, dec)}<small>${u}</small></b>${p != null ? `<div class="avr-ind-d">${pill(v, p, bom, u, dec)}<span>desde a última</span></div>` : ''}${
       l === 'IMC'
-        ? avrRegua(v, 15, 40, [18.5, 25, 30, 35], ['baixo', 'adequado', 'sobrepeso', 'obes. I', 'obes. II+'])
+        ? avrRegua(v, 15, 40, [18.5, 25, 30], ['baixo', 'adequado', 'sobrepeso', 'obesidade'])
         : l === 'Cintura' && sx
           ? avrRegua(v, sx === 'M' ? 70 : 60, sx === 'M' ? 120 : 110, sx === 'M' ? [94, 102] : [80, 88], [
               'referência',
@@ -305,25 +356,32 @@ function avrFolhaHTML(D, logo, ex = {}) {
     tot = mg != null && mm != null ? mg + mm : null;
   const zc = ['#7fb3ff', '#2fbf7a', '#f2b43c', '#e8734a', '#d64545'];
   const fotos = ex.fotos || [];
+  let nSec = 0;
+  const sec = (t) => `<h3><i>${String(++nSec).padStart(2, '0')}</i>${t}</h3>`;
+  const metas = () =>
+    D.metas
+      ? `<div class="avr-sec avr-sec-inteira">${sec(ant ? 'Metas e valores de referência' : 'Ponto de partida e metas')}<table class="avr-tab avr-metas"><thead><tr><th></th><th>Faixa saudável</th><th>Você hoje</th><th></th></tr></thead><tbody>${D.metas.linhas.map(([l, ref, hoje, ok, st]) => `<tr><td>${esc(l)}</td><td>${esc(ref)}</td><td><b>${hoje}</b></td><td><em class="avr-st ${ok === true ? 'ok' : ok === false ? 'at' : 'neutro'}">${esc(st || (ok ? 'Dentro' : 'Fora'))}</em></td></tr>`).join('')}</tbody></table>${D.metas.meta ? `<div class="avr-meta"><b>${D.metas.meta.g}%</b><span>Meta de gordura corporal: cerca de <b>${fN(D.metas.meta.peso)} kg</b> mantendo a massa magra${D.metas.meta.perde >= 0.5 ? `, ou seja, ${fN(D.metas.meta.perde)} kg de gordura a menos` : ''}. Faixas de gordura por idade e sexo (Gallagher e colegas, 2000).</span></div>` : ''}</div>`
+      : '';
   return `<div class="avr-folha">
     <div class="avr-capa">
       <div class="avr-capa-txt"><img class="avr-logo" src="${logo}" alt=""><p class="avr-sob">Relatório de avaliação física</p><h1>${esc(nome)}</h1>
         <div class="avr-chips"><span>${fmtDia(av.data)}</span>${av.idade ? `<span>${av.idade} anos</span>` : ''}${av.altura ? `<span>${altM(av.altura)} m</span>` : ''}${av.sexo ? `<span>${av.sexo === 'M' ? 'Masculino' : 'Feminino'}</span>` : ''}<span>${esc(D.metodo)}</span></div>
         ${ant ? `<p class="avr-comp">Comparado à avaliação de ${fmtDia(ant.data)}</p>` : '<p class="avr-comp">Primeira avaliação: o ponto de partida da sua evolução</p>'}
-        ${r.gordura != null ? `<div class="avr-capa-big"><b>${fN(r.gordura)}<small>%</small></b><span>de gordura corporal${ant && D.ra.gordura != null ? `<br>${pill(r.gordura, D.ra.gordura, 'down', 'pontos')}` : ''}</span></div>` : ''}
+        ${r.gordura != null ? `<div class="avr-capa-big"><b>${fN(r.gordura)}<small>%</small></b><div class="avr-capa-big-t"><span>de gordura corporal</span>${ant && D.ra.gordura != null ? pill(r.gordura, D.ra.gordura, 'down', 'pontos desde a última') : '<span class="avr-capa-ini">ponto de partida</span>'}</div></div>` : ''}
       </div>
       ${fotos.length ? `<div class="avr-capa-3d">${fotos.map((u, k) => `<figure><img src="${u}" alt=""><figcaption>${k ? 'Costas' : 'Frente'}</figcaption></figure>`).join('')}</div>` : ''}
     </div>
     ${
       D.comp.length
-        ? `<div class="avr-sec"><h3><i>01</i>Composição corporal</h3><div class="avr-kpis">${D.comp.slice(0, 4).map(kpi).join('')}</div>
+        ? `<div class="avr-sec">${sec('Composição corporal')}<div class="avr-kpis">${D.comp.slice(0, 4).map(kpi).join('')}</div>
       ${tot ? `<div class="avr-barra"><div style="width:${(mm / tot) * 100}%"><span>Massa magra ${fN(mm)} kg</span></div><div style="width:${(mg / tot) * 100}%"><span>Gordura ${fN(mg)} kg</span></div></div>` : ''}</div>`
         : ''
     }
-    ${saude.length ? `<div class="avr-sec"><h3><i>02</i>Indicadores de saúde</h3><div class="avr-inds">${saude.map(indicador).join('')}</div></div>` : ''}
+    ${saude.length ? `<div class="avr-sec">${sec('Indicadores de saúde')}<div class="avr-inds">${saude.map(indicador).join('')}</div></div>` : ''}
+    <div class="html2pdf__page-break"></div>${metas()}
     ${
       D.perim.length
-        ? `<div class="html2pdf__page-break"></div><div class="avr-sec"><h3><i>03</i>Perímetros</h3>${linhas(
+        ? `<div class="avr-sec">${sec('Perímetros')}${linhas(
             D.perim.map(([l, v, p, k]) => [l, v, p, k]),
             'cm',
           )}</div>`
@@ -331,15 +389,15 @@ function avrFolhaHTML(D, logo, ex = {}) {
     }
     ${
       D.dobras.length
-        ? `<div class="avr-sec"><h3><i>04</i>${esc(D.metodo)}</h3>${linhas(
+        ? `<div class="avr-sec">${sec(esc(D.metodo))}${linhas(
             D.dobras.map(([l, v, p, k]) => [l, v, p, k, 'down']),
             'mm',
           )}${r.soma_dobras != null ? `<p class="avr-nota">Soma do protocolo: <b>${f1(r.soma_dobras)} mm</b>${D.ra.soma_dobras != null ? ' ' + pill(r.soma_dobras, D.ra.soma_dobras, 'down', 'mm') : ''}</p>` : ''}</div>`
         : ''
     }
-    ${D.bio.length ? `<div class="avr-sec"><h3><i>04</i>Bioimpedância</h3><table class="avr-tab"><tbody>${D.bio.map(([l, v, p, u]) => `<tr><td>${esc(l)}</td><td><b>${fN(v)}</b> ${u}</td><td>${p != null ? pill(v, p, null, '') : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
-    ${ex.gPeso || ex.gGord ? `<div class="avr-sec avr-sec-inteira"><h3><i>05</i>Evolução</h3><div class="avr-grafs">${ex.gPeso ? `<figure><figcaption>Peso</figcaption><img src="${ex.gPeso}" alt=""></figure>` : ''}${ex.gGord ? `<figure><figcaption>Gordura corporal</figcaption><img src="${ex.gGord}" alt=""></figure>` : ''}</div></div>` : ''}
-    ${D.zonas.length ? `<div class="avr-sec avr-sec-inteira"><h3><i>06</i>Zonas de frequência cardíaca</h3><div class="avr-zonas">${D.zonas.map((z, k) => `<div><i style="background:${zc[k]};width:${34 + k * 11}%"><b>${z.z}</b> ${esc(z.n)}</i><span>${z.de} a ${z.ate} bpm</span></div>`).join('')}</div><p class="avr-nota">FC máxima estimada ${Math.round(r.fc_max)} bpm (Tanaka)${av.fc_rep ? `; zonas pela FC de reserva (Karvonen), repouso ${av.fc_rep} bpm` : ''}.</p></div>` : ''}
+    ${D.bio.length ? `<div class="avr-sec">${sec('Bioimpedância')}<table class="avr-tab"><tbody>${D.bio.map(([l, v, p, u]) => `<tr><td>${esc(l)}</td><td><b>${fN(v)}</b> ${u}</td><td>${p != null ? pill(v, p, null, '') : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${ex.gPeso || ex.gGord ? `<div class="avr-sec avr-sec-inteira">${sec('Evolução')}<div class="avr-grafs">${ex.gPeso ? `<figure><figcaption>Peso</figcaption><img src="${ex.gPeso}" alt=""></figure>` : ''}${ex.gGord ? `<figure><figcaption>Gordura corporal</figcaption><img src="${ex.gGord}" alt=""></figure>` : ''}</div></div>` : ''}
+    ${D.zonas.length ? `<div class="avr-sec avr-sec-inteira">${sec('Zonas de frequência cardíaca')}<div class="avr-zonas">${D.zonas.map((z, k) => `<div><i style="background:${zc[k]};width:${34 + k * 11}%"><b>${z.z}</b> ${esc(z.n)}</i><span>${z.de} a ${z.ate} bpm</span></div>`).join('')}</div><p class="avr-nota">FC máxima estimada ${Math.round(r.fc_max)} bpm (Tanaka)${av.fc_rep ? `; zonas pela FC de reserva (Karvonen), repouso ${av.fc_rep} bpm` : ''}.</p></div>` : ''}
     ${av.observacoes || av.proxima ? `<div class="avr-sec avr-fim">${av.observacoes ? `<div class="avr-recado"><span>“</span><p>${esc(av.observacoes)}</p><small>Recado do avaliador</small></div>` : ''}${av.proxima ? `<div class="avr-prox"><small>Próxima avaliação</small><b>${fmtDia(av.proxima)}</b></div>` : ''}</div>` : ''}
     <p class="avr-ref">Percentuais de gordura estimados por equações de referência (Jackson e Pollock, Petroski, Faulkner, conversão de Siri), pelas medidas de fita (Hodgdon e Beckett) ou pela bioimpedância. Servem para acompanhar a evolução e não são diagnóstico. IMC, cintura e cintura/quadril pela OMS; pressão arterial pela Diretriz Brasileira de Hipertensão Arterial (2025); FC máxima por Tanaka (2001); zonas por Karvonen.</p>
     <div class="avr-rod"><img src="${logo}" alt=""><span>Nexos Performance e Saúde · São Luís–MA</span></div>
