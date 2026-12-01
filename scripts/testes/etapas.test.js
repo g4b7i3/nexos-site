@@ -9,8 +9,12 @@ const s = fs.readFileSync(path.join(__dirname, '../../app/js/15-leitura-nexos.js
 const m = s.match(/\/\* voltas:puro:inicio[^]*?\*\/([^]*?)\/\* voltas:puro:fim \*\//);
 if (!m) throw new Error('Bloco voltas:puro não encontrado em 15-leitura-nexos.js.');
 const ctx = {};
-vm.runInNewContext(m[1] + ';this.etapasDasVoltas = etapasDasVoltas; this.tirosDasVoltas = tirosDasVoltas;', ctx);
-const { etapasDasVoltas, tirosDasVoltas } = ctx;
+vm.runInNewContext(
+  m[1] +
+    ';this.etapasDasVoltas = etapasDasVoltas; this.tirosDasVoltas = tirosDasVoltas; this.etapasDasSeries = etapasDasSeries;',
+  ctx,
+);
+const { etapasDasVoltas, tirosDasVoltas, etapasDasSeries } = ctx;
 const erros = [];
 const ok = (c, msg) => c || erros.push(msg);
 const V = (l) => l.map(([d, seg]) => ({ d, seg }));
@@ -196,6 +200,47 @@ const t = tirosDasVoltas(
   rep(3, ['co', 8, 'min'], ['rc', 1, 'min']),
 );
 ok(t && t.esf.length === 3 && t.rec.length === 3 && t.etapas, 'tiros do 3 × 8 min vêm das etapas');
+
+// dois blocos de séries: 3 × 2 km com 1:30 e depois 3 × 200 m com 100 m. Os 200 m do fim apareciam somados ao
+// desaquecimento; agora cada bloco é juntado a partir de onde o anterior terminou.
+const DOIS = V([
+  [1000, 390],
+  [1000, 374],
+  [1000, 288],
+  [1000, 289],
+  [206, 90],
+  [1000, 294],
+  [1000, 292],
+  [206, 90],
+  [1000, 293],
+  [1000, 299],
+  [145, 90],
+  [200, 52],
+  [100, 50],
+  [200, 52],
+  [100, 50],
+  [200, 52],
+  [100, 67],
+  [1000, 370],
+  [5, 1],
+]);
+const b2 = [rep(3, ['co', 2, 'km'], ['rc', 1.5, 'min']), rep(3, ['co', 200, 'm'], ['rc', 100, 'm'])];
+r = etapasDasSeries(DOIS, b2);
+ok(
+  r &&
+    r.etapas.map((e) => e.k + (e.rep || '') + (e.bl ? '/' + e.bl : '')).join(' ') ===
+      'aq co1 rc1 co2 rc2 co3 rc3 co1/1 rc1/1 co2/1 rc2/1 co3/1 rc3/1 dq',
+  'dois blocos: ' + (r && r.etapas.map((e) => e.k + (e.rep || '') + (e.bl ? '/' + e.bl : '')).join(' ')),
+);
+ok(r && r.blocos.length === 2 && r.blocos[1].esf.every((e) => e.d === 200), 'dois blocos: os 3 tiros de 200 m');
+ok(r && r.esf.length === 3 && r.esf.every((e) => e.d === 2000), 'dois blocos: o resumo continua nos tiros de 2 km');
+ok(r && Math.round(r.etapas[r.etapas.length - 1].d) === 1005, 'dois blocos: desaquecimento só com o que sobrou');
+// o segundo bloco não feito: tudo depois do primeiro continua no desaquecimento
+r = etapasDasSeries(DOIS.slice(0, 11).concat(V([[1500, 540]])), b2);
+ok(r && r.blocos.length === 1 && r.etapas[r.etapas.length - 1].k === 'dq', 'segundo bloco não feito');
+// um bloco só: igual ao de antes
+r = etapasDasSeries(DOIS.slice(0, 11), b2.slice(0, 1));
+ok(r && r.esf.length === 3 && r.blocos.length === 1, 'um bloco só');
 
 if (erros.length) {
   console.error('Etapas do treino: ' + erros.length + ' erro(s)\n - ' + erros.join('\n - '));

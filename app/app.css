@@ -4993,6 +4993,7 @@ html[data-tema="claro"] .ta-av i{border-color:#fff}
 .et-l:last-child{border-bottom:0}
 .et-l>span:not(.et-n){font-family:var(--f-m);text-align:right}
 .et-n{display:flex;flex-direction:column;font-weight:700}
+.et-bl{font-size:.72rem;font-weight:700;color:var(--mute)}
 .et-l.rec .et-n,.et-l.borda .et-n{font-weight:600;color:var(--mute)}
 .et-l.rec{font-size:.78rem;color:var(--mute)}
 .et-l.forte{background:rgba(var(--p2r),.07);border-radius:10px}

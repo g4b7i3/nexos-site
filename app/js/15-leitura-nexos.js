@@ -144,7 +144,34 @@ function etapasDasVoltas(voltas, repPl) {
   }
   const esf = etapas.filter((e) => e.k === 'co' && e.rep);
   if (esf.length < Math.min(2, n) || esf.some((e) => !e.pace)) return null;
-  return { etapas, esf, rec: etapas.filter((e) => e.rep && e.k !== 'co') };
+  return { etapas, esf, rec: etapas.filter((e) => e.rep && e.k !== 'co'), L, fim: achou.i };
+}
+/** treino com mais de um bloco de séries (3 × 2 km e depois 3 × 200 m): junta bloco por bloco, cada um a partir de
+    onde o anterior terminou. O que fica entre os blocos vira a transição (k 'tr') e o que sobra no fim, o
+    desaquecimento. Se um bloco não bater com as voltas, os anteriores continuam valendo e o resto fica no fim. */
+function etapasDasSeries(voltas, reps) {
+  const r1 = reps && reps.length ? etapasDasVoltas(voltas, reps[0]) : null;
+  if (!r1) return null;
+  const blocos = [{ esf: r1.esf, rec: r1.rec, repPl: reps[0] }];
+  if (reps.length < 2) return { etapas: r1.etapas, esf: r1.esf, rec: r1.rec, blocos };
+  const L = r1.L;
+  const etapas = r1.etapas.filter((e) => e.k !== 'dq').map((e) => ({ ...e, bl: 0 }));
+  let i = r1.fim,
+    ultimo = r1;
+  for (let b = 1; b < reps.length && i < L.length; b++) {
+    const rb = etapasDasVoltas(L.slice(i), reps[b]);
+    if (!rb) break;
+    const desloc = i;
+    rb.etapas
+      .filter((e) => e.k !== 'dq')
+      .forEach((e) => etapas.push({ ...e, bl: b, i: e.i + desloc, k: e.k === 'aq' ? 'tr' : e.k }));
+    blocos.push({ esf: rb.esf, rec: rb.rec, repPl: reps[b] });
+    i += rb.fim;
+    ultimo = rb;
+  }
+  const dq = ultimo.etapas.find((e) => e.k === 'dq');
+  if (dq) etapas.push({ ...dq, bl: null });
+  return { etapas, esf: r1.esf, rec: r1.rec, blocos };
 }
 /** separa as voltas do relógio em esforço x recuperação (2 grupos pelo pace) */
 function tirosDasVoltas(voltas, comAqDq, repPl) {
@@ -232,37 +259,45 @@ function zonasDaAnalise(pc, fm) {
 function etapasDaCorrida(c, plano) {
   if (!plano || !c.analise || !Array.isArray(c.analise.voltas)) return null;
   const est = estruturaDe(plano);
-  const repPl = est.find((x) => x.k === 'rep');
-  if (!repPl) return null;
-  const et = etapasDasVoltas(c.analise.voltas, repPl);
+  const reps = est.filter((x) => x.k === 'rep');
+  if (!reps.length) return null;
+  const et = etapasDasSeries(c.analise.voltas, reps);
   if (!et) return null;
-  return { ...et, est, repPl };
+  return { ...et, est, repPl: reps[0] };
 }
 function etapasHTML(r, paces) {
   if (!r) return '';
   const { etapas, esf, est, repPl } = r;
+  const blocos = r.blocos || [{ esf, repPl }];
+  const varios = blocos.length > 1;
+  const medTxt = (p) => (p ? `${p.v}${p.med === 'min' ? ' min' : p.med === 'km' ? ' km' : ' m'}` : '');
+  const coDe = (bl) => ((blocos[bl] || blocos[0]).repPl.passos || []).find((p) => p.k === 'co');
   const caminha = (repPl.passos || []).some((p) => p.k === 'ca');
   const nomeCo = caminha ? 'Corrida' : 'Tiro';
   const ini = est[0] && est[0].k;
   const nome = (e) =>
-    e.k === 'co' && e.rep
-      ? `${nomeCo} ${e.rep}`
-      : e.k === 'ca' && e.rep
-        ? `Caminhada ${e.rep}`
-        : e.k === 'dp' && e.rep
-          ? `Descanso ${e.rep}`
-          : e.rep
-            ? `Recuperação ${e.rep}`
-            : e.k === 'aq'
-              ? ini === 'ca'
-                ? 'Caminhada inicial'
-                : ini === 'co'
-                  ? 'Corrida contínua'
-                  : 'Aquecimento'
-              : 'Desaquecimento';
+    e.k === 'tr'
+      ? 'Entre as séries'
+      : e.k === 'co' && e.rep
+        ? `${nomeCo} ${e.rep}${varios ? ` <small class="et-bl">${medTxt(coDe(e.bl || 0))}</small>` : ''}`
+        : e.k === 'ca' && e.rep
+          ? `Caminhada ${e.rep}`
+          : e.k === 'dp' && e.rep
+            ? `Descanso ${e.rep}`
+            : e.rep
+              ? `Recuperação ${e.rep}`
+              : e.k === 'aq'
+                ? ini === 'ca'
+                  ? 'Caminhada inicial'
+                  : ini === 'co'
+                    ? 'Corrida contínua'
+                    : 'Aquecimento'
+                : 'Desaquecimento';
   const co = (repPl.passos || []).find((p) => p.k === 'co');
   const fx = co && paces && paces[co.z];
   const zonaDe = (e) => {
+    const cb = coDe(e.bl || 0);
+    const fx = cb && paces && paces[cb.z];
     if (!fx || !e.pace) return '';
     const rap = Math.min(...fx),
       len = Math.max(...fx);
@@ -275,6 +310,11 @@ function etapasHTML(r, paces) {
   const pEsf = esf.map((e) => e.pace);
   const pMin = Math.min(...pEsf),
     pMax = Math.max(...pEsf);
+  // a barra de cada tiro compara só com os tiros do mesmo bloco
+  const faixaBl = blocos.map((b) => {
+    const p = b.esf.map((e) => e.pace);
+    return [Math.min(...p), Math.max(...p)];
+  });
   const tempo = (s) => (s >= 60 ? fmtDur(Math.round(s)) : Math.round(s) + ' s');
   const dist = (d) => (d >= 1000 ? (d / 1000).toFixed(2).replace('.', ',') + ' km' : Math.round(d) + ' m');
   const pm = media(pEsf),
@@ -285,11 +325,21 @@ function etapasHTML(r, paces) {
       <div class="et-res"><div><span>${esf.length} de ${repPl.n} ${nomeCo.toLowerCase()}s${alvoTxt ? ' de ' + alvoTxt : ''}</span><b>${fmtPace(pm)}</b><small>pace médio</small></div>
         ${fcm ? `<div><span>FC média</span><b>${Math.round(fcm)}<small> bpm</small></b><small>nos ${nomeCo.toLowerCase()}s</small></div>` : ''}
         ${esf.length > 1 ? `<div><span>Diferença</span><b>${fmtSeg(pMax - pMin)}</b><small>do mais rápido ao mais lento, por km</small></div>` : ''}</div>
-      ${fx ? `<p class="tiny dim" style="margin:2px 0 8px">Zona pedida para os ${nomeCo.toLowerCase()}s: ${ZONAS_INFO[co.z] ? ZONAS_INFO[co.z].n + ', ' : ''}${faixaPace(fx)}</p>` : ''}
+      ${fx ? `<p class="tiny dim" style="margin:2px 0 8px">Zona pedida para os ${nomeCo.toLowerCase()}s${varios ? ' de ' + alvoTxt : ''}: ${ZONAS_INFO[co.z] ? ZONAS_INFO[co.z].n + ', ' : ''}${faixaPace(fx)}</p>` : ''}
+      ${blocos
+        .slice(1)
+        .map((b) => {
+          const cb = (b.repPl.passos || []).find((p) => p.k === 'co');
+          const fb = cb && paces && paces[cb.z];
+          const pmb = media(b.esf.map((e) => e.pace));
+          return `<p class="tiny dim" style="margin:2px 0 8px">${b.esf.length} de ${b.repPl.n} ${nomeCo.toLowerCase()}s de ${medTxt(cb)}: pace médio <b>${fmtPace(pmb)}</b>${fb ? `, zona pedida ${ZONAS_INFO[cb.z] ? ZONAS_INFO[cb.z].n + ', ' : ''}${faixaPace(fb)}` : ''}</p>`;
+        })
+        .join('')}
       <div class="et-lista">${etapas
         .map((e) => {
           const forte = e.k === 'co' && e.rep;
-          const w = forte && pMax > pMin ? 30 + (70 * (pMax - e.pace)) / (pMax - pMin) : forte ? 100 : 0;
+          const [bMin, bMax] = faixaBl[e.bl || 0] || [pMin, pMax];
+          const w = forte && bMax > bMin ? 30 + (70 * (bMax - e.pace)) / (bMax - bMin) : forte ? 100 : 0;
           return `<div class="et-l${forte ? ' forte' : e.rep ? ' rec' : ' borda'}"><span class="et-n">${nome(e)}${forte ? zonaDe(e) : ''}</span><span class="et-t">${tempo(e.seg)}</span><span class="et-d">${dist(e.d)}</span><span class="et-p">${forte ? `<i style="width:${w.toFixed(0)}%"></i>` : ''}<b>${e.pace ? fmtPace(e.pace).replace('/km', '') : '–'}</b></span><span class="et-fc">${e.fc ? e.fc : '–'}</span></div>`;
         })
         .join('')}</div>
