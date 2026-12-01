@@ -588,7 +588,21 @@ async function registrarCorrida(alunoId, onSalvo) {
   );
   openSheet(
     `<p class="eyebrow">Registrar corrida</p><div class="h2" style="margin-top:4px">Como você quer registrar?</div>
-    <label class="opcao" style="margin-top:16px"><input type="file" id="arq" accept=".fit,.gpx,.tcx,application/gpx+xml,application/octet-stream" hidden><span class="go">${I.up}</span><div><b>Enviar o arquivo do relógio</b><p class="small muted">.FIT, .GPX ou .TCX. O app lê distância, tempo, FC, parciais e o percurso.</p></div></label>
+    ${
+      S.staff
+        ? ''
+        : (() => {
+            // correr agora pelo celular: o treino de hoje da planilha (ou corrida livre), na rua ou na esteira
+            const hoje = hojeISO(),
+              pHoje = (plano || []).find((x) => x.data === hoje && !semCorrida(x) && (estruturaDe(x) || []).length),
+              alvo = pHoje ? pHoje.id : 'livre';
+            return `<p class="small muted" style="margin-top:14px;font-weight:700">Correr agora pelo celular${pHoje ? ` · ${esc(pHoje.titulo || nomeTipo(pHoje.tipo))}` : ''}</p>
+    <a class="opcao" href="#/gps/${alvo}" data-close style="margin-top:8px"><span class="go">${I.play}</span><div><b>Correr na rua</b><p class="small muted">O GPS do celular marca distância, ritmo e percurso${pHoje ? ' e guia cada etapa do treino' : ''}.</p></div></a>
+    <a class="opcao" href="#/gps/${alvo}/esteira" data-close><span class="go">${GPS_IC.esteira}</span><div><b>Correr na esteira</b><p class="small muted">O celular conta os passos e guia o treino. No fim, você confere a distância da esteira.</p></div></a>
+    <p class="small muted" style="margin-top:14px;font-weight:700">Já corri</p>`;
+          })()
+    }
+    <label class="opcao" style="margin-top:8px"><input type="file" id="arq" accept=".fit,.gpx,.tcx,application/gpx+xml,application/octet-stream" hidden><span class="go">${I.up}</span><div><b>Enviar o arquivo do relógio</b><p class="small muted">.FIT, .GPX ou .TCX. O app lê distância, tempo, FC, parciais e o percurso.</p></div></label>
     <button type="button" class="opcao" id="manual"><span class="go">${I.plus}</span><div><b>Digitar os dados</b><p class="small muted">Distância, tempo e FC que o relógio ou o app mostrou.</p></div></button>
     <details class="ajuda"><summary>Como baixar o arquivo da corrida?</summary>
       <p><b>Garmin Connect (site):</b> abra a atividade → ícone de engrenagem → Exportar original (.FIT) ou Exportar para GPX.</p>

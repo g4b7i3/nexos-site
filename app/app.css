@@ -5622,3 +5622,4 @@ body.avp-on #dock,body.avp-on .side,body.avp-on .nx-mini{display:none!important}
 .avr-meta span{font-size:12px;line-height:1.45}
 .avp-metas > div{grid-template-columns:1fr auto auto}
 .avp-metas span small{display:block;font-size:.78rem;color:#7f8db0;margin-top:2px}
+a.opcao{text-decoration:none}.gps-onde .btn{justify-content:center;gap:6px}.gps-onde .btn svg{width:18px;height:18px}
