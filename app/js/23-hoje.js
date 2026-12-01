@@ -465,7 +465,7 @@ async function staffHoje() {
         .then((r) => r.data || []),
       sb
         .from('nx_cobrancas')
-        .select('id,aluno_id,valor,vencimento,status,competencia')
+        .select('id,aluno_id,valor,vencimento,status,competencia,repasse_para,repasse_valor')
         .eq('org_id', S.org.id)
         .in('status', ['aberta', 'informada'])
         .then((r) => r.data || []),
@@ -795,7 +795,14 @@ async function staffHoje() {
       .join('')}</div>`
     : '';
   const comp = compDe();
-  const aReceber = cobs.filter((c) => c.competencia === comp).reduce((a, c) => a + +c.valor, 0);
+  // a receber: a parte que fica comigo (sem a metade repassada) e os repasses que vêm para mim
+  const repEu = await sb.rpc('nx_meus_repasses', { p_org: S.org.id, p_comp: comp }).then(
+    (r) => r.data || [],
+    () => [],
+  );
+  const aReceber =
+    cobs.filter((c) => c.competencia === comp).reduce((a, c) => a + liquidoDe(c), 0) +
+    repEu.filter((r) => ['aberta', 'informada'].includes(r.status)).reduce((a, r) => a + +r.repasse_valor, 0);
   const h = new Date().getHours();
   const saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   const st = S.cache.hoje || (S.cache.hoje = { tudo: false });

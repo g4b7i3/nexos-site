@@ -216,6 +216,7 @@ function cobrancaDoMes(a, comp, base) {
   const parc = ehParceria(pl, valor)
     ? { status: 'paga', forma: 'parceria', pago_em: new Date().toISOString() }
     : { status: 'aberta', forma: null, pago_em: null };
+  const rep = repasseDo(a, pl, fz, valor);
   return {
     ...parc,
     org_id: S.org.id,
@@ -225,8 +226,25 @@ function cobrancaDoMes(a, comp, base) {
     descricao: `${pl.nome} · ${nomeMes(comp)}`,
     valor,
     vencimento: `${comp}-${String(diaV).padStart(2, '0')}`,
+    repasse_para: rep ? rep.para : null,
+    repasse_valor: rep ? rep.valor : null,
   };
 }
+/* Repasse (acordo da equipe, dez/2026): no plano que junta corrida e força, pago no anual, com a força de outro
+   treinador, a mensalidade é dividida meio a meio. O responsável recebe tudo do aluno e repassa a metade. */
+const planoCorridaForca = (pl) =>
+  /integral/i.test(pl.nome || '') || (/corrida/i.test(pl.nome || '') && /for[cç]a/i.test(pl.nome || ''));
+function repasseDo(a, pl, fz, valor) {
+  const resp = a.treinador_id || S.user.id,
+    forca = a.treinador_forca_id;
+  if (!forca || forca === resp || +fz.compromisso !== 12 || !planoCorridaForca(pl) || !(valor > 0)) return null;
+  return { para: forca, valor: Math.round(valor * 50) / 100 };
+}
+const liquidoDe = (c) => +c.valor - (c.repasse_para ? +c.repasse_valor || 0 : 0);
+const nomeEquipe = (id) => {
+  const p = (S.cache.equipe || []).find((x) => x.user_id === id);
+  return p ? firstName(p.nome) : 'o treinador de força';
+};
 // as cobranças de verdade são criadas até o mês seguinte; dali em diante o app só mostra as previstas
 const mesComCobranca = (comp) => mesesEntre(compDe(), comp) <= 1;
 async function gerarCobrancas(comp, base, soAluno) {
@@ -371,13 +389,31 @@ async function staffFinanceiro() {
       x.vencimento.localeCompare(y.vencimento) ||
       String((nome[x.aluno_id] || {}).nome || '').localeCompare(String((nome[y.aluno_id] || {}).nome || '')),
   );
+  await carregarEquipe();
+  const repasses = await sb.rpc('nx_meus_repasses', { p_org: S.org.id, p_comp: st.comp }).then(
+    (r) => r.data || [],
+    () => [],
+  );
   const tot = { pago: 0, aberto: 0, atraso: 0 };
-  lista.forEach((c) => {
-    const k = statusCob(c).k;
-    if (k === 'paga') tot.pago += +c.valor;
-    else if (k === 'atrasada') tot.atraso += +c.valor;
-    else tot.aberto += +c.valor;
-  });
+  const soma = (k, v) => {
+    if (k === 'paga') tot.pago += v;
+    else if (k === 'atrasada') tot.atraso += v;
+    else tot.aberto += v;
+  };
+  lista.forEach((c) => soma(statusCob(c).k, liquidoDe(c)));
+  repasses.forEach((r) => soma(statusCob(r).k, +r.repasse_valor));
+  // pagas com a metade ainda por repassar (todos os meses, não só o aberto na tela)
+  const aRepassar = await sb
+    .from('nx_cobrancas')
+    .select('id,aluno_id,competencia,repasse_para,repasse_valor')
+    .eq('org_id', S.org.id)
+    .eq('status', 'paga')
+    .not('repasse_para', 'is', null)
+    .is('repassado_em', null)
+    .then(
+      (r) => (r.data || []).filter((c) => nome[c.aluno_id]),
+      () => [],
+    );
   // sem plano: nunca teve plano ou teve a mensalidade encerrada
   const semPlano = base.alunos.filter((a) => {
     const fz = a.financeiro || {};
@@ -402,6 +438,7 @@ async function staffFinanceiro() {
     <div class="mes-nav"><button class="icon-btn sm" id="m-a" aria-label="Mês anterior">${I.back}</button><b>${nomeMes(st.comp)}</b><button class="icon-btn sm" id="m-p" aria-label="Próximo mês" style="transform:scaleX(-1)">${I.back}</button></div>
     ${futuro ? `<p class="small muted fin-prev">Mês à frente: as mensalidades aparecem como <b>previstas</b>, pelo plano de cada aluno. A cobrança de verdade é criada um mês antes e segue todo mês até você encerrar.</p>` : ''}
     <div class="fin-tot"><div class="ok"><span>Recebido</span><b>${brl(tot.pago)}</b></div><div><span>${futuro ? 'Previsto' : 'A receber'}</span><b>${brl(tot.aberto)}</b></div><div class="${tot.atraso ? 'err' : ''}"><span>Atrasado</span><b>${brl(tot.atraso)}</b></div></div>
+    ${aRepassar.map((c) => `<div class="aviso-linha repasse"><span>${I.money}<span><b>Repassar ${brl(+c.repasse_valor)} a ${esc(nomeEquipe(c.repasse_para))}</b>: metade da mensalidade de ${esc(nomeMes(c.competencia).split(' ')[0])} de ${esc(firstName((nome[c.aluno_id] || {}).nome || 'aluno'))}.</span></span><button class="btn sm" data-repassei="${c.id}">Repassei</button></div>`).join('')}
     ${!pix.chave ? `<button class="aviso-linha" id="cfg-pix">${I.bell}<span><b>Cadastre a sua chave Pix</b> para os seus alunos pagarem pelo app.</span>${I.chev}</button>` : ''}
     ${
       !base.planos.length
@@ -419,13 +456,30 @@ async function staffFinanceiro() {
           const s = statusCob(c);
           const a = nome[c.aluno_id] || {};
           if (c.status === 'prevista')
-            return `<div class="list-item cob prev" data-cob="${c.id}"><div class="av">${esc(initials(a.nome))}</div><div class="grow"><b class="ellip" style="display:block">${esc(a.nome || 'Aluno')}</b><span class="small muted">vence ${fmtData(c.vencimento + 'T12:00:00')}</span></div><div class="cob-v"><b>${brl(c.valor)}</b><span class="tag">Prevista</span></div></div>`;
-          return `<div class="list-item cob" data-cob="${c.id}"><div class="av">${esc(initials(a.nome))}</div><div class="grow"><b class="ellip" style="display:block">${esc(a.nome || 'Aluno')}</b><span class="small muted">${quandoVence(c)}</span></div><div class="cob-v"><b>${brl(c.valor)}</b><span class="tag ${s.cls}">${s.l}</span>${c.comprovante_path && s.k !== 'paga' ? '<span class="tag ok comp-tag">comprovante</span>' : ''}</div>${s.k === 'informada' ? `<button class="mini-acao ok" data-conf="${c.id}" aria-label="Confirmar pagamento">${I.check}</button>` : s.k === 'paga' ? '' : `<button class="mini-acao" data-lemb="${c.id}" aria-label="Lembrar aluno">${I.bell}</button>`}</div>`;
+            return `<div class="list-item cob prev" data-cob="${c.id}"><div class="av">${esc(initials(a.nome))}</div><div class="grow"><b class="ellip" style="display:block">${esc(a.nome || 'Aluno')}</b><span class="small muted">vence ${fmtData(c.vencimento + 'T12:00:00')}</span>${repasseLinhaHTML(c)}</div><div class="cob-v"><b>${brl(c.valor)}</b><span class="tag">Prevista</span></div></div>`;
+          return `<div class="list-item cob" data-cob="${c.id}"><div class="av">${esc(initials(a.nome))}</div><div class="grow"><b class="ellip" style="display:block">${esc(a.nome || 'Aluno')}</b><span class="small muted">${quandoVence(c)}</span>${repasseLinhaHTML(c)}</div><div class="cob-v"><b>${brl(c.valor)}</b><span class="tag ${s.cls}">${s.l}</span>${c.comprovante_path && s.k !== 'paga' ? '<span class="tag ok comp-tag">comprovante</span>' : ''}</div>${s.k === 'informada' ? `<button class="mini-acao ok" data-conf="${c.id}" aria-label="Confirmar pagamento">${I.check}</button>` : s.k === 'paga' ? '' : `<button class="mini-acao" data-lemb="${c.id}" aria-label="Lembrar aluno">${I.bell}</button>`}</div>`;
         })
         .join('') ||
       `<div class="empty"><div class="h3">${lista.length ? 'Nada neste filtro' : 'Nenhuma mensalidade neste mês'}</div><p class="small">${lista.length ? '' : base.planos.length ? 'Defina o plano dos alunos para as mensalidades aparecerem aqui.' : 'Comece criando os planos da Nexos.'}</p></div>`
     }</div>
+    ${repassesRecebidosHTML(repasses)}
     ${transparenciaEquipeHTML(equipe, st.comp)}`;
+  $app.querySelectorAll('[data-repassei]').forEach(
+    (b) =>
+      (b.onclick = async () => {
+        b.disabled = true;
+        const { error } = await sb
+          .from('nx_cobrancas')
+          .update({ repassado_em: new Date().toISOString() })
+          .eq('id', b.dataset.repassei);
+        if (error) {
+          b.disabled = false;
+          return toast('Não foi possível salvar.', true);
+        }
+        toast('Repasse marcado como feito.');
+        staffFinanceiro();
+      }),
+  );
   const ir = (n) => {
     st.comp = somaMes(st.comp, n);
     staffFinanceiro();
@@ -1571,4 +1625,28 @@ async function viewPagamentos(abrir) {
   bindAutoAluno(auto);
   const doAviso = abrir && l.find((c) => c.id === abrir && ['aberta', 'atrasada'].includes(statusCob(c).k));
   if (doAviso) pagarComPix(doAviso);
+}
+
+/** embaixo do nome do aluno: quanto vai para o outro treinador e se já foi repassado */
+function repasseLinhaHTML(c) {
+  if (!c.repasse_para || !(+c.repasse_valor > 0)) return '';
+  const quem = esc(nomeEquipe(c.repasse_para));
+  return `<span class="small cob-rep">${c.repassado_em ? `Metade repassada a ${quem} em ${fmtData(c.repassado_em)}` : `Metade (${brl(+c.repasse_valor)}) é de ${quem}: repassar`}</span>`;
+}
+/** treinador de força: a metade que vem dos alunos de outro responsável */
+function repassesRecebidosHTML(l) {
+  if (!l.length) return '';
+  return `<div class="card fin-rep"><p class="eyebrow">Repasses a receber</p>
+    <p class="small muted">Metade da mensalidade dos alunos de corrida e força no anual. O aluno paga ao responsável, que repassa a sua parte.</p>
+    ${l
+      .map((r) => {
+        const s = statusCob(r);
+        const est = r.repassado_em
+          ? `<span class="tag ok">Repassado</span>`
+          : s.k === 'paga'
+            ? `<span class="tag acc">Aguardando ${esc(firstName(r.responsavel_nome || 'repasse'))}</span>`
+            : `<span class="tag ${s.cls}">${s.k === 'atrasada' ? 'Aluno atrasado' : 'Aluno ainda não pagou'}</span>`;
+        return `<div class="list-item"><div class="av">${esc(initials(r.aluno_nome))}</div><div class="grow"><b class="ellip" style="display:block">${esc(r.aluno_nome)}</b><span class="small muted">${esc(nomeMes(r.competencia))} · mensalidade de ${brl(+r.valor)}</span></div><div class="cob-v"><b>${brl(+r.repasse_valor)}</b>${est}</div></div>`;
+      })
+      .join('')}</div>`;
 }
