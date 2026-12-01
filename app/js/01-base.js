@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261201014224';
+const NX_BUILD = 'v20261201020927';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -1243,6 +1243,7 @@ async function router() {
       if (a === 'avaliacoes-equipe') return await viewAvaliacoesEquipe(b);
       if (a === 'notificacoes') return await viewNotificacoes();
       if (a === 'aprimoramento') return await viewAprimoramento(b, c, d);
+      if (a === 'atlas') return await viewAtlas(b, c);
       if (a === 'checkup') return await viewCheckup(b, c, d);
       if (a === 'erros') return await staffErros();
       if (a === 'saude-sistema') return await staffSaudeSistema();

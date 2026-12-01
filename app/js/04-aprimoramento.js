@@ -157,6 +157,7 @@ async function viewAprimoramento(area, tema, sub) {
     <p class="muted" style="margin-top:6px">${todasIds.length} questões com base científica, cada uma com explicação e fonte. Escolha uma área, responda e acompanhe o seu aproveitamento.</p>
     <div class="card apr-resumo"><span class="eyebrow">Seu aproveitamento geral</span>${aprBarra(geral)}
       <div class="grid2" style="margin-top:12px;gap:8px"><a class="btn sm" href="#/aprimoramento/simulado">Simulado geral (20)</a><a class="btn sm ghost" href="#/aprimoramento/erros" ${nErros ? '' : 'aria-disabled="true" style="opacity:.5;pointer-events:none"'}>Revisar erros${nErros ? ` (${nErros})` : ''}</a></div></div>
+    ${atlCardHTML()}
     ${B.areas
       .filter((ar) => ar.especializacao)
       .map(
