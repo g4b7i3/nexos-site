@@ -1512,6 +1512,7 @@ async function funcaoVideo(body) {
 }
 let chamadaAtual = null;
 const VS_IC = {
+  conv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M19 8v6M16 11h6"/></svg>',
   cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="m16 10 6-3v10l-6-3z"/></svg>',
   camOff:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16v1a1 1 0 0 1-1 1H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2m4 0h5a1 1 0 0 1 1 1v3.3l6-3.3v10"/><path d="m2 2 20 20"/></svg>',
@@ -1615,7 +1616,16 @@ function vsFim(seg, outro) {
 // quando a equipe sai, a chamada é encerrada e a duração fica registrada
 async function abrirSalaVideo(
   d,
-  { staff = false, equipe = false, titulo = 'Videochamada', extra = '', outro = null, cam = true, mic = true } = {},
+  {
+    staff = false,
+    equipe = false,
+    titulo = 'Videochamada',
+    extra = '',
+    outro = null,
+    cam = true,
+    mic = true,
+    convidar = false,
+  } = {},
 ) {
   const Daily = await carregarDaily();
   await fecharSalaVideo(false, true);
@@ -1632,6 +1642,7 @@ async function abrirSalaVideo(
       <button type="button" class="vs-bt" id="vs-b-cam" aria-label="Câmera"></button>
       ${celular ? `<button type="button" class="vs-bt" id="vs-b-vira" aria-label="Trocar a câmera">${VS_IC.vira}</button>` : ''}
       ${podeTela ? `<button type="button" class="vs-bt" id="vs-b-tela" aria-label="Mostrar a tela">${VS_IC.tela}</button>` : ''}
+      ${convidar ? `<button type="button" class="vs-bt" id="vs-b-conv" aria-label="Chamar outro professor">${VS_IC.conv}</button>` : ''}
       <button type="button" class="vs-bt vs-bt-fim" id="vs-sair" aria-label="${staff && !equipe ? 'Encerrar' : 'Sair'}">${VS_IC.fim}</button>
     </div>`;
   document.body.appendChild(box);
@@ -1795,6 +1806,8 @@ async function abrirSalaVideo(
       else call.startScreenShare();
     };
   box.querySelector('#vs-sair').onclick = () => fecharSalaVideo(true);
+  const bconv = box.querySelector('#vs-b-conv');
+  if (bconv) bconv.onclick = () => vsConvidar(box, d.id);
   try {
     // câmera em HD (1280x720, 30 quadros) em vez do padrão mais baixo do navegador
     await call.join({
@@ -1867,6 +1880,7 @@ async function iniciarVideochamada(m, btn) {
     else toast(`${firstName(m.nome)} foi avisado pelo app.`);
     await abrirSalaVideo(d, {
       staff: true,
+      convidar: true,
       titulo: `Videochamada com ${firstName(m.nome)}`,
       extra: wa,
       outro: { nome: m.nome, foto_url: m.foto_url, user_id: m.user_id },
@@ -1930,7 +1944,9 @@ async function viewChamada(id) {
       }
       await abrirSalaVideo(d, {
         staff: S.staff,
-        equipe: d.tipo === 'equipe' || d.tipo === 'professor',
+        // professor chamado para a chamada de outro: sai sem encerrar a chamada dos outros
+        equipe: d.tipo === 'equipe' || d.tipo === 'professor' || (S.staff && d.tipo === 'aluno' && d.dono === false),
+        convidar: S.staff && d.tipo === 'aluno',
         titulo: d.tipo === 'equipe' ? 'Videochamada da equipe' : S.staff ? 'Videochamada' : 'Videochamada com a Nexos',
         outro,
         cam: r.cam,
@@ -2291,4 +2307,34 @@ async function vigiarPresenca() {
   };
   await preencher();
   S.presVer = setInterval(preencher, 20000);
+}
+
+/** dentro da chamada com aluno: lista dos outros professores para chamar para a mesma sala */
+async function vsConvidar(box, id) {
+  let pop = box.querySelector('.vs-conv');
+  if (pop) return pop.remove();
+  const eq = (await carregarEquipe().catch(() => [])).filter((p) => p.user_id !== S.user.id);
+  pop = document.createElement('div');
+  pop.className = 'vs-conv';
+  pop.innerHTML = eq.length
+    ? `<b>Chamar para esta chamada</b>${eq.map((p) => `<button type="button" data-para="${p.user_id}" data-nome="${esc(firstName(p.nome))}"><span class="vs-av">${vsAvatar(p)}</span>${esc(p.nome)}</button>`).join('')}`
+    : '<b>Não há outro professor na equipe.</b>';
+  box.appendChild(pop);
+  pop.onclick = async (e) => {
+    const b = e.target.closest('[data-para]');
+    if (!b) return;
+    b.disabled = true;
+    const aviso = box.querySelector('#vs-aviso');
+    try {
+      const r = await funcaoVideo({ acao: 'convidar', id, para: b.dataset.para });
+      aviso.textContent = r.avisados
+        ? `${b.dataset.nome} foi chamado. O celular dele vai tocar.`
+        : `${b.dataset.nome} foi avisado no app, mas está sem notificações ativas neste aparelho. Avise por mensagem para ele abrir o app.`;
+    } catch (er) {
+      aviso.textContent = er.message;
+    }
+    aviso.hidden = false;
+    setTimeout(() => (aviso.hidden = true), 6000);
+    pop.remove();
+  };
 }

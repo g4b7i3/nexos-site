@@ -5695,3 +5695,8 @@ a.opcao{text-decoration:none}.gps-onde .btn{justify-content:center;gap:6px}.gps-
 .atl-leg i.o{background:#22a861}.atl-leg i.i{background:#f08c00}
 /* treino feito pelo celular e não salvo (Hoje do aluno e ficha do aluno) */
 .gps-pend{border:1px solid color-mix(in srgb,var(--warn,#d97706) 45%,var(--line));background:color-mix(in srgb,var(--warn,#d97706) 8%,var(--bg2));margin-top:14px}
+
+.vs-conv{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);z-index:5;background:rgba(15,23,42,.94);color:#fff;border-radius:18px;padding:14px;display:grid;gap:8px;min-width:240px;max-width:92vw;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.vs-conv b{font-size:.9rem}
+.vs-conv button{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#fff;border-radius:12px;padding:8px 12px;font:inherit;text-align:left}
+.vs-conv .vs-av{width:32px;height:32px;font-size:.75rem}
