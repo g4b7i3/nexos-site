@@ -1012,6 +1012,7 @@ async function alunoHoje() {
         ${fC ? `<div class="hh-mes"><span class="hh-pista${kmMes ? '' : ' parado'}" aria-hidden="true">${bonecoCorre(S.me.sexo === 'F')}</span><span><b>${kmMes ? f1(kmMes) : '0'}</b> km<small>neste mês</small></span></div>` : `<div><span class="hh-ic">${FORCA_IC}</span><span><b>${nTreinosMes}</b> ${nTreinosMes === 1 ? 'treino' : 'treinos'}<small>neste mês</small></span></div>`}
       </div>
     </section>
+    <div id="gps-pend"></div>
     <div id="atend-hoje" class="atend-hoje"></div>
     <div class="hoje-grid"><div class="hoje-main">
     ${S.me.sexo === 'F' ? faseVidaCardHTML(S.me, false) : ''}
@@ -1068,6 +1069,7 @@ async function alunoHoje() {
   cartaoAgenda().catch(() => {});
   cartaoMural().catch(() => {});
   atendimentoHoje().catch(() => {});
+  gpsPendenteCard(document.getElementById('gps-pend')).catch(() => {});
   gpsSemDestaqueGarmin($app);
   const pendSec = document.getElementById('pend-sec');
   const mostrarPend = () => {

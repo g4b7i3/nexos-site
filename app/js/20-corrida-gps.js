@@ -47,10 +47,101 @@ const carregarMapaLib = () =>
     document.head.append(sc);
   }));
 const GPS_KEY = 'nx-gps';
+// o treino gravado fica no aparelho até ser salvo ou descartado (3 dias)
 const gpsSalvo = () => {
   const s = store.get(GPS_KEY, null);
-  return s && s.inicio && Date.now() - s.salvoEm < 8 * 3600e3 ? s : null;
+  return s && s.inicio && Date.now() - s.salvoEm < 72 * 3600e3 ? s : null;
 };
+/* cópia de segurança no banco do treino feito pelo celular (nx_corrida_pendente, uma por aluno): sobe durante o
+   treino (no máximo uma vez por minuto) e ao terminar, e só sai quando o treino é salvo ou descartado. Assim, se o
+   aluno fechar a tela de salvar sem querer, trocar de celular ou limpar o app, o treino aparece na tela Hoje dele
+   e na ficha do aluno para o treinador salvar. */
+let gpsBkUlt = 0;
+function gpsBackup(d, agora) {
+  if (!S.user || !S.org || !d || !(d.distancia_m >= 100)) return;
+  const t = Date.now();
+  if (!agora && t - gpsBkUlt < 60000) return;
+  gpsBkUlt = t;
+  sb.from('nx_corrida_pendente')
+    .upsert({
+      aluno_id: S.user.id,
+      org_id: S.org.id,
+      titulo: d.titulo || null,
+      plano_id: d.plano_id || null,
+      dados: d,
+      atualizado_em: new Date().toISOString(),
+    })
+    .then(
+      () => {},
+      () => {},
+    );
+}
+function gpsBackupApaga(alunoId = S.user && S.user.id) {
+  if (!alunoId) return Promise.resolve();
+  return sb
+    .from('nx_corrida_pendente')
+    .delete()
+    .eq('aluno_id', alunoId)
+    .then(
+      () => {},
+      () => {},
+    );
+}
+// card do treino não salvo: na tela Hoje do aluno (el, sem alunoId) e na ficha do aluno para o treinador
+async function gpsPendenteCard(el, alunoId) {
+  if (!el) return;
+  const staff = !!alunoId;
+  const uid = alunoId || S.user.id;
+  const loc = staff ? null : gpsSalvo();
+  const locOk = loc && loc.dist >= 100 ? loc : null;
+  const { data: srv } = await sb
+    .from('nx_corrida_pendente')
+    .select('*')
+    .eq('aluno_id', uid)
+    .maybeSingle()
+    .then(
+      (r) => r,
+      () => ({ data: null }),
+    );
+  if (!el.isConnected || (!srv && !locOk)) return;
+  const d = srv ? srv.dados : null;
+  const titulo = (locOk && locOk.titulo) || (srv && srv.titulo) || 'Corrida';
+  const km = locOk ? locOk.dist : d.distancia_m;
+  const quando = locOk ? locOk.inicio : d.data;
+  el.innerHTML = `<div class="card gps-pend"><div class="row" style="gap:12px;align-items:flex-start"><span class="ativ-ic">${I.watch}</span><div class="grow" style="min-width:0">
+    <b>${staff ? 'Treino feito pelo celular e não salvo' : 'Você tem um treino que não foi salvo'}</b>
+    <p class="small muted" style="margin-top:2px">${esc(titulo)}, ${fmtKm(km, 2)}, ${fmtDiaSem(isoDia(quando))} às ${new Date(quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</p>
+    <p class="small" style="margin-top:6px">${staff ? 'O app guardou uma cópia. Você pode salvar pelo aluno agora.' : 'O app guardou o seu treino. Salve para ele entrar na planilha e no seu histórico.'}</p>
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn sm" id="gp-salvar">${I.check} ${staff ? 'Salvar pelo aluno' : 'Salvar treino'}</button><button type="button" class="btn ghost sm" id="gp-desc">Descartar</button></div>
+    </div></div></div>`;
+  el.querySelector('#gp-salvar').onclick = async () => {
+    // no celular do aluno com o treino guardado no aparelho: volta para a tela do treino, que tem tudo
+    if (locOk) return (location.hash = '#/gps/' + locOk.id + (locOk.est ? '/esteira' : ''));
+    let plano = [];
+    if (srv.plano_id) {
+      const { data } = await sb.from('nx_plano_corrida').select('*').eq('id', srv.plano_id).maybeSingle();
+      if (data) plano = [data];
+    }
+    formCorrida(uid, d, plano, async (novo) => {
+      await gpsBackupApaga(uid);
+      if (!staff) store.del(GPS_KEY);
+      setTimeout(() => (location.hash = staff ? '#/aluno/' + uid + '/corrida' : '#/corrida/' + novo), 150);
+    });
+  };
+  el.querySelector('#gp-desc').onclick = async () => {
+    if (
+      !confirm(
+        staff
+          ? 'Descartar o treino guardado? Ele não poderá ser recuperado.'
+          : 'Descartar este treino? Ele não será salvo.',
+      )
+    )
+      return;
+    await gpsBackupApaga(uid);
+    if (!staff) store.del(GPS_KEY);
+    el.innerHTML = '';
+  };
+}
 // passos do treino em ordem, com o número da repetição (ex.: Tiro 3 de 6)
 function gpsPassos(p, perfil) {
   const out = [];
@@ -190,8 +281,14 @@ async function viewGps(id, modo) {
     return j.length >= 6 ? Math.round(j.length * 4) : 0;
   };
   const salvar = () => {
+    if (st.fim) return; // já salvo: não grava de novo
     st.salvoEm = Date.now();
     store.set(GPS_KEY, st);
+    if (st.inicio && st.dist >= 100 && Date.now() - gpsBkUlt >= 60000) {
+      try {
+        gpsBackup(montarCorrida());
+      } catch {}
+    }
     if (!est) seguroSync(st); // corrida segura: posição e estado para o link ao vivo
   };
   const movAgora = () => st.mov + (st.estado === 'correndo' && marcaMov ? Date.now() - marcaMov : 0);
@@ -680,6 +777,8 @@ async function viewGps(id, modo) {
     });
     b('g-desc', () => {
       if (!confirm('Descartar o treino em andamento?')) return;
+      st.fim = true;
+      gpsBackupApaga();
       store.del(GPS_KEY);
       location.reload();
     });
@@ -1046,6 +1145,8 @@ async function viewGps(id, modo) {
         r.querySelector('#t-vol').onclick = () => closeSheet();
         r.querySelector('#t-desc').onclick = () => {
           if (!confirm('Descartar? A corrida não será salva.')) return;
+          st.fim = true;
+          gpsBackupApaga();
           closeSheet(true);
           seguroFim(st);
           encerrar();
@@ -1157,6 +1258,25 @@ async function viewGps(id, modo) {
   const salvarTreino = (viraEsteira = false) => {
     const mov = Math.round(movAgora() / 1000);
     if (st.dist < 100 || mov < 30) return toast('O treino ficou curto demais para salvar (menos de 100 m).', true);
+    const d = montarCorrida(viraEsteira);
+    st.estado = 'pausado';
+    salvar();
+    gpsBackup(d, true);
+    const plano = p ? [p] : [];
+    formCorrida(S.user.id, d, plano, (novo) => {
+      st.fim = true;
+      gpsBackupApaga();
+      seguroFim(st);
+      encerrar();
+      store.del(GPS_KEY);
+      setTimeout(() => {
+        location.hash = '#/corrida/' + novo;
+      }, 150);
+    });
+  };
+  // o treino no formato da corrida salva (usado ao terminar e na cópia de segurança durante o treino)
+  function montarCorrida(viraEsteira = false) {
+    const mov = Math.round(movAgora() / 1000);
     // última parte em andamento entra como volta
     const resto = { d: Math.round(st.dist - st.pIni.d), seg: Math.round(mov - st.pIni.t) },
       voltas = resto.seg > 5 && resto.d > 0 ? [...st.voltas, resto] : st.voltas;
@@ -1191,18 +1311,8 @@ async function viewGps(id, modo) {
         },
       },
     };
-    st.estado = 'pausado';
-    salvar();
-    const plano = p ? [p] : [];
-    formCorrida(S.user.id, d, plano, (novo) => {
-      seguroFim(st);
-      encerrar();
-      store.del(GPS_KEY);
-      setTimeout(() => {
-        location.hash = '#/corrida/' + novo;
-      }, 150);
-    });
-  };
+    return d;
+  }
   // tela apagou e voltou: GPS e tela acesa de novo; o tempo corre certo porque é pelo relógio do aparelho
   const onVis = () => {
     // não zera o último ponto: o trecho em que a tela ficou apagada (sem GPS) entra em linha reta na distância

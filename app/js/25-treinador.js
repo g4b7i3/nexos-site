@@ -1024,13 +1024,15 @@ async function staffAluno(alunoId, aba, extra) {
       ${fM && fC ? `<div class="subtabs mod-tabs" style="margin-top:12px"><a class="${aba === 'corrida' ? 'on' : ''}" href="#/aluno/${alunoId}/corrida">${I.run} Corrida</a><a class="${aba === 'forca' ? 'on' : ''}" href="#/aluno/${alunoId}/forca">${I.lib} Força</a></div>` : ''}`;
   $app.innerHTML =
     aba === 'inicio'
-      ? cabecalho + `<div id="sem-push"></div><div class="stack" style="margin-top:16px">${corpo}</div>`
+      ? cabecalho +
+        `<div id="sem-push"></div><div id="gps-pend-st"></div><div class="stack" style="margin-top:16px">${corpo}</div>`
       : aba === 'corrida' || aba === 'forca'
         ? planHead() + `<div class="stack" style="margin-top:12px">${corpo}</div>`
         : `<a class="back" href="#/aluno/${alunoId}">${I.back} ${esc(m.nome)}</a>
       <div class="sec-tit"><span class="st-ic">${secAtual ? secAtual[2] : I.user}</span><div><p class="eyebrow">${esc(firstName(m.nome))}</p><h1 class="h2">${secAtual ? secAtual[1] : 'Aluno'}</h1></div></div>
       <div class="stack">${corpo}</div>`;
   vigiarPresenca();
+  if (aba === 'inicio') gpsPendenteCard(document.getElementById('gps-pend-st'), alunoId).catch(() => {});
   const fVid = document.getElementById('ficha-video');
   if (fVid) {
     fVid.onclick = () => iniciarVideochamada({ ...m, user_id: alunoId }, fVid);

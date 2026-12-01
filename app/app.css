@@ -5690,3 +5690,5 @@ a.opcao{text-decoration:none}.gps-onde .btn{justify-content:center;gap:6px}.gps-
 .atl-leg .dim{font-weight:500;color:var(--mute)}
 .atl-leg i{width:11px;height:11px;border-radius:50%;display:inline-block}
 .atl-leg i.o{background:#22a861}.atl-leg i.i{background:#f08c00}
+/* treino feito pelo celular e não salvo (Hoje do aluno e ficha do aluno) */
+.gps-pend{border:1px solid color-mix(in srgb,var(--warn,#d97706) 45%,var(--line));background:color-mix(in srgb,var(--warn,#d97706) 8%,var(--bg2));margin-top:14px}
