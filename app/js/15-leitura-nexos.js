@@ -415,6 +415,22 @@ function nexosInteligencia(c, { plano = null, perfil = {}, hist = [] } = {}) {
     sec.exe.push(
       `Tiros: ${E.map((v, k) => `${k + 1}º ${v.d >= 950 ? N1(v.d / 1000) + ' km' : Math.round(v.d) + ' m'} em ${fmtSeg(v.seg)}${v.fc ? ` (${v.fc} bpm)` : ''}`).join(' · ')}.`,
     );
+    // outros blocos de séries no mesmo treino (3 × 2 km e depois 3 × 200 m): cada um ganha a sua linha
+    const repsPl = est.filter((s) => s.k === 'rep');
+    if (repsPl.length > 1) {
+      const et = etapasDasSeries(A.voltas, repsPl);
+      (et ? et.blocos.slice(1) : []).forEach((b) => {
+        const cb = (b.repPl.passos || []).find((p) => p.k === 'co');
+        const pb = b.esf.map((v) => v.pace);
+        sec.exe.push(
+          `Depois, ${b.esf.length} de ${b.repPl.n} ${cb ? `tiros de ${cb.v}${cb.med === 'min' ? ' min' : cb.med === 'km' ? ' km' : ' m'}` : 'tiros'}: pace médio ${fmtPace(media(pb))}, do mais rápido em ${fmtPace(Math.min(...pb))} ao mais lento em ${fmtPace(Math.max(...pb))}.`,
+        );
+      });
+      if (et && et.blocos.length < repsPl.length)
+        sec.exe.push(
+          `${repsPl.length - et.blocos.length === 1 ? 'Um bloco de séries' : 'Alguns blocos de séries'} da planilha não ${repsPl.length - et.blocos.length === 1 ? 'apareceu' : 'apareceram'} nas voltas do relógio (o treino pode não ter sido seguido no relógio).`,
+        );
+    }
     if (alvoPasso) {
       const alvoQ = alvoPasso.med === 'm' ? alvoPasso.v : alvoPasso.med === 'km' ? alvoPasso.v * 1000 : null,
         alvoT = alvoPasso.med === 'min' ? alvoPasso.v * 60 : null;

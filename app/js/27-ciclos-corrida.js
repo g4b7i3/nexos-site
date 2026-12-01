@@ -1515,6 +1515,23 @@ const cicMinSem = (c) => (String(c.obj) === '42k' ? 3 : 2) + 3;
 /* Limite de salto por treino (Frandsen et al. 2025, Br J Sports Med): nenhum treino com mais de 10% acima do mais longo
    dos 30 dias anteriores. Depois de 2 semanas de ciclo, o treino que passar disso é encurtado (menos repetições ou menos km). */
 const fmtN = (x) => String(x).replace('.', ',');
+/** título com o número de repetições de cada bloco de séries atualizado, na ordem (3 × 2 km + 3 × 200 m vira
+    2 × 2 km + 2 × 200 m): cada bloco troca o seu "N ×", começando depois da troca anterior */
+function tituloDosBlocos(titulo, antes, depois) {
+  const ra = (antes || []).filter((p) => p.k === 'rep'),
+    rd = (depois || []).filter((p) => p.k === 'rep');
+  let pos = 0;
+  ra.forEach((a, i) => {
+    const b = rd[i];
+    const marca = `${a.n} ×`;
+    const j = titulo.indexOf(marca, pos);
+    if (j < 0) return;
+    const novo = b ? `${b.n} ×` : marca;
+    titulo = titulo.slice(0, j) + novo + titulo.slice(j + marca.length);
+    pos = j + novo.length;
+  });
+  return titulo;
+}
 function encurtar(t, f) {
   const prova = t.tipo === 'prova';
   // f < 1 encurta (arredonda para baixo, para não passar do limite); f > 1 alonga (arredonda para o mais perto)
@@ -1531,9 +1548,7 @@ function encurtar(t, f) {
     return p;
   });
   let titulo = t.titulo;
-  const r0 = t.estrutura.find((p) => p.k === 'rep'),
-    r1 = est.find((p) => p.k === 'rep');
-  if (!prova && r0 && r1 && r0.n !== r1.n) titulo = titulo.replace(`${r0.n} ×`, `${r1.n} ×`);
+  if (!prova) titulo = tituloDosBlocos(titulo, t.estrutura, est);
   if (t.tipo === 'longao') {
     const co = est.filter((p) => p.k === 'co'),
       km = co.filter((p) => p.med === 'km').reduce((a, p) => a + p.v, 0),
@@ -1637,7 +1652,7 @@ function reduzZona(t, z, f) {
   let titulo = t.titulo;
   const r0 = t.estrutura.find((p) => p.k === 'rep'),
     r1 = est.find((p) => p.k === 'rep');
-  if (r0 && r1 && r0.n !== r1.n) titulo = titulo.replace(`${r0.n} ×`, `${r1.n} ×`);
+  titulo = tituloDosBlocos(titulo, t.estrutura, est);
   if (r0 && r1 && r0.n === r1.n && r0.passos && r1.passos) {
     // trecho encurtado: atualiza a distância ou o tempo do título (ex.: 2 × 5 km → 2 × 4 km)
     const a = r0.passos.find((x) => x.z === z),

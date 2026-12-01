@@ -1107,7 +1107,8 @@ function serieDe(c, plano) {
     tp = plano && plano.tipo;
   const est = plano ? estruturaDe(plano) : [];
   // bloco de repetição com passo de corrida: é treino em séries, mesmo que o dia seja "regenerativo" com acelerações
-  const rep = est.find((s) => s.k === 'rep' && s.n >= 1 && (s.passos || []).some((x) => x.k === 'co')) || null;
+  const reps = est.filter((s) => s.k === 'rep' && s.n >= 1 && (s.passos || []).some((x) => x.k === 'co'));
+  const rep = reps[0] || null;
   const aq = est.some((s) => s.k === 'aq');
   const nomePl = plano && plano.titulo ? plano.titulo.split(' · ')[0].trim() : '';
   const leveTp = !!NOME_LEVE[tp];
@@ -1120,7 +1121,7 @@ function serieDe(c, plano) {
         : tp === 'fartlek' || /fartlek/.test(t)
           ? 'Fartlek'
           : ZONA_SERIE[co.z] || (/tiro/.test(t) ? 'Tiros' : 'Séries');
-    return { titulo, qual: true, rep, aq, nome: leveTp ? nomePl || NOME_LEVE[tp] : null };
+    return { titulo, qual: true, rep, reps, aq, nome: leveTp ? nomePl || NOME_LEVE[tp] : null };
   }
   if (/sub\s*-?\s*limiar/.test(t)) return { titulo: 'Sublimiar', qual: true, aq };
   if (tp === 'fartlek' || /fartlek/.test(t)) return { titulo: 'Fartlek', qual: true, aq };
@@ -1142,6 +1143,15 @@ function tirosDe(c) {
   const sr = c._serie || {};
   if (sr.leve && !sr.rep) return [];
   const voltas = ((c.analise && c.analise.voltas) || []).filter((v) => v && v.d > 0 && v.seg > 0);
+  // mais de um bloco de séries (3 × 2 km e depois 3 × 200 m): entram os tiros de todos os blocos, na ordem
+  if (sr.reps && sr.reps.length > 1) {
+    const et = etapasDasSeries(voltas, sr.reps);
+    if (et && et.blocos.length > 1)
+      return et.blocos
+        .flatMap((b) => b.esf)
+        .slice(0, 12)
+        .map((v) => ({ ...v, p: v.pace }));
+  }
   const r = tirosDasVoltas(voltas, sr.rep ? sr.aq || true : true, sr.rep || null);
   if (!r || !r.esf.length) return [];
   // sem planilha e sem nome de treino forte: só vale se os tiros forem bem mais rápidos que a recuperação

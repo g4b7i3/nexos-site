@@ -152,6 +152,62 @@ const s = card(
 );
 ok(s.s.titulo === 'Tiros' && s.t.length === 5, 'tiros sem planilha: 5 × 400 pelo pace');
 
+// dois blocos de séries (3 × 2 km e depois 3 × 200 m): o card leva os 6 tiros, na ordem
+{
+  const pl = {
+    titulo: '3 × 2 km + 3 × 200 m',
+    estrutura: [
+      { k: 'aq', v: 2, med: 'km' },
+      {
+        k: 'rep',
+        n: 3,
+        passos: [
+          { k: 'co', v: 2, med: 'km', z: 'limiar' },
+          { k: 'rc', v: 1.5, med: 'min' },
+        ],
+      },
+      {
+        k: 'rep',
+        n: 3,
+        passos: [
+          { k: 'co', v: 200, med: 'm', z: 'intervalado' },
+          { k: 'rc', v: 100, med: 'm' },
+        ],
+      },
+      { k: 'dq', v: 1, med: 'km' },
+    ],
+  };
+  const voltas = V([
+    [1000, 390],
+    [1000, 374],
+    [1000, 288],
+    [1000, 289],
+    [206, 90],
+    [1000, 294],
+    [1000, 292],
+    [206, 90],
+    [1000, 293],
+    [1000, 299],
+    [145, 90],
+    [200, 52],
+    [100, 50],
+    [200, 52],
+    [100, 50],
+    [200, 52],
+    [100, 67],
+    [1000, 370],
+    [5, 1],
+  ]);
+  const c = { analise: { voltas } };
+  c._serie = serieDe(c, pl);
+  const t = tirosDe(c);
+  ok(t.length === 6, 'dois blocos: 6 tiros no card, veio ' + t.length);
+  ok(
+    t.length === 6 && t.slice(0, 3).every((x) => x.d === 2000) && t.slice(3).every((x) => x.d === 200),
+    'dois blocos: 2 km e depois 200 m',
+  );
+}
+
 if (erros.length) {
   console.error('Card de séries: ' + erros.length + ' erro(s):\n - ' + erros.join('\n - '));
   process.exit(1);
