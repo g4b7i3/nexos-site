@@ -567,83 +567,92 @@ async function mobAquecLista() {
     ${temTodos ? '' : linha('#/mobilidade/montar-padrao', base.titulo, `Padrão do app, para todos os alunos · ${base.itens.length} vídeos · ${mobMin(base)} min`)}</div>
     <a class="btn block" href="#/mobilidade/montar-novo" style="margin-top:14px">${I.plus} Montar novo aquecimento</a>`;
 }
-/** escolhe vários exercícios de uma vez, na ordem em que forem marcados */
+/** escolhe vários exercícios de uma vez, na ordem em que forem marcados. Abre em tela cheia (na janela de baixo,
+    rolar a lista para baixo fechava a janela) */
 function mobEscolherVarios(exs, aoConfirmar) {
   const sel = [];
   let q = '',
     soMob = true,
     soEq = true,
     n = 60;
-  openSheet(
-    `<div class="h2" style="padding-right:44px">Adicionar vídeos</div>
-    <div class="search" style="margin-top:12px">${I.search}<input class="input" id="mv-q" placeholder="Buscar exercício"></div>
-    <div class="chips" style="margin-top:10px"><button type="button" class="chip on" id="mv-eq">Da equipe</button><button type="button" class="chip on" id="mv-mob">Só mobilidade</button></div>
-    <div class="mv-lista" id="mv-l" style="margin-top:10px"></div>
-    <div class="mv-pe"><button class="btn block" id="mv-ok" disabled>Marque os vídeos</button></div>`,
-    (root) => {
-      const draw = () => {
-        const nq = semAcento(q);
-        const l = exs.filter(
-          (e) =>
-            (!soEq || e.criado_por || /nexos|equipe/i.test(e.fonte || '')) &&
-            (!soMob || /mobilidade|alongamento/i.test(`${e.grupo} ${e.categoria}`)) &&
-            (!nq || semAcento(e.nome).includes(nq)),
-        );
-        root.querySelector('#mv-l').innerHTML =
-          (l
-            .slice(0, n)
-            .map((e) => {
-              const k = sel.indexOf(e.id);
-              return `<label class="mv-it ${k >= 0 ? 'on' : ''}"><input type="checkbox" data-e="${e.id}" ${k >= 0 ? 'checked' : ''}>${exFig(e, 'thumb')}<span class="grow ellip2">${esc(e.nome)}</span><span class="mv-n">${k >= 0 ? k + 1 : ''}</span></label>`;
-            })
-            .join('') || '<p class="small muted">Nenhum exercício encontrado.</p>') +
-          (l.length > n
-            ? `<button type="button" class="btn ghost block sm" id="mv-mais" style="margin-top:8px">Mostrar mais (${l.length - n})</button>`
-            : '');
-        const ok = root.querySelector('#mv-ok');
-        ok.disabled = !sel.length;
-        ok.textContent = sel.length
-          ? `Adicionar ${sel.length} ${sel.length === 1 ? 'vídeo' : 'vídeos'}`
-          : 'Marque os vídeos';
-        const mais = root.querySelector('#mv-mais');
-        if (mais)
-          mais.onclick = () => {
-            n += 60;
-            draw();
-          };
-      };
-      draw();
-      root.querySelector('#mv-q').oninput = (e) => {
-        q = e.target.value;
-        n = 60;
+  const tela = document.createElement('div');
+  tela.className = 'mv-tela';
+  tela.setAttribute('role', 'dialog');
+  tela.innerHTML = `<div class="mv-cab"><button type="button" class="icon-btn" id="mv-x" aria-label="Fechar">×</button><b class="h2">Adicionar vídeos</b></div>
+    <div class="mv-filtros"><div class="search">${I.search}<input class="input" id="mv-q" placeholder="Buscar exercício"></div>
+    <div class="chips" style="margin-top:10px"><button type="button" class="chip on" id="mv-eq">Da equipe</button><button type="button" class="chip on" id="mv-mob">Só mobilidade</button></div></div>
+    <div class="mv-lista" id="mv-l"></div>
+    <div class="mv-pe"><button class="btn block" id="mv-ok" disabled>Marque os vídeos</button></div>`;
+  document.body.appendChild(tela);
+  document.body.classList.add('mv-aberta');
+  const fechar = () => {
+    tela.remove();
+    document.body.classList.remove('mv-aberta');
+  };
+  const draw = () => {
+    const nq = semAcento(q);
+    const l = exs.filter(
+      (e) =>
+        (!soEq || e.criado_por || /nexos|equipe/i.test(e.fonte || '')) &&
+        (!soMob || /mobilidade|alongamento/i.test(`${e.grupo} ${e.categoria}`)) &&
+        (!nq || semAcento(e.nome).includes(nq)),
+    );
+    tela.querySelector('#mv-l').innerHTML =
+      (l
+        .slice(0, n)
+        .map((e) => {
+          const k = sel.indexOf(e.id);
+          return `<label class="mv-it ${k >= 0 ? 'on' : ''}"><input type="checkbox" data-e="${e.id}" ${k >= 0 ? 'checked' : ''}>${exFig(e, 'thumb')}<span class="grow"><b class="ellip2">${esc(e.nome)}</b>${e.grupo ? `<small>${esc(e.grupo)}</small>` : ''}</span><span class="mv-n">${k >= 0 ? k + 1 : ''}</span></label>`;
+        })
+        .join('') || '<p class="small muted" style="padding:16px 0">Nenhum exercício encontrado.</p>') +
+      (l.length > n
+        ? `<button type="button" class="btn ghost block sm" id="mv-mais" style="margin-top:8px">Mostrar mais (${l.length - n})</button>`
+        : '');
+    const ok = tela.querySelector('#mv-ok');
+    ok.disabled = !sel.length;
+    ok.textContent = sel.length
+      ? `Adicionar ${sel.length} ${sel.length === 1 ? 'vídeo' : 'vídeos'}`
+      : 'Marque os vídeos';
+    const mais = tela.querySelector('#mv-mais');
+    if (mais)
+      mais.onclick = () => {
+        n += 60;
         draw();
       };
-      root.querySelector('#mv-mob').onclick = (e) => {
-        soMob = !soMob;
-        e.currentTarget.classList.toggle('on', soMob);
-        n = 60;
-        draw();
-      };
-      root.querySelector('#mv-eq').onclick = (e) => {
-        soEq = !soEq;
-        e.currentTarget.classList.toggle('on', soEq);
-        n = 60;
-        draw();
-      };
-      root.querySelector('#mv-l').onchange = (e) => {
-        const c = e.target.closest('[data-e]');
-        if (!c) return;
-        const k = sel.indexOf(c.dataset.e);
-        if (c.checked && k < 0) sel.push(c.dataset.e);
-        if (!c.checked && k >= 0) sel.splice(k, 1);
-        draw();
-      };
-      root.querySelector('#mv-ok').onclick = () => {
-        closeSheet();
-        aoConfirmar(sel.map((id) => exs.find((e) => e.id === id)).filter(Boolean));
-      };
-    },
-  );
+  };
+  draw();
+  tela.querySelector('#mv-x').onclick = fechar;
+  tela.querySelector('#mv-q').oninput = (e) => {
+    q = e.target.value;
+    n = 60;
+    draw();
+  };
+  tela.querySelector('#mv-eq').onclick = (e) => {
+    soEq = !soEq;
+    e.currentTarget.classList.toggle('on', soEq);
+    n = 60;
+    draw();
+  };
+  tela.querySelector('#mv-mob').onclick = (e) => {
+    soMob = !soMob;
+    e.currentTarget.classList.toggle('on', soMob);
+    n = 60;
+    draw();
+  };
+  tela.querySelector('#mv-l').onchange = (e) => {
+    const c = e.target.closest('[data-e]');
+    if (!c) return;
+    const k = sel.indexOf(c.dataset.e);
+    if (c.checked && k < 0) sel.push(c.dataset.e);
+    if (!c.checked && k >= 0) sel.splice(k, 1);
+    const top = tela.querySelector('#mv-l').scrollTop;
+    draw();
+    tela.querySelector('#mv-l').scrollTop = top;
+  };
+  tela.querySelector('#mv-ok').onclick = () => {
+    fechar();
+    aoConfirmar(sel.map((id) => exs.find((e) => e.id === id)).filter(Boolean));
+  };
 }
 /** arrastar pela alça para mudar a ordem; ao soltar, chama aoSoltar com a nova ordem dos índices */
 function mobArrastar(lista, aoSoltar) {
