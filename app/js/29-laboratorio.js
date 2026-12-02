@@ -2148,7 +2148,7 @@ async function staffAviso() {
     <p class="muted small" style="margin-top:6px">Chega no celular de quem ativou as notificações e fica no sininho do app de todos. Ao tocar, o aluno vai direto para a tela escolhida.</p>
     <form class="card" id="f-aviso" style="margin-top:16px">
       <label class="field"><span>Para quem</span><select class="input" name="para"><option value="meus">Só os meus alunos</option><option value="todos">Todos os alunos da equipe</option></select></label>
-      <label class="aceite" style="margin:4px 0 12px"><input type="checkbox" name="recado" checked><span>Mandar como recado meu, com a minha foto e o meu nome. Ao abrir o app, o aluno vê o recado na frente e pode comentar ou pular.</span></label>
+      <label class="aceite" style="margin:4px 0 12px"><input type="checkbox" name="recado"><span>Mandar como recado meu, com a minha foto e o meu nome. Ao abrir o app, o aluno vê o recado na frente e pode comentar, ver ou pular. Desmarcado, o aviso vai só para o sininho e as notificações.</span></label>
       <label class="field" id="av-tit"><span>Título</span><input class="input" name="titulo" maxlength="80" value="${esc(sug.titulo)}"></label>
       <label class="field"><span>Texto</span><textarea class="textarea" name="corpo" maxlength="240" rows="4" required>${esc(sug.corpo)}</textarea></label>
       <label class="field"><span>Ao tocar, abre</span><select class="input" name="url">${AVISO_DESTINOS.map(([u, l]) => `<option value="${u}" ${u === sug.url ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -2168,11 +2168,7 @@ async function staffAviso() {
     document.getElementById('av-t').textContent = rec ? `${primeiro}, seu treinador` : f.titulo.value || 'Título';
     document.getElementById('av-c').textContent = f.corpo.value || 'Texto do aviso';
   };
-  f.recado.onchange = () => {
-    if (f.recado.checked) f.url.value = '#/';
-    prev();
-  };
-  f.url.value = '#/';
+  f.recado.onchange = prev;
   f.addEventListener('input', prev);
   prev();
   let alc = null;

@@ -1449,7 +1449,7 @@ async function recadoChecar() {
   recadoUlt = Date.now();
   const { data } = await sb
     .from('nx_notificacoes')
-    .select('id,titulo,corpo,remetente_id,remetente_nome,remetente_foto,criado_em')
+    .select('id,titulo,corpo,url,remetente_id,remetente_nome,remetente_foto,criado_em')
     .eq('user_id', S.user.id)
     .not('remetente_id', 'is', null)
     .is('visto_em', null)
@@ -1475,6 +1475,7 @@ function recadoAbrir(r) {
     <textarea class="textarea rc-ta" id="rc-ta" rows="3" maxlength="600" placeholder="Escreva para o ${esc(primeiro)}…"></textarea>
     <div class="rc-chips">${['Valeu, treinador!', 'Bora!', 'Tamo junto!'].map((t) => `<button type="button" class="rc-chip" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
     <button type="button" class="btn block" data-env style="margin-top:16px">Enviar comentário</button>
+    ${r.url && r.url !== '#/' ? `<button type="button" class="btn ghost block" data-ver style="margin-top:8px">Ver agora</button>` : ''}
     <button type="button" class="btn ghost block" data-pular style="margin-top:8px">Pular</button>
   </div>`;
   document.body.appendChild(ov);
@@ -1499,6 +1500,12 @@ function recadoAbrir(r) {
       return;
     }
     if (e.target.closest('[data-pular]')) return fechar();
+    // recado com destino: fecha e leva direto para a tela
+    if (e.target.closest('[data-ver]')) {
+      fechar();
+      location.hash = r.url;
+      return;
+    }
     const env = e.target.closest('[data-env]');
     if (!env) return;
     const texto = ta.value.trim();
