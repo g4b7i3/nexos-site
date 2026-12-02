@@ -412,6 +412,9 @@ const mobDaRegiao = (r) => {
 };
 function mobSessao(id) {
   const s = MOB_SESSOES.find((x) => x.id === id);
+  const m = s && (S.cache.mobMont || {})[id];
+  if (m && Array.isArray(m.itens) && m.itens.length)
+    return { ...s, titulo: m.titulo || s.titulo, itens: m.itens, voltas: m.voltas || 1, montada: true };
   if (s) return s;
   if (/^dor-/.test(id)) {
     const k = id.slice(4),
@@ -441,6 +444,279 @@ async function mobHistorico() {
       () => ({ data: [] }),
     );
   return data || [];
+}
+
+/* ---------- aquecimento antes da corrida montado pela equipe ----------
+   A equipe monta quantos quiser: escolhe os vídeos, a ordem, a dose, as voltas e para quem vale (todos os alunos ou
+   alguns). O aluno vê o montado só para ele; se não houver, o de todos; se não houver nenhum, a sessão padrão do app.
+   Aparece no Hoje, no topo de cada corrida do dia. */
+const MOB_MONTAVEL = { 'pre-corrida': 'Aquecimento antes da corrida' };
+async function mobCarregarMontadas() {
+  if (!S.org) return {};
+  const { data } = await sb
+    .from('nx_aquecimentos')
+    .select('id,sessao,titulo,alunos,itens,voltas,atualizado_em')
+    .eq('org_id', S.org.id)
+    .order('atualizado_em', { ascending: false })
+    .then(
+      (r) => r,
+      () => ({ data: [] }),
+    );
+  const l = data || [];
+  S.cache.mobAquec = l;
+  // a que vale para quem está usando: a específica dele primeiro, depois a de todos (a equipe vê a de todos)
+  const minha = (sessao) =>
+    (!S.staff && l.find((r) => r.sessao === sessao && (r.alunos || []).includes(S.user.id))) ||
+    l.find((r) => r.sessao === sessao && !(r.alunos || []).length);
+  S.cache.mobMont = Object.fromEntries(
+    Object.keys(MOB_MONTAVEL)
+      .map((k) => [k, minha(k)])
+      .filter((x) => x[1]),
+  );
+  return S.cache.mobMont;
+}
+/** Hoje do aluno: a faixa "Antes de sair, aqueça" no topo de cada corrida ainda não feita */
+async function mobAquecPreencher(raiz) {
+  const slots = [...raiz.querySelectorAll('[data-preaq]')];
+  if (!slots.length || S.staff) return;
+  await mobCarregarMontadas();
+  const s = mobSessao('pre-corrida');
+  if (!s) return;
+  const ini = new Date();
+  ini.setHours(0, 0, 0, 0);
+  const { data: feitas } = await sb
+    .from('nx_mobilidade_feita')
+    .select('feito_em')
+    .eq('aluno_id', S.user.id)
+    .eq('sessao', 'pre-corrida')
+    .gte('feito_em', ini.toISOString())
+    .order('feito_em', { ascending: false })
+    .limit(1)
+    .then(
+      (r) => r,
+      () => ({ data: [] }),
+    );
+  const ja = (feitas || [])[0];
+  const min = mobMin(s),
+    n = s.itens.length;
+  const html = ja
+    ? `<a class="pre-aq feito" href="#/mobilidade/pre-corrida"><span class="pre-aq-ic"><img src="icons/simbolo.svg" alt=""></span><span><b>Aquecimento feito</b><small>${esc(s.titulo)} · ${min} min · hoje às ${fmtHora(ja.feito_em)}</small></span><span class="pre-aq-play">${I.check}</span></a>`
+    : `<a class="pre-aq" href="#/mobilidade/pre-corrida"><span class="pre-aq-ic"><img src="icons/simbolo.svg" alt=""></span><span><b>Antes de sair, aqueça</b><small>${esc(s.titulo)} · ${min} min · ${n} ${n === 1 ? 'movimento' : 'movimentos'} com vídeo</small></span><span class="pre-aq-play">${I.play}</span></a>`;
+  slots.forEach((el) => (el.innerHTML = html));
+}
+/** alunos que o treinador pode escolher (os dele, ativos) */
+async function mobAlunosEscolha() {
+  const { data } = await sb
+    .from('nx_membros')
+    .select('user_id,nome,ativo,treinador_id,treinador_forca_id,treinador_corrida_id')
+    .eq('org_id', S.org.id)
+    .eq('papel', 'aluno')
+    .order('nome');
+  return (data || []).filter((a) => a.ativo && ehMeuAluno(a));
+}
+const mobParaQuem = (r, nomes) => {
+  const l = r.alunos || [];
+  if (!l.length) return 'Todos os alunos';
+  const ns = l.map((id) => firstName(nomes[id] || 'aluno'));
+  return ns.length <= 3 ? ns.join(', ') : `${ns.slice(0, 3).join(', ')} e mais ${ns.length - 3}`;
+};
+/** equipe: lista dos aquecimentos montados */
+async function mobAquecLista() {
+  if (!S.staff) return void (location.hash = '#/mobilidade');
+  $app.innerHTML = '<div class="skel" style="height:220px;margin-top:20px"></div>';
+  const [, alunos] = await Promise.all([mobCarregarMontadas(), mobAlunosEscolha()]);
+  const nomes = Object.fromEntries(alunos.map((a) => [a.user_id, a.nome]));
+  const l = (S.cache.mobAquec || []).filter((r) => r.sessao === 'pre-corrida');
+  const base = MOB_SESSOES.find((x) => x.id === 'pre-corrida');
+  const temTodos = l.some((r) => !(r.alunos || []).length);
+  $app.innerHTML = `<a class="back" href="#/mobilidade">${I.back} Alongamento e mobilidade</a>
+    <h1 class="h1" style="margin-top:6px">Aquecimento antes da corrida</h1>
+    <p class="small muted" style="margin-top:6px">Aparece no Hoje do aluno, no topo de cada corrida do dia. Quem tem um aquecimento só para ele vê esse; os outros veem o de todos os alunos.</p>
+    <div class="stack" style="margin-top:14px">${l
+      .map((r) => {
+        const its = r.itens || [];
+        return `<a class="card tap mm-cta" href="#/mobilidade/montar-${r.id}"><span class="pre-aq-ic"><img src="icons/simbolo.svg" alt=""></span><span class="grow"><b>${esc(r.titulo || base.titulo)}</b><small>Para ${esc(mobParaQuem(r, nomes).replace(/^Todos/, 'todos'))} · ${its.length} vídeos · ${alMinutos(its) * (r.voltas || 1)} min</small></span>${I.chev}</a>`;
+      })
+      .join('')}
+    ${temTodos ? '' : `<div class="card mm-cta" style="opacity:.85"><span class="pre-aq-ic"><img src="icons/simbolo.svg" alt=""></span><span class="grow"><b>${esc(base.titulo)}</b><small>Padrão do app, vale para todos enquanto vocês não montarem um para todos · ${base.itens.length} vídeos · ${mobMin(base)} min</small></span></div>`}</div>
+    <a class="btn block" href="#/mobilidade/montar-novo" style="margin-top:14px">${I.plus} Montar novo aquecimento</a>`;
+}
+/** equipe: monta um aquecimento escolhendo os vídeos da biblioteca e para quem vale */
+async function mobMontar(rid) {
+  if (!S.staff) return void (location.hash = '#/mobilidade');
+  $app.innerHTML = '<div class="skel" style="height:220px;margin-top:20px"></div>';
+  const [, exs, alunos] = await Promise.all([mobCarregarMontadas(), carregarExercicios(), mobAlunosEscolha()]);
+  const r = rid === 'novo' ? null : (S.cache.mobAquec || []).find((x) => x.id === rid);
+  if (rid !== 'novo' && !r) return void (location.hash = '#/mobilidade/aquecimentos');
+  const base = MOB_SESSOES.find((x) => x.id === 'pre-corrida');
+  const nomes = Object.fromEntries(alunos.map((a) => [a.user_id, a.nome]));
+  const st = {
+    titulo: (r && r.titulo) || '',
+    alunos: new Set((r && r.alunos) || []),
+    todos: r ? !(r.alunos || []).length : false,
+    itens: JSON.parse(JSON.stringify(r && (r.itens || []).length ? r.itens : base.itens)),
+    voltas: (r && r.voltas) || base.voltas || 1,
+  };
+  const exDe = Object.fromEntries(exs.map((e) => [e.id, e]));
+  const faltam = st.itens.map((x) => x.ex).filter((i) => !exDe[i]);
+  if (faltam.length) {
+    const { data } = await sb.from('nx_exercicios').select('id,nome,video_url,capa_url,imagens').in('id', faltam);
+    (data || []).forEach((e) => (exDe[e.id] = e));
+  }
+  const escolher = () => {
+    const sel = new Set(st.alunos);
+    let q = '';
+    openSheet(
+      `<div class="h2">Para quem é este aquecimento</div>
+      <div class="search" style="margin-top:12px">${I.search}<input class="input" id="ma-q" placeholder="Buscar aluno"></div>
+      <div class="stack pa-lista" id="ma-l" style="margin-top:10px"></div>
+      <button class="btn block" id="ma-ok" style="margin-top:12px">Pronto</button>`,
+      (root) => {
+        const draw = () => {
+          const nq = semAcento(q);
+          root.querySelector('#ma-l').innerHTML =
+            alunos
+              .filter((a) => !nq || semAcento(a.nome).includes(nq))
+              .map(
+                (a) =>
+                  `<label class="pa-item ${sel.has(a.user_id) ? 'on' : ''}"><input type="checkbox" data-a="${a.user_id}" ${sel.has(a.user_id) ? 'checked' : ''}><div class="av">${esc(initials(a.nome))}</div><div class="grow"><b>${esc(a.nome)}</b></div><span class="pa-check">${I.check}</span></label>`,
+              )
+              .join('') || '<p class="small muted">Nenhum aluno encontrado.</p>';
+          root.querySelector('#ma-ok').textContent = sel.size
+            ? `Pronto, ${sel.size} aluno${sel.size > 1 ? 's' : ''}`
+            : 'Pronto';
+        };
+        draw();
+        root.querySelector('#ma-q').oninput = (e) => {
+          q = e.target.value;
+          draw();
+        };
+        root.querySelector('#ma-l').onchange = (e) => {
+          const c = e.target.closest('[data-a]');
+          if (!c) return;
+          c.checked ? sel.add(c.dataset.a) : sel.delete(c.dataset.a);
+          draw();
+        };
+        root.querySelector('#ma-ok').onclick = () => {
+          st.alunos = sel;
+          closeSheet();
+          desenhar();
+        };
+      },
+    );
+  };
+  const desenhar = () => {
+    const tot = alMinutos(st.itens) * st.voltas;
+    const quem = st.todos
+      ? 'Todos os alunos'
+      : st.alunos.size
+        ? mobParaQuem({ alunos: [...st.alunos] }, nomes)
+        : 'Nenhum aluno escolhido';
+    $app.innerHTML = `<a class="back" href="#/mobilidade/aquecimentos">${I.back} Aquecimentos</a>
+      <h1 class="h1" style="margin-top:6px">${r ? 'Editar aquecimento' : 'Novo aquecimento'}</h1>
+      <div class="card" style="margin-top:14px">
+        <label class="field"><span>Nome (o aluno vê)</span><input class="input" id="mm-tit" maxlength="60" placeholder="${esc(base.titulo)}" value="${esc(st.titulo)}"></label>
+        <span class="small muted" style="display:block;margin-bottom:6px">Para quem</span>
+        <div class="seg mm-seg"><button type="button" data-todos="1" class="${st.todos ? 'on' : ''}">Todos os alunos</button><button type="button" data-todos="0" class="${st.todos ? '' : 'on'}">Escolher alunos</button></div>
+        ${st.todos ? '' : `<button type="button" class="list-item mm-quem" id="mm-quem" style="width:100%;margin-top:8px"><div class="grow" style="text-align:left"><b>${esc(quem)}</b><div class="tiny dim">Toque para escolher</div></div>${I.chev}</button>`}
+      </div>
+      <div class="card" style="margin-top:10px"><div class="row between"><b>${st.itens.length} ${st.itens.length === 1 ? 'vídeo' : 'vídeos'} · cerca de ${tot} min</b>
+        <label class="row" style="gap:6px"><span class="small muted">Voltas</span><select class="input sm" id="mm-voltas" style="width:auto">${[1, 2, 3, 4].map((v) => `<option ${v === st.voltas ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div></div>
+      <div class="stack" style="margin-top:10px">${st.itens
+        .map((x, i) => {
+          const e = exDe[x.ex] || {},
+            porTempo = x.seg != null;
+          return `<div class="card mm-item" data-i="${i}"><div class="row" style="gap:10px;align-items:flex-start">
+            <span class="mm-n">${i + 1}</span><div class="grow" style="min-width:0"><b class="ellip" style="display:block">${esc(e.nome || 'Exercício')}</b>${e.video_url ? '' : '<span class="tag warn" style="margin-top:4px">sem vídeo</span>'}
+            <div class="mm-dose"><select class="input sm" data-k="modo"><option value="r" ${porTempo ? '' : 'selected'}>repetições</option><option value="s" ${porTempo ? 'selected' : ''}>segundos</option></select>
+              <input class="input sm" data-k="qtd" inputmode="numeric" value="${porTempo ? x.seg : x.reps || 10}">
+              <label class="row small" style="gap:4px"><input type="checkbox" data-k="lados" ${x.lados === 2 ? 'checked' : ''}> cada lado</label></div></div>
+            <div class="mm-acoes"><button class="icon-btn sm" data-mv="-1" aria-label="Subir" ${i ? '' : 'disabled'}>${I.back}</button><button class="icon-btn sm" data-mv="1" aria-label="Descer" ${i < st.itens.length - 1 ? '' : 'disabled'}>${I.back}</button><button class="icon-btn sm" data-rm aria-label="Tirar">×</button></div></div></div>`;
+        })
+        .join('')}</div>
+      <button class="btn ghost block" id="mm-add" style="margin-top:10px">${I.plus} Adicionar vídeo da biblioteca</button>
+      <button class="btn block" id="mm-salvar" style="margin-top:14px">Salvar</button>
+      ${r ? '<button class="btn ghost block sm" id="mm-apagar" style="margin-top:10px;color:var(--err)">Apagar este aquecimento</button>' : ''}`;
+    $app.querySelector('#mm-tit').oninput = (e) => (st.titulo = e.target.value);
+    $app.querySelectorAll('[data-todos]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          st.todos = b.dataset.todos === '1';
+          desenhar();
+          if (!st.todos && !st.alunos.size) escolher();
+        }),
+    );
+    const bq = $app.querySelector('#mm-quem');
+    if (bq) bq.onclick = escolher;
+    $app.querySelector('#mm-voltas').onchange = (e) => {
+      st.voltas = +e.target.value || 1;
+      desenhar();
+    };
+    $app.querySelectorAll('.mm-item').forEach((el) => {
+      const i = +el.dataset.i,
+        x = st.itens[i];
+      const ler = () => {
+        const q = Math.max(1, Math.min(600, Math.round(+el.querySelector('[data-k="qtd"]').value || 0) || 1));
+        delete x.seg;
+        delete x.reps;
+        if (el.querySelector('[data-k="modo"]').value === 's') x.seg = q;
+        else x.reps = q;
+        x.lados = el.querySelector('[data-k="lados"]').checked ? 2 : 1;
+      };
+      el.querySelectorAll('[data-k]').forEach((c) => (c.onchange = () => (ler(), desenhar())));
+      el.querySelectorAll('[data-mv]').forEach(
+        (b) =>
+          (b.onclick = () => {
+            const j = i + +b.dataset.mv;
+            [st.itens[i], st.itens[j]] = [st.itens[j], st.itens[i]];
+            desenhar();
+          }),
+      );
+      el.querySelector('[data-rm]').onclick = () => {
+        st.itens.splice(i, 1);
+        desenhar();
+      };
+    });
+    $app.querySelector('#mm-add').onclick = () =>
+      escolherExercicio(exs, (ex) => {
+        exDe[ex.id] = ex;
+        st.itens.push({ k: 'al', ex: ex.id, reps: 10, lados: 2, series: 1 });
+        desenhar();
+      });
+    $app.querySelector('#mm-salvar').onclick = async (e) => {
+      if (!st.itens.length) return toast('Coloque pelo menos um vídeo.', true);
+      if (!st.todos && !st.alunos.size) return toast('Escolha para quem é o aquecimento.', true);
+      e.target.disabled = true;
+      const linha = {
+        org_id: S.org.id,
+        sessao: 'pre-corrida',
+        titulo: st.titulo.trim() || null,
+        alunos: st.todos ? null : [...st.alunos],
+        itens: st.itens,
+        voltas: st.voltas,
+        atualizado_em: new Date().toISOString(),
+      };
+      const { error } = r
+        ? await sb.from('nx_aquecimentos').update(linha).eq('id', r.id)
+        : await sb.from('nx_aquecimentos').insert(linha);
+      if (error) {
+        e.target.disabled = false;
+        return toast('Não foi possível salvar.', true);
+      }
+      toast('Salvo. Já aparece para os alunos.');
+      location.hash = '#/mobilidade/aquecimentos';
+    };
+    const ap = $app.querySelector('#mm-apagar');
+    if (ap)
+      ap.onclick = async () => {
+        if (!confirm('Apagar este aquecimento? Os alunos dele passam a ver o de todos.')) return;
+        const { error } = await sb.from('nx_aquecimentos').delete().eq('id', r.id);
+        if (error) return toast('Não foi possível apagar.', true);
+        toast('Aquecimento apagado.');
+        location.hash = '#/mobilidade/aquecimentos';
+      };
+  };
+  desenhar();
 }
 
 /* fileira de sessões que desliza para os lados: o cartão do centro fica de frente; os vizinhos diminuem, apagam
@@ -480,9 +756,11 @@ function mobCarrossel(car) {
 
 // tela principal e cada sessão (#/mobilidade e #/mobilidade/<id>)
 async function viewMobilidade(id) {
+  if (id === 'aquecimentos') return mobAquecLista();
+  if (id && id.startsWith('montar-')) return mobMontar(id.slice(7));
   if (id) return mobAbrir(id);
   $app.innerHTML = '<div class="skel" style="height:220px;margin-top:20px"></div>';
-  const hist = await mobHistorico();
+  const [hist] = await Promise.all([mobHistorico(), mobCarregarMontadas()]);
   const seg0 = inicioSemana(new Date()).getTime();
   const semana = hist.filter((x) => Date.parse(x.feito_em) >= seg0);
   const minSem = semana.reduce((a, x) => a + (x.min || 0), 0);
@@ -497,6 +775,11 @@ async function viewMobilidade(id) {
       <div class="med-topo-cab"><span class="med-logo mob-logo"><img src="icons/simbolo.svg" alt=""></span><div><p class="med-eyebrow">Corpo em movimento</p><h1>Alongamento e mobilidade</h1></div></div>
       ${S.staff ? '<p class="mob-topo-txt">Sessões guiadas que os alunos fazem sozinhos, com os vídeos da equipe.</p>' : `<div class="med-stats"><div><b>${semana.length}</b><span>${semana.length === 1 ? 'sessão' : 'sessões'} nesta semana</span></div><div><b>${minSem}</b><span>min nesta semana</span></div><div><b>${hist.length}</b><span>no total</span></div></div>`}
     </div>
+    ${
+      S.staff
+        ? `<a class="card tap mm-cta" href="#/mobilidade/aquecimentos"><span class="pre-aq-ic"><img src="icons/simbolo.svg" alt=""></span><span class="grow"><b>Aquecimento antes da corrida</b><small>Monte para todos ou para alunos escolhidos. Aparece no Hoje, no topo de cada corrida.</small></span>${I.chev}</a>`
+        : ''
+    }
     <a class="med-sug" href="#/mobilidade/${sug.id}"><span class="med-sug-play">${I.play}</span><span><small>${h < 10 ? 'PARA COMEÇAR O DIA' : h >= 21 || h < 4 ? 'PARA ESTA NOITE' : h >= 17 ? 'DEPOIS DO TREINO' : 'PARA AGORA'}</small><b>${esc(sug.titulo)}</b><em>${mobMin(sug)} min · guiada com vídeo</em></span></a>
     ${MOB_GRUPOS.map(
       ([g, t, d]) =>
@@ -537,6 +820,7 @@ async function viewMobilidade(id) {
   };
 }
 async function mobAbrir(id) {
+  if (MOB_MONTAVEL[id]) await mobCarregarMontadas();
   const s = mobSessao(id);
   if (!s) return void (location.hash = '#/mobilidade');
   $app.innerHTML = '<div class="skel" style="height:220px;margin-top:20px"></div>';

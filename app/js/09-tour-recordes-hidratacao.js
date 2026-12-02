@@ -924,6 +924,7 @@ async function alunoHoje() {
     } catch {}
     return `<div class="card corr-home ${feito ? 'feito' : ''} ${oculto ? 'recolhido' : ''}"><div class="row between" style="gap:8px"><span class="eyebrow">${icCorr(S.me)} Corrida</span><div class="row" style="gap:6px">${feito ? `<span class="tag ok">✓ ${isoDia(feito.data) < p.data ? 'antecipada' : 'feita'}</span>` : ''}<button type="button" class="corr-ocultar" data-ocultar="${p.id}" aria-expanded="${!oculto}">${oculto ? 'Mostrar' : 'Ocultar'}</button></div></div>
       <div class="h3" style="margin-top:4px">${esc(p.titulo || nomeTipo(p.tipo))}</div>
+      ${feito ? '' : '<div data-preaq></div>'}
       <div class="corr-det">
       <div style="margin:8px 0 6px">${perfilHTML(est, perfC, true)}</div>
       ${
@@ -1069,6 +1070,7 @@ async function alunoHoje() {
   cartaoAgenda().catch(() => {});
   cartaoMural().catch(() => {});
   atendimentoHoje().catch(() => {});
+  mobAquecPreencher($app).catch(() => {});
   gpsPendenteCard(document.getElementById('gps-pend')).catch(() => {});
   gpsSemDestaqueGarmin($app);
   const pendSec = document.getElementById('pend-sec');

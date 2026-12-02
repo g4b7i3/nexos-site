@@ -5760,3 +5760,26 @@ a.opcao{text-decoration:none}.gps-onde .btn{justify-content:center;gap:6px}.gps-
 .mob-pontos i{width:6px;height:6px;border-radius:99px;background:color-mix(in srgb,var(--ink,#0b1d40) 22%,transparent);transition:width .25s,background .25s}
 .mob-pontos i.on{width:20px;background:var(--acc,#2f6bff)}
 @media (prefers-reduced-motion:reduce){.mob-cc{transition:none}}
+/* aquecimento antes da corrida, no topo da corrida do dia (Hoje do aluno) */
+.pre-aq{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px 10px 10px;border-radius:16px;color:inherit;text-decoration:none;position:relative;overflow:hidden;background:linear-gradient(110deg,color-mix(in srgb,#22a87a 16%,var(--s1)),var(--s1));border:1px solid color-mix(in srgb,#22a87a 40%,var(--line))}
+.pre-aq::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-100%);animation:pre-brilho 3.2s ease-in-out 1s infinite}
+@keyframes pre-brilho{0%,60%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.pre-aq-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(140deg,#0f5c4d,#22a87a);box-shadow:0 6px 14px -6px rgba(34,168,122,.9)}
+.pre-aq-ic img{width:28px;height:auto;display:block}
+.pre-aq b,.mm-cta b{display:block;font-size:.95rem;line-height:1.2}
+.pre-aq small,.mm-cta small{display:block;font-size:.78rem;color:var(--mute);margin-top:2px;line-height:1.35}
+.pre-aq-play{flex:none;margin-left:auto;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#22a87a;color:#fff}
+.pre-aq-play svg{width:15px;height:15px}
+.pre-aq.feito{background:var(--s1);border-color:var(--line)}
+.pre-aq.feito::after{display:none}
+.pre-aq.feito .pre-aq-play{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+@media (prefers-reduced-motion:reduce){.pre-aq::after{animation:none;display:none}}
+/* montar o aquecimento (equipe) */
+.mm-cta{display:flex;align-items:center;gap:12px;margin-top:12px;color:inherit;text-decoration:none}
+.mm-n{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.8rem;background:color-mix(in srgb,#22a87a 18%,transparent);color:#178a63}
+.mm-dose{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.mm-dose .input{width:auto;min-width:0}
+.mm-dose input.input{width:64px}
+.mm-acoes{display:flex;flex-direction:column;gap:4px}
+.mm-acoes [data-mv="-1"] svg{transform:rotate(90deg)}
+.mm-acoes [data-mv="1"] svg{transform:rotate(-90deg)}
