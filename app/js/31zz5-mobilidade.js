@@ -654,42 +654,73 @@ function mobEscolherVarios(exs, aoConfirmar) {
     aoConfirmar(sel.map((id) => exs.find((e) => e.id === id)).filter(Boolean));
   };
 }
-/** arrastar pela alça para mudar a ordem; ao soltar, chama aoSoltar com a nova ordem dos índices */
+/** arrastar pela alça para mudar a ordem. O cartão segue o dedo por cima da lista e um espaço vazio mostra onde ele
+    vai cair; ao soltar, chama aoSoltar com a nova ordem dos índices */
 function mobArrastar(lista, aoSoltar) {
   lista.querySelectorAll('.mm-alca').forEach((h) => {
     h.addEventListener('pointerdown', (e) => {
-      const it = h.closest('.mm-item');
+      if (e.button > 0) return;
       e.preventDefault();
-      h.setPointerCapture(e.pointerId);
+      const it = h.closest('.mm-item');
+      const r = it.getBoundingClientRect();
+      const dy = e.clientY - r.top;
+      // espaço vazio no lugar do cartão
+      const vaga = document.createElement('div');
+      vaga.className = 'mm-vaga';
+      vaga.style.height = r.height + 'px';
+      lista.insertBefore(vaga, it);
+      Object.assign(it.style, {
+        position: 'fixed',
+        left: r.left + 'px',
+        top: r.top + 'px',
+        width: r.width + 'px',
+        zIndex: 50,
+      });
       it.classList.add('arrastando');
+      try {
+        h.setPointerCapture(e.pointerId);
+      } catch {}
+      let y = e.clientY,
+        rolar = 0,
+        moveu = false;
       const y0 = e.clientY;
-      let ult = y0;
-      const mover = (ev) => {
-        ult = ev.clientY;
-        it.style.transform = `translateY(${ult - y0}px)`;
-        const irmaos = [...lista.querySelectorAll('.mm-item:not(.arrastando)')];
-        const depois = irmaos.find((x) => {
+      const posicionar = () => {
+        it.style.top = y - dy + 'px';
+        const outros = [...lista.querySelectorAll('.mm-item:not(.arrastando)')];
+        const depois = outros.find((x) => {
           const b = x.getBoundingClientRect();
-          return ult < b.top + b.height / 2;
+          return y < b.top + b.height / 2;
         });
-        const ref = depois || null;
-        if (ref !== it.nextElementSibling) {
-          const antes = it.getBoundingClientRect().top;
-          lista.insertBefore(it, ref);
-          const dep = it.getBoundingClientRect().top;
-          // compensa a troca de lugar para o cartão continuar embaixo do dedo
-          const t = parseFloat((it.style.transform.match(/-?[\d.]+/) || [0])[0]) - (dep - antes);
-          it.style.transform = `translateY(${t}px)`;
+        if (depois) {
+          if (vaga.nextElementSibling !== depois) lista.insertBefore(vaga, depois);
+        } else if (lista.lastElementChild !== vaga) lista.appendChild(vaga);
+      };
+      // perto da borda da tela, a página rola sozinha
+      const passo = () => {
+        const cima = 90 - y,
+          baixo = y - (innerHeight - 120);
+        const v = !moveu ? 0 : cima > 0 ? -Math.min(12, 2 + cima / 8) : baixo > 0 ? Math.min(12, 2 + baixo / 8) : 0;
+        if (v) {
+          scrollBy(0, v);
+          posicionar();
         }
-        if (ult < 80) scrollBy(0, -8);
-        else if (ult > innerHeight - 120) scrollBy(0, 8);
+        rolar = requestAnimationFrame(passo);
+      };
+      rolar = requestAnimationFrame(passo);
+      const mover = (ev) => {
+        y = ev.clientY;
+        if (Math.abs(y - y0) > 8) moveu = true;
+        posicionar();
       };
       const soltar = () => {
+        cancelAnimationFrame(rolar);
         h.removeEventListener('pointermove', mover);
         h.removeEventListener('pointerup', soltar);
         h.removeEventListener('pointercancel', soltar);
+        lista.insertBefore(it, vaga);
+        vaga.remove();
         it.classList.remove('arrastando');
-        it.style.transform = '';
+        it.removeAttribute('style');
         aoSoltar([...lista.querySelectorAll('.mm-item')].map((x) => +x.dataset.i));
       };
       h.addEventListener('pointermove', mover);
