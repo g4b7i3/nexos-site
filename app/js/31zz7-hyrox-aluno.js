@@ -25,7 +25,7 @@ const HXA_EST = [
     'Corda puxada mão a mão com o corpo baixo e o peso para trás. Use as pernas e a corda arrumada ao lado.',
   ],
   [
-    'Burpee com salto',
+    'Burpee com salto à frente',
     '80 m',
     'Ritmo que dá para manter até o fim. Salto curto e regular, peito no chão e levantar sem pausa.',
   ],
