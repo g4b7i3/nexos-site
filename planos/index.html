@@ -106,6 +106,15 @@
 .esc-c.on .vai::after{content:" ✓"}
 .esc-int{display:block;width:100%;max-width:900px;margin:16px auto 0;text-align:left;border:1px solid rgba(var(--acc-rgb),.35);border-radius:24px;padding:20px 22px;background:radial-gradient(120% 140% at 100% 0,rgba(var(--acc-rgb),.1),transparent 55%),var(--card);box-shadow:0 18px 50px -28px rgba(var(--acc-rgb),.45);transition:transform .25s,border-color .25s}
 .esc-int:hover{transform:translateY(-3px);border-color:rgba(var(--acc-rgb),.6)}
+.esc-hx{display:block;width:100%;max-width:900px;margin:14px auto 0;text-align:left;border:1px solid rgba(245,197,24,.45);border-radius:24px;padding:20px 22px;background:radial-gradient(120% 140% at 100% 0,rgba(245,197,24,.14),transparent 55%),var(--card);box-shadow:0 18px 50px -30px rgba(245,197,24,.5);transition:transform .25s,border-color .25s;cursor:pointer;color:inherit;font:inherit}
+.esc-hx:hover{transform:translateY(-3px);border-color:rgba(245,197,24,.75)}
+.esc-hx .ei-top small{color:#c99a00}
+.esc-hx h3{font-family:var(--f-h);font-size:1.6rem;margin-top:12px}
+.esc-hx .ei-pe .vai{background:rgba(245,197,24,.16);color:#9a7500}
+.esc-hx:hover .ei-pe .vai{background:#f5c518;color:#1a1404}
+.hx-sh ul{margin:0}
+.hx-sh .hx-nota{font-size:.84rem;color:var(--mute);margin-top:8px}
+@media (max-width:600px){.esc-hx{padding:16px}.esc-hx h3{font-size:1.35rem;margin-top:10px}}
 .ei-top{display:flex;align-items:center;gap:12px}
 .esc-av{display:flex;flex:none}
 .esc-av img{width:44px;height:44px;border-radius:50%;object-fit:cover;border:3px solid var(--bg2);box-shadow:0 4px 12px rgba(var(--ink-rgb),.12)}
@@ -447,6 +456,12 @@ body.com-troca .footer{padding-bottom:96px}
     <h3>Integral</h3>
     <span class="ei-sub">Corrida com o treinador Gabriel e força com o treinador Orlando, num plano só.</span>
     <span class="ei-pe"><span class="de">a partir de <b>R$ 350</b>/mês <span class="ei-an">no plano anual</span></span><span class="vai">Ver plano →</span></span>
+  </button>
+  <button class="esc-hx reveal" data-hyrox>
+    <span class="ei-top"><span class="esc-av"><img src="/img/treinadores/gabriel-avatar-nexos.jpg" alt="" width="52" height="52"><img src="/img/treinadores/orlando-avatar-nexos.jpg" alt="" width="52" height="52"></span><small>PARA QUEM VAI CORRER UMA PROVA HYROX</small></span>
+    <h3>Hyrox</h3>
+    <span class="ei-sub">Corrida, força e as 8 estações preparadas para a sua prova, com os dois treinadores e uma seção própria no aplicativo.</span>
+    <span class="ei-pe"><span class="de"><b>R$ 400</b>/mês</span><span class="vai">Ver plano →</span></span>
   </button>
   <div class="pl-trust reveal">
     <div class="tr-i"><span class="tr-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><span><b>A partir de R$ 162/mês</b><small>no plano anual</small></span></div>
@@ -931,6 +946,22 @@ body.com-troca .footer{padding-bottom:96px}
     abrirFolha();
   }
   // a janela entra no histórico: o botão voltar do celular (ou a seta Voltar) fecha a janela e não sai da página
+  // plano Hyrox: preço único, tudo do Integral e a preparação para a prova
+  function abrirHyrox() {
+    aberto = null;
+    var G = [
+      ['PREPARAÇÃO PARA A PROVA', ['Treino de corrida feito para a sua prova Hyrox, com o treinador Gabriel', 'Treino de força e das 8 estações, com o treinador Orlando', 'Ciclo de preparação até o dia da prova, com treinos específicos da modalidade', 'Simulados ao longo da preparação, com o tempo de cada parte', 'Estratégia de prova com os treinadores']],
+      ['SEÇÃO HYROX NO APLICATIVO', ['Contagem regressiva para a sua prova', 'Plano de prova com o tempo de cada corrida e de cada estação, a partir da sua meta', 'Guia das 8 estações com os pesos da sua categoria', 'Simulado enviado ao relógio Garmin: os tempos de cada parte chegam sozinhos ao aplicativo', 'Comparação entre simulados e o ponto em que vale focar agora']],
+      ['TUDO DO PLANO INTEGRAL', ['Avaliação inicial, teste e reteste a cada ciclo', 'Avaliação física e reavaliação a cada 8 semanas', 'Análise de cada corrida pelo treinador', 'Análise biomecânica da corrida por vídeo, a cada 2 meses', '2 videochamadas por mês', 'Treinos de força com vídeo de cada exercício e registro das cargas', 'Alongamento e mobilidade com os vídeos da equipe', 'Aplicativo Nexos completo, com relógio conectado']]
+    ];
+    var h = G.map(function (g) { return '<p class="sh-g">' + g[0] + '</p><ul>' + g[1].map(function (t) { return '<li><i class="s"></i>' + t + '</li>'; }).join('') + '</ul>'; }).join('');
+    $('#sh-corpo').innerHTML = '<span class="pl-nm">Hyrox</span><h2 id="sh-t">Tudo sobre o plano</h2><p class="pl-ds">Para quem vai correr uma prova Hyrox. Corrida com o treinador Gabriel, força e estações com o treinador Orlando, tudo pensado para o dia da prova.</p>' +
+      '<div class="pl-pr"><small>R$</small><b>400</b><i>/mês</i></div>' +
+      '<div class="sh-sec hx-sh"><b>Tudo que está incluído</b>' + h + '<p class="hx-nota">Os tempos automáticos dos simulados dependem de um relógio Garmin. Com outros relógios ou sem relógio, você registra os tempos no aplicativo.</p></div>';
+    var msg = 'Olá! Quero saber mais sobre o plano Hyrox da Nexos (R$ 400/mês).';
+    $('#sh-pe').innerHTML = '<span>Hyrox<b style="white-space:nowrap">R$ 400/mês</b></span><a class="btn" target="_blank" rel="noopener" href="https://wa.me/' + WHATS + '?text=' + encodeURIComponent(msg) + '">Quero este plano</a>';
+    abrirFolha();
+  }
   function abrirFolha() {
     if (!$('#sh').hidden) return;
     $('#sh').hidden = false; document.body.style.overflow = 'hidden'; $('#sh-corpo').scrollTop = 0; barra();
@@ -997,6 +1028,7 @@ body.com-troca .footer{padding-bottom:96px}
       fechar();
       return setTimeout(function () { mostrar(px.dataset.pixv, px.dataset.pixir); }, 120);
     }
+    if (e.target.closest('[data-hyrox]')) return abrirHyrox();
     var ab = e.target.closest('[data-abrir]');
     if (ab) return abrir(ab.dataset.abrir);
     if (e.target.closest('[data-app-tudo]')) return appTudo();
