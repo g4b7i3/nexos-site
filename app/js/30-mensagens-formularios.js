@@ -301,7 +301,6 @@ const bindDesemp = (f) => {
 };
 const nivVdot = (v) => (v < 37 ? 'ini' : v < 46 ? 'int' : v < 57 ? 'ava' : 'pro');
 const NIV_ORD = ['ini', 'int', 'ava', 'pro'];
-const minNiv = (a, b) => NIV_ORD[Math.min(NIV_ORD.indexOf(a), NIV_ORD.indexOf(b))];
 // análise do desempenho informado e sugestão de ciclo da biblioteca
 function analisarDesemp(ds) {
   if (!ds) return null;

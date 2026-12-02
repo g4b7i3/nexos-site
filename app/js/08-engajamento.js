@@ -582,7 +582,6 @@ const SELO_SVG = (g, on = true, k = '') => {
       : `<g transform="translate(18 22) scale(1.5)" fill="none" stroke="${on ? '#fff' : 'currentColor'}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONE_M[g] || ICONE_M.nexos}"/></g>`
   }</svg>`;
 };
-const MEDALHA_SVG = (cor, on = true, g = 'corrida') => SELO_SVG(g, on);
 async function viewMedalhas() {
   loading();
   const h = await historicoAluno(S.user.id);

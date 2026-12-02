@@ -879,7 +879,6 @@ async function alunoHoje() {
     )
     .sort((a, b) => (a.data < b.data ? 1 : -1))[0];
   corrSem.splice(0, corrSem.length, ...corrSem.filter((c) => isoDia(c.data) >= isoDia(inicioSemana())));
-  const corrHoje = corrSem.filter((c) => isoDia(c.data) === hoje);
   const perfC = perfilCorrida(S.me);
   dockAluno();
   const ativos = treinos.filter((t) => t.ativo);
@@ -975,7 +974,6 @@ async function alunoHoje() {
   })();
   const seq = semanasSeguidas([...sessoes.map((x) => x.iniciado_em), ...histDatas]);
   const kmSem = corrSem.reduce((a, c) => a + (+c.distancia_m || 0), 0) / 1000;
-  const nTreinosSem = ativSem.filter((x) => isoDia(x.iniciado_em) >= isoDia(inicioSemana())).length;
   const kmMes = corrMes.reduce((a, c) => a + (+c.distancia_m || 0), 0) / 1000;
   const nTreinosMes = sessoes.filter((x) => isoDia(x.iniciado_em) >= iniMes).length;
   const minTreinoHoje =

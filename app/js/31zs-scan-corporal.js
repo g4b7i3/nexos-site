@@ -473,8 +473,6 @@ const SC_EXPLICA = {
   joelhoLado:
     'Visto de lado, em pé. Estendido demais (para trás) sobrecarrega a parte de trás do joelho; dobrado pode indicar encurtamento.',
 };
-const SC_NIVEL_TXT = { ok: 'Dentro do comum', atencao: 'Atenção', fora: 'Fora do comum', info: 'Informativo' };
-const SC_COR = { ok: '#22c55e', atencao: '#f59e0b', fora: '#ef4444', info: '#46d6ff' };
 const scFmt = (k, v) => {
   if (v == null || !isFinite(v)) return '–';
   const a = f1(Math.abs(v), 1) + SC_REF[k].un;

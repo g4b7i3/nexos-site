@@ -16,7 +16,6 @@ const repsNum = (r) => {
   const m = /\d+/.exec(String(r || ''));
   return m ? Math.min(100, +m[0]) : null;
 };
-const pctTxt = (v) => (v == null || !isFinite(v) ? '' : `${v > 0 ? '+' : ''}${Math.round(v)}%`);
 const varPct = (a, b) => (b ? ((a - b) / b) * 100 : null);
 const labDelta = (v, bomSobe = true, txt) =>
   v == null || !isFinite(v) || Math.abs(v) < 0.5

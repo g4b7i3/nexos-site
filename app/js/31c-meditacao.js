@@ -600,8 +600,6 @@ function meditResumo() {
     sessoes: new Set(h.map((x) => x.k || x.d)).size,
   };
 }
-// compatível com o atalho antigo: minutos dos últimos 7 dias
-const meditMinSemana = () => meditResumo().min7;
 
 /* ---------- sons (Web Audio), compostos para a Nexos e gerados no aparelho ----------
    Respiração: acorde quente que se abre ao inspirar (Ré maior) e se fecha ao soltar (Si menor), com um sino suave

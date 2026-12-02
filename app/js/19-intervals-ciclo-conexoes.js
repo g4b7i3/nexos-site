@@ -287,7 +287,6 @@ const CIC_FLUXO = [
 ];
 const CIC_ROSA = '#e85d75';
 const nomeSint = (k) => ([...CIC_SINT, ...CIC_CUID].find((x) => x[0] === k) || [, k])[1];
-const nomeHumor = (k) => (CIC_HUMOR.find((x) => x[0] === k) || [, k])[1];
 const nomeFluxo = (k) => (CIC_FLUXO.find((x) => x[0] === k) || [, k])[1];
 const gotasSVG = (n, cor = 'currentColor') =>
   `<span class="gotas">${Array.from({ length: 3 }, (_, i) => `<svg viewBox="0 0 24 24" width="13" height="13" style="opacity:${i < n ? 1 : 0.25}"><path fill="${cor}" d="M12 2.5S5.5 10 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10 12 2.5 12 2.5z"/></svg>`).join('')}</span>`;
