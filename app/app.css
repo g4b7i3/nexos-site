@@ -5783,3 +5783,23 @@ a.opcao{text-decoration:none}.gps-onde .btn{justify-content:center;gap:6px}.gps-
 .mm-acoes{display:flex;flex-direction:column;gap:4px}
 .mm-acoes [data-mv="-1"] svg{transform:rotate(90deg)}
 .mm-acoes [data-mv="1"] svg{transform:rotate(-90deg)}
+.mm-editar{flex:none;font-size:.78rem;font-weight:800;color:var(--acc);padding:6px 10px;border-radius:999px;background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.mm-alca{flex:none;align-self:stretch;display:grid;place-items:center;width:22px;margin:-6px 0;color:var(--mute);font-weight:900;letter-spacing:-2px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.mm-item .exfig.thumb{flex:none;width:56px;height:56px;border-radius:12px}
+.mm-item.arrastando{position:relative;z-index:5;box-shadow:0 18px 30px -12px rgba(0,0,0,.35);opacity:.96}
+.mm-seg{grid-template-columns:1fr 1fr 1fr}
+.mv-lista{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto}
+.mv-it{display:flex;align-items:center;gap:10px;padding:8px;border-radius:14px;border:1px solid var(--line);background:var(--s1);cursor:pointer}
+.mv-it input{display:none}
+.mv-it .exfig.thumb{flex:none;width:52px;height:52px;border-radius:10px}
+.mv-it.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--s1))}
+.mv-n{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.8rem;border:2px solid var(--line)}
+.mv-it.on .mv-n{background:var(--acc);border-color:var(--acc);color:var(--on-acc,#fff)}
+.mv-pe{position:sticky;bottom:0;padding-top:10px;background:linear-gradient(transparent,var(--bg) 30%)}
+.mm-top{display:flex;align-items:center;gap:10px}
+.mm-top b{display:block;line-height:1.25}
+.mm-top .tag,.mm-top .tiny{display:inline-block;margin-top:3px}
+.mm-item .mm-dose{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;margin-top:10px;padding-left:32px}
+.mm-item .mm-dose select.input{flex:1 1 auto;min-width:0;width:auto}
+.mm-item .mm-dose input.input{flex:0 0 64px;width:64px;text-align:center}
+.mm-lado{flex:none;display:flex;align-items:center;gap:4px;font-size:.82rem;white-space:nowrap}
