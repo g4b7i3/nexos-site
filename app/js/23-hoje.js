@@ -810,6 +810,7 @@ async function staffHoje() {
     <div class="top"><div class="top-brand"><img src="${LOGO.s()}" alt=""><span class="eyebrow">${esc(S.org.nome)}</span></div><div class="top-acoes">${sinoHTML()}<a class="top-foto" href="#/perfil" aria-label="Meu perfil" title="Meu perfil">${fotoHTML(S.me)}</a></div></div>
     ${demoFaixaHTML()}<h1 class="h1">${saud}, ${esc(firstName(S.me.nome))}</h1>
     <p class="muted" id="al-cont" style="margin-top:6px">${alMeus.length ? `${alMeus.length} aluno${alMeus.length > 1 ? 's seus pedem' : ' seu pede'} atenção hoje.` : 'Seus alunos estão em dia.'}</p><div id="agenda-hoje" style="margin-top:12px"></div><div id="ct-hoje"></div>
+    <div id="tarefas-hoje"></div>
     <div id="cic-term"></div>
     <div id="testes-eq"></div>
     <div id="energia-eq"></div>
@@ -902,6 +903,7 @@ async function staffHoje() {
     </div>
     <div id="agenda-equipe"></div>`;
   encaixarNumeros($app);
+  tarefasHoje(document.getElementById('tarefas-hoje')).catch(() => {});
   ajusteDiaEquipe(document.getElementById('aj-dia'), ativos).catch((e) => console.error(e));
   dadosSugestoes(
     ativos.map((m) => m.user_id),

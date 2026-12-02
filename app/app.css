@@ -5816,3 +5816,25 @@ body.mv-aberta{overflow:hidden}
 .mv-pe{flex:none;padding:10px 0 max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
 .ma-it{width:100%;text-align:left;min-height:72px;font:inherit;color:inherit}
 .ma-it .av{flex:none;width:48px;height:48px}
+/* tarefas da equipe */
+.tar-hoje{display:flex;align-items:center;gap:12px;margin-top:12px;color:inherit;text-decoration:none}
+.tar-hoje-ic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc)}
+.tar-hoje-ic svg,.tar-hoje + * svg{width:22px;height:22px}
+.tar-nova{display:flex;flex-direction:column;gap:10px}
+.tar-campos{display:flex;flex-wrap:wrap;gap:8px}
+.tar-campos .input{flex:1 1 140px;min-width:0;width:auto}
+.tar-abas{grid-template-columns:1fr 1fr 1fr}
+.tar-abas button{font-size:.8rem}
+.tar-n{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:99px;font-size:.7rem;font-weight:800;background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.tar-it{display:flex;align-items:center;gap:10px}
+.tar-it b{display:block;line-height:1.3}
+.tar-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.tar-meta:empty{display:none}
+.tar-acoes{flex:none;display:flex;align-items:center;gap:6px}
+.tar-b{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line);background:var(--s1);color:var(--mute);font-size:1.2rem;font-weight:800;cursor:pointer}
+.tar-b svg{width:18px;height:18px}
+.tar-b.ok{border-color:color-mix(in srgb,var(--ok) 50%,var(--line));color:var(--ok)}
+.tar-b.nao{border-color:color-mix(in srgb,var(--err) 40%,var(--line));color:var(--err)}
+.tar-it.feito b{text-decoration:line-through;opacity:.7}
+.tar-it.nao b{opacity:.7}
+.tar-acoes .icon-btn svg{width:16px;height:16px}

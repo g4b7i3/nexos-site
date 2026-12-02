@@ -92,7 +92,7 @@ async function enviarFoto(file, alunoId, extra) {
   return caminho;
 }
 const slotFotoHTML = (v, l, url = '', grade = false) => `<label class="foto-slot ${url ? 'tem' : ''}" data-slot="${v}">
-  <input type="file" accept="image/*" capture="environment" name="f_${v}" hidden>
+  <input type="file" accept="image/*" name="f_${v}" hidden>
   <div class="foto-prev">${url ? `<img src="${esc(url)}" alt="${l}">` : `<span>${I.plus}<b>${l}</b></span>`}${grade ? '<i class="grade"></i>' : ''}</div><em>${l}</em></label>`;
 function bindSlots(root, grade) {
   const files = {};
