@@ -165,7 +165,7 @@ async function carregarFinanceiroBase() {
     sb.from('nx_planos').select('*').eq('org_id', S.org.id).eq('dono', S.user.id).order('valor'), // cada treinador com os próprios planos
     sb
       .from('nx_membros')
-      .select('user_id,nome,ativo,telefone,treinador_id,treinador_forca_id,treinador_corrida_id')
+      .select('user_id,nome,foto_url,ativo,telefone,treinador_id,treinador_forca_id,treinador_corrida_id')
       .eq('org_id', S.org.id)
       .eq('papel', 'aluno')
       .order('nome'),
@@ -449,6 +449,17 @@ async function staffFinanceiro() {
     sb.rpc('nx_fin_resumo_equipe', { p_org: S.org.id, p_comp: st.comp }),
   ]);
   const nome = Object.fromEntries(base.alunos.map((a) => [a.user_id, a]));
+  // nome do plano de cada mensalidade: o da própria cobrança ou, se não tiver, o atual do aluno
+  const planoDaCob = (c) => {
+    const id = c.plano_id || ((nome[c.aluno_id] || {}).financeiro || {}).plano_id;
+    const pl = id && base.planos.find((p) => p.id === id);
+    return pl ? pl.nome : '';
+  };
+  // o plano numa linha própria, acima do vencimento (os nomes dos planos são longos)
+  const subCob = (c, txt) => {
+    const pn = planoDaCob(c);
+    return `${pn ? `<span class="cob-plano">${esc(pn)}</span>` : ''}<span class="small muted">${c.forma === 'parceria' ? 'sem cobrança' : txt}</span>`;
+  };
   const futuro = !mesComCobranca(st.comp);
   const reais = (cobsT || []).filter((c) => c.status !== 'cancelada' && nome[c.aluno_id]);
   const lista = (
@@ -527,8 +538,8 @@ async function staffFinanceiro() {
           const s = statusCob(c);
           const a = nome[c.aluno_id] || {};
           if (c.status === 'prevista')
-            return `<div class="list-item cob prev" data-cob="${c.id}"><div class="av">${esc(initials(a.nome))}</div><div class="grow"><b class="ellip" style="display:block">${esc(a.nome || 'Aluno')}</b><span class="small muted">vence ${fmtData(c.vencimento + 'T12:00:00')}</span>${repasseLinhaHTML(c)}</div><div class="cob-v"><b>${brl(c.valor)}</b><span class="tag">Prevista</span></div></div>`;
-          return `<div class="list-item cob" data-cob="${c.id}"><div class="av">${esc(initials(a.nome))}</div><div class="grow"><b class="ellip" style="display:block">${esc(a.nome || 'Aluno')}</b><span class="small muted">${quandoVence(c)}</span>${repasseLinhaHTML(c)}</div><div class="cob-v"><b>${brl(c.valor)}</b><span class="tag ${s.cls}">${s.l}</span>${c.comprovante_path && s.k !== 'paga' ? '<span class="tag ok comp-tag">comprovante</span>' : ''}</div>${s.k === 'informada' ? `<button class="mini-acao ok" data-conf="${c.id}" aria-label="Confirmar pagamento">${I.check}</button>` : s.k === 'paga' ? '' : `<button class="mini-acao" data-lemb="${c.id}" aria-label="Lembrar aluno">${I.bell}</button>`}</div>`;
+            return `<div class="list-item cob prev" data-cob="${c.id}">${avAluno(a)}<div class="grow"><b class="ellip" style="display:block">${esc(a.nome || 'Aluno')}</b>${subCob(c, `vence ${fmtData(c.vencimento + 'T12:00:00')}`)}${repasseLinhaHTML(c)}</div><div class="cob-v"><b>${brl(c.valor)}</b><span class="tag">Prevista</span></div></div>`;
+          return `<div class="list-item cob" data-cob="${c.id}">${avAluno(a)}<div class="grow"><b class="ellip" style="display:block">${esc(a.nome || 'Aluno')}</b>${subCob(c, quandoVence(c))}${repasseLinhaHTML(c)}</div><div class="cob-v"><b>${brl(c.valor)}</b><span class="tag ${s.cls}">${s.l}</span>${c.comprovante_path && s.k !== 'paga' ? '<span class="tag ok comp-tag">comprovante</span>' : ''}</div>${s.k === 'informada' ? `<button class="mini-acao ok" data-conf="${c.id}" aria-label="Confirmar pagamento">${I.check}</button>` : s.k === 'paga' ? '' : `<button class="mini-acao" data-lemb="${c.id}" aria-label="Lembrar aluno">${I.bell}</button>`}</div>`;
         })
         .join('') ||
       `<div class="empty"><div class="h3">${lista.length ? 'Nada neste filtro' : 'Nenhuma mensalidade neste mês'}</div><p class="small">${lista.length ? '' : base.planos.length ? 'Defina o plano dos alunos para as mensalidades aparecerem aqui.' : 'Comece criando os planos da Nexos.'}</p></div>`
