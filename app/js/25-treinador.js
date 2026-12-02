@@ -1662,6 +1662,13 @@ async function staffTreinoEditor(alunoId, treinoId, modo) {
     d.setDate(d.getDate() + ((S.cache.fsem && S.cache.fsem.off) || 0) * 7);
     return isoDia(d);
   })();
+  // fase da semana vista: mostra em cada exercício como ele fica nesta semana (a fase manda em séries e repetições)
+  const faseEd = ehModelo ? { fase: null } : await faseInfo(alunoId, semanaVista).catch(() => ({ fase: null }));
+  const nestaSemana = (it, ex) => {
+    if (!faseEd.fase || !FASES_F[faseEd.fase]) return null;
+    const p = prescSemana(faseEd.fase, faseEd.k, { ...it, nx_exercicios: ex }, null);
+    return p ? `${p.series} × ${p.reps}` : null;
+  };
   let escopo = null; // 'todas' ou 'semana'
   // treino que o aluno ainda nunca fez (acabou de ser montado): mudança vale para todas as semanas, sem perguntar
   if (!ehModelo && !novo && t.id) {
@@ -1681,6 +1688,7 @@ async function staffTreinoEditor(alunoId, treinoId, modo) {
         <label class="row small" style="gap:10px;cursor:pointer;${ehModelo ? 'display:none' : ''}"><input type="checkbox" id="t-ativo" ${t.ativo ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--acc)"> Treino liberado para o aluno</label>
       </div>
       <div class="section"><div class="section-h"><h2 class="h2">Exercícios (${t.itens.length})</h2>${t.itens.length ? `<button class="link-btn small" id="exp-todos">${t.itens.every((x) => x._aberto) ? 'Recolher todos' : 'Expandir todos'}</button>` : slashes}</div>
+        ${faseEd.fase && FASES_F[faseEd.fase] ? `<p class="ex-fase-aviso" style="--fc:${FASES_F[faseEd.fase].cor}">Semana de <b>${FASES_F[faseEd.fase].n.toLowerCase()}</b>${faseEd.n > 1 ? ` (${faseEd.k} de ${faseEd.n})` : ''}: séries e repetições dos exercícios com peso seguem a fase. Veja “Nesta semana” em cada um. O que está escrito vale nas semanas sem fase.</p>` : ''}
         <div class="ex-lista" id="itens">${
           t.itens
             .map((it, i) => {
@@ -1713,7 +1721,7 @@ async function staffTreinoEditor(alunoId, treinoId, modo) {
                 .map(esc)
                 .join(' · ');
               if (!it._aberto)
-                return `${cabG}<div class="ex-li${cls}" data-i="${i}"><button type="button" class="ex-li-h" data-tg><span class="mono ex-n">${String(i + 1).padStart(2, '0')}</span>${tag}${exFig(ex, 'thumb')}<span class="grow ex-li-t"><b>${esc(ex.nome)}</b><small>${[resumo, extraRes].filter(Boolean).join(' · ') || 'toque para definir séries e carga'}</small></span><span class="ex-chev">${I.chev}</span></button></div>`;
+                return `${cabG}<div class="ex-li${cls}" data-i="${i}"><button type="button" class="ex-li-h" data-tg><span class="mono ex-n">${String(i + 1).padStart(2, '0')}</span>${tag}${exFig(ex, 'thumb')}<span class="grow ex-li-t"><b>${esc(ex.nome)}</b><small>${[resumo, extraRes].filter(Boolean).join(' · ') || 'toque para definir séries e carga'}</small>${nestaSemana(it, ex) ? `<small class="ex-semana" style="--fc:${FASES_F[faseEd.fase].cor}">Nesta semana: <b>${esc(nestaSemana(it, ex))}</b></small>` : ''}</span><span class="ex-chev">${I.chev}</span></button></div>`;
               const tempo = ehTempo(it);
               const ultimo = i === t.itens.length - 1;
               const opc = `<div class="ex-opc">

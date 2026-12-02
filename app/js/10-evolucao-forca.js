@@ -494,6 +494,27 @@ const alvoDaFase = (fase, it, psr) => {
   return { reps: ns.length ? Math.round(ns.reduce((a, b) => a + b, 0) / ns.length) : 10, rir: 2 };
 };
 const cargaDoAlvo = (rm, a) => (a.pct ? rm * a.pct : (rm / (1 + (a.reps + a.rir) / 30)) * (a.fator || 1));
+// alvo de hoje para um exercício: o da fase da semana (já calculado em it._presc) ou o das repetições do treino
+function alvoHoje(it, fase, psr) {
+  const pr = it && it._presc;
+  if (pr && !pr.rapido) return { reps: pr.alvo, rir: Math.min(3, pr.rir), fator: pr.leve ? 0.9 : 1 };
+  return alvoDaFase(fase, it, psr);
+}
+/** enquanto o aluno treina: pela carga, repetições feitas e quantas sobravam, a carga ideal para o alvo na próxima
+   série. null quando falta algum dado ou a fase é de velocidade (potência) */
+function ajusteAoVivo(kg, feitas, rir, alvo) {
+  if (!(kg > 0) || !(feitas > 0) || rir == null || !alvo || !alvo.reps) return null;
+  const p = passoCarga(kg);
+  const rm = rmEstimado(kg, feitas, rir);
+  let ideal;
+  if (rm) ideal = Math.max(p, arred(cargaDoAlvo(rm, alvo), p));
+  else {
+    const margem = feitas + rir - (alvo.reps + alvo.rir);
+    ideal = margem >= 3 ? arred(kg + Math.max(p, kg * 0.05), p) : margem <= -3 ? Math.max(p, arred(kg - p, p)) : kg;
+  }
+  if (Math.abs(ideal - kg) < p) return { kg, igual: true };
+  return { kg: ideal, sobe: ideal > kg };
+}
 /** sugestão: pelo RM estimado e pela fase; sem RM, usa a última carga, o esforço e a dor do último treino */
 /** recuperação baixa (PSR 4 ou menos): carga do dia ~10% mais leve (15% com 2 ou menos).
    Na fase flexível e no deload a carga já vem mais leve, então não reduz de novo. */
@@ -519,8 +540,7 @@ function sugerirCargaBase(prev, presc, fase, it, psr) {
   const last = prev && prev.carga_kg != null ? +prev.carga_kg : null;
   const novaPresc = presc != null && (last == null || presc > last);
   if (rm && !novaPresc) {
-    const pr = it && it._presc;
-    const a = pr && !pr.rapido && !pr.leve ? { reps: pr.alvo, rir: Math.min(3, pr.rir) } : alvoDaFase(fase, it, psr);
+    const a = alvoHoje(it, fase, psr);
     const bruto = cargaDoAlvo(rm, a);
     const kg = Math.max(passoCarga(bruto), arred(bruto, passoCarga(bruto)));
     const s = (prev && prev.sessao) || {};
@@ -540,6 +560,22 @@ function sugerirCargaBase(prev, presc, fase, it, psr) {
   if (presc != null && presc > last) return { kg: presc, motivo: 'nova carga definida pelo treinador' };
   if (s.dor) return { kg: last, motivo: 'você relatou dor no último treino: mantenha' };
   if (s.esforco != null && s.esforco >= 9) return { kg: last, motivo: 'último treino foi muito intenso: mantenha' };
+  // dupla progressão: o que fez da última vez contra o alvo de hoje (passou do alvo, sobe; ficou bem abaixo, desce)
+  const alvo = alvoHoje(it, fase, psr);
+  const feitas = +prev.reps_feitas > 0 ? +prev.reps_feitas : null;
+  if (feitas && alvo && alvo.reps && prev.feito !== false) {
+    const p = passoCarga(last);
+    const sobra = prev.rir != null ? +prev.rir : alvo.rir;
+    const margem = feitas + sobra - (alvo.reps + alvo.rir);
+    if (margem >= 2)
+      return { kg: arred(last + Math.max(p, last * 0.05), p), motivo: `da última vez fez ${feitas} com folga: suba` };
+    if (margem <= -3 && last - p > 0)
+      return {
+        kg: arred(last - p, p),
+        motivo: `da última vez ficou abaixo de ${alvo.reps} repetições: um pouco mais leve`,
+      };
+    return { kg: last, motivo: `mantenha e busque ${alvo.reps} repetições, sobrando ${alvo.rir}` };
+  }
   if (s.esforco != null && s.esforco <= 7 && prev.feito !== false) {
     const p = passoCarga(last);
     return { kg: arred(last + Math.max(p, last * 0.05), p), motivo: 'você treinou com folga: tente subir' };
@@ -698,6 +734,25 @@ async function viewExecucao(treinoId, preview) {
     sug[it.id] = sugerirCarga(prevs[it.exercicio_id], numCarga(it.carga), fase, it, st.psr);
   });
 
+  // depois da série: carga, repetições feitas e quantas sobravam viram a carga certa para o alvo na próxima série
+  const ajusteTxt = (it) => {
+    const aj = ajusteAoVivo(
+      numCarga(st.cargas[it.id]),
+      +st.repsf[it.id] || 0,
+      st.rir[it.id],
+      alvoHoje(it, fase, st.psr),
+    );
+    if (!aj) return '';
+    const a = alvoHoje(it, fase, st.psr);
+    return aj.igual
+      ? `<b>Carga certa</b> para ${a.reps} repetições sobrando ${a.rir}: mantenha.`
+      : `Para ${a.reps} repetições sobrando ${a.rir}, use <b>${fmtKg(aj.kg)}</b> na próxima série${aj.sobe ? ' (pode subir)' : ' (um pouco mais leve)'}.`;
+  };
+  const pintaAjuste = (id) => {
+    const it = itens.find((x) => String(x.id) === String(id));
+    const el = $app.querySelector(`[data-ajv="${id}"]`);
+    if (it && el) el.innerHTML = ajusteTxt(it);
+  };
   const cargaHTML = (it) => {
     const prev = prevs[it.exercicio_id];
     const sg = (sug[it.id] = sugerirCarga(prev, numCarga(it.carga), fase, it, st.psr));
@@ -710,8 +765,8 @@ async function viewExecucao(treinoId, preview) {
     const comCarga = !semCarga(it);
     // depois da carga: quantas repetições fez e quantas ainda conseguiria (é isso que ajusta as próximas cargas)
     const rirH = comCarga
-      ? `<div class="rir-box"><label class="load-in reps-in"><span>Repetições na última série</span><input data-mask="num" data-max="2" inputmode="numeric" data-repsf="${it.id}" value="${esc(st.repsf[it.id] ?? '')}" placeholder="ex. 8" ${preview ? 'disabled' : ''}></label>
-        <div class="rir-q"><span>Quantas ainda conseguiria fazer?</span><div class="rir-ch" role="group" aria-label="Repetições que sobravam">${[0, 1, 2, 3, 4].map((n) => `<button type="button" data-rir="${it.id}" data-v="${n}" class="${st.rir[it.id] === n ? 'on' : ''}" ${preview ? 'disabled' : ''}>${n === 4 ? '4+' : n}</button>`).join('')}</div><small>0 = não conseguiria mais nenhuma</small></div></div>`
+      ? `<div class="rir-box" data-rirbox="${it.id}"><label class="load-in reps-in"><span>Repetições na última série</span><input data-mask="num" data-max="2" inputmode="numeric" data-repsf="${it.id}" value="${esc(st.repsf[it.id] ?? '')}" placeholder="ex. 8" ${preview ? 'disabled' : ''}></label>
+        <div class="rir-q"><span>Quantas ainda conseguiria fazer?</span><div class="rir-ch" role="group" aria-label="Repetições que sobravam">${[0, 1, 2, 3, 4].map((n) => `<button type="button" data-rir="${it.id}" data-v="${n}" class="${st.rir[it.id] === n ? 'on' : ''}" ${preview ? 'disabled' : ''}>${n === 4 ? '4+' : n}</button>`).join('')}</div><small>0 = não conseguiria mais nenhuma</small></div><p class="ajv" data-ajv="${it.id}">${ajusteTxt(it)}</p></div>`
       : '';
     const primeira = comCarga && !prev && !sg && !numCarga(it.carga);
     const calib = primeira
@@ -857,6 +912,7 @@ async function viewExecucao(treinoId, preview) {
     if (rp && !preview) {
       st.repsf[rp.dataset.repsf] = rp.value;
       store.set(key, st);
+      pintaAjuste(rp.dataset.repsf);
       return;
     }
     const inp = e.target.closest('[data-carga]');
@@ -864,6 +920,7 @@ async function viewExecucao(treinoId, preview) {
     st.cargas[inp.dataset.carga] = inp.value;
     delete st.pre[inp.dataset.carga];
     store.set(key, st);
+    pintaAjuste(inp.dataset.carga);
   };
   $app.onclick = (e) => {
     const card = e.target.closest('[data-item]');
@@ -891,6 +948,7 @@ async function viewExecucao(treinoId, preview) {
       rirB.parentElement
         .querySelectorAll('[data-rir]')
         .forEach((x) => x.classList.toggle('on', +x.dataset.v === st.rir[id]));
+      pintaAjuste(id);
       return;
     }
     const restB = e.target.closest('[data-rest]');

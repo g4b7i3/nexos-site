@@ -5928,3 +5928,11 @@ body.mv-aberta{overflow:hidden}
 /* celular: nenhum cartão da planilha passa da largura da tela */
 .cal-dia,.cal-dia-c,.cal-dia-h{min-width:0}
 .cal-dia:has(.forca-tag) .cal-vazio{display:none}
+/* treino do aluno: carga certa para a próxima série */
+.ajv{margin:10px 0 0;font-size:.82rem;line-height:1.4;color:var(--mute,#6b7a90)}
+.ajv:empty{display:none}
+.ajv b{color:var(--acc,#6d4aff)}
+/* editor de treino: como cada exercício fica na semana com fase */
+.ex-li-t .ex-semana{display:block;margin-top:2px;color:var(--fc,var(--acc));font-weight:700}
+.ex-li-t .ex-semana b{font-weight:800}
+.ex-fase-aviso{margin:8px 0 10px;padding:10px 12px;border-radius:12px;font-size:.82rem;line-height:1.4;border-left:4px solid var(--fc,var(--acc));background:color-mix(in srgb,var(--fc,#6d4aff) 9%,transparent)}
