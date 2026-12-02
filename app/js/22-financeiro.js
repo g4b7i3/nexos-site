@@ -535,6 +535,7 @@ async function staffFinanceiro() {
     }</div>
     ${repassesRecebidosHTML(repasses)}
     ${transparenciaEquipeHTML(equipe, st.comp)}`;
+  requestAnimationFrame(() => encaixarNumeros($app));
   $app.querySelectorAll('[data-repassei]').forEach(
     (b) =>
       (b.onclick = async () => {

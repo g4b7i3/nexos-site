@@ -645,7 +645,8 @@ body.arrastando #dock{display:none}
 .mes-nav{display:flex;align-items:center;justify-content:center;gap:14px;margin:16px 0 4px}
 .mes-nav b{font-family:var(--f-h);font-size:1.02rem;text-transform:capitalize;min-width:170px;text-align:center}
 .fin-tot{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
-.fin-tot div{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.fin-tot div{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.fin-tot > div > b{display:block;white-space:nowrap;overflow:hidden;max-width:100%}
 .fin-tot span{font-size:.76rem;color:var(--mute);font-weight:700}
 .fin-tot b{font-family:var(--f-h);font-size:1.15rem}
 .fin-tot .ok b{color:var(--ok)} .fin-tot .err b{color:var(--err)}

@@ -1655,6 +1655,18 @@ function encaixarNumeros(raiz = document) {
       b.style.fontSize = Math.max(10, Math.floor((f * w * 0.97) / b.scrollWidth)) + 'px';
     });
   });
+  // quadros do Financeiro: a letra do valor diminui até caber; na mesma fileira, todos ficam do mesmo tamanho
+  raiz.querySelectorAll('.fin-tot').forEach((g) => {
+    const bs = [...g.querySelectorAll(':scope > div > b')];
+    bs.forEach((b) => (b.style.fontSize = ''));
+    let menor = Infinity;
+    bs.forEach((b) => {
+      const w = b.clientWidth,
+        f = parseFloat(getComputedStyle(b).fontSize);
+      menor = Math.min(menor, w && b.scrollWidth > w ? Math.max(10, Math.floor((f * w * 0.97) / b.scrollWidth)) : f);
+    });
+    if (menor !== Infinity) bs.forEach((b) => (b.style.fontSize = menor + 'px'));
+  });
 }
 window.addEventListener('resize', () => encaixarNumeros());
 
