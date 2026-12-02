@@ -409,6 +409,12 @@ function detalhePrevista(c, aluno) {
 }
 
 /* transparência entre os treinadores: só os totais do mês de cada um, sem nomes de alunos */
+const alunosEqTxt = (t) => {
+  const pg = t.pagantes != null ? +t.pagantes : +t.alunos,
+    pc = +t.parcerias || 0;
+  const q = (n, um, v) => `${n} ${n === 1 ? um : v}`;
+  return [q(pg, 'pagante', 'pagantes'), pc ? q(pc, 'parceria', 'parcerias') : ''].filter(Boolean).join(' · ');
+};
 function transparenciaEquipeHTML(equipe, comp) {
   const ts = (equipe || []).filter((t) => t && t.nome);
   if (ts.length < 2) return '';
@@ -417,7 +423,7 @@ function transparenciaEquipeHTML(equipe, comp) {
     `<div class="fin-tot mini"><div class="ok"><span>Recebido</span><b>${brl(+t.recebido)}</b></div><div><span>A receber</span><b>${brl(+t.a_receber)}</b></div><div class="${+t.atrasado ? 'err' : ''}"><span>Atrasado</span><b>${brl(+t.atrasado)}</b></div></div>
     <div class="row between fin-eq-tot"><span class="small muted">Total no mês</span><b>${brl(totalDe(t))}</b></div>`;
   const linha = (t) =>
-    `<div class="fin-eq-l"><div class="row between"><b>${esc(t.treinador_id === S.user.id ? 'Você' : t.nome.split(' ')[0])}</b><span class="small muted">${t.alunos} aluno${t.alunos === 1 ? '' : 's'} com mensalidade</span></div>${blocos(t)}</div>`;
+    `<div class="fin-eq-l"><div class="row between"><b>${esc(t.treinador_id === S.user.id ? 'Você' : t.nome.split(' ')[0])}</b><span class="small muted">${alunosEqTxt(t)}</span></div>${blocos(t)}</div>`;
   const soma = ts.reduce(
     (a, t) => ({
       recebido: a.recebido + +t.recebido,
