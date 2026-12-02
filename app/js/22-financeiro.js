@@ -230,10 +230,13 @@ function cobrancaDoMes(a, comp, base) {
     repasse_valor: rep ? rep.valor : null,
   };
 }
-/* Repasse (acordo da equipe, dez/2026): no plano que junta corrida e força, pago no anual, com a força de outro
-   treinador, a mensalidade é dividida meio a meio. O responsável recebe tudo do aluno e repassa a metade. */
+/* Repasse (acordo da equipe, dez/2026), com a força de outro treinador. O responsável recebe tudo do aluno e repassa:
+   - Integral anual: metade da mensalidade;
+   - Integral mensal, trimestral e semestral: 46% (a parte da força no preço dos planos separados);
+   - planos contratados separados: o valor da força, combinado na ficha (repasse_valor). */
 const planoCorridaForca = (pl) =>
   /integral/i.test(pl.nome || '') || (/corrida/i.test(pl.nome || '') && /for[cç]a/i.test(pl.nome || ''));
+const REPASSE_INTEGRAL = { anual: 0.5, outros: 0.46 };
 function repasseDo(a, pl, fz, valor) {
   const resp = a.treinador_id || S.user.id,
     forca = a.treinador_forca_id;
@@ -241,8 +244,9 @@ function repasseDo(a, pl, fz, valor) {
   // valor combinado só para este aluno (ex.: mensal de corrida + força, a força inteira vai para o treinador de força)
   if (fz.repasse_valor != null && fz.repasse_valor !== '')
     return { para: forca, valor: Math.min(valor, +fz.repasse_valor) };
-  if (+fz.compromisso !== 12 || !planoCorridaForca(pl)) return null;
-  return { para: forca, valor: Math.round(valor * 50) / 100 };
+  if (!/integral/i.test(pl.nome || '')) return null;
+  const parte = +fz.compromisso === 12 ? REPASSE_INTEGRAL.anual : REPASSE_INTEGRAL.outros;
+  return { para: forca, valor: +fz.compromisso === 12 ? Math.round(valor * 50) / 100 : Math.round(valor * parte) };
 }
 const liquidoDe = (c) => +c.valor - (c.repasse_para ? +c.repasse_valor || 0 : 0);
 const nomeEquipe = (id) => {
@@ -442,7 +446,7 @@ async function staffFinanceiro() {
     <div class="mes-nav"><button class="icon-btn sm" id="m-a" aria-label="Mês anterior">${I.back}</button><b>${nomeMes(st.comp)}</b><button class="icon-btn sm" id="m-p" aria-label="Próximo mês" style="transform:scaleX(-1)">${I.back}</button></div>
     ${futuro ? `<p class="small muted fin-prev">Mês à frente: as mensalidades aparecem como <b>previstas</b>, pelo plano de cada aluno. A cobrança de verdade é criada um mês antes e segue todo mês até você encerrar.</p>` : ''}
     <div class="fin-tot"><div class="ok"><span>Recebido</span><b>${brl(tot.pago)}</b></div><div><span>${futuro ? 'Previsto' : 'A receber'}</span><b>${brl(tot.aberto)}</b></div><div class="${tot.atraso ? 'err' : ''}"><span>Atrasado</span><b>${brl(tot.atraso)}</b></div></div>
-    ${aRepassar.map((c) => `<div class="aviso-linha repasse"><span>${I.money}<span><b>Repassar ${brl(+c.repasse_valor)} a ${esc(nomeEquipe(c.repasse_para))}</b>: metade da mensalidade de ${esc(nomeMes(c.competencia).split(' ')[0])} de ${esc(firstName((nome[c.aluno_id] || {}).nome || 'aluno'))}.</span></span><button class="btn sm" data-repassei="${c.id}">Repassei</button></div>`).join('')}
+    ${aRepassar.map((c) => `<div class="aviso-linha repasse"><span>${I.money}<span><b>Repassar ${brl(+c.repasse_valor)} a ${esc(nomeEquipe(c.repasse_para))}</b>: parte da força na mensalidade de ${esc(nomeMes(c.competencia).split(' ')[0])} de ${esc(firstName((nome[c.aluno_id] || {}).nome || 'aluno'))}.</span></span><button class="btn sm" data-repassei="${c.id}">Repassei</button></div>`).join('')}
     ${!pix.chave ? `<button class="aviso-linha" id="cfg-pix">${I.bell}<span><b>Cadastre a sua chave Pix</b> para os seus alunos pagarem pelo app.</span>${I.chev}</button>` : ''}
     ${
       !base.planos.length
@@ -943,7 +947,7 @@ async function planoDoAlunoHTML(m) {
         .join('')}</select></label>
       ${
         m.treinador_forca_id && m.treinador_forca_id !== (m.treinador_id || S.user.id)
-          ? `<label class="field"><span>Repasse ao treinador de força, por mês</span><input class="input" name="repasse" data-mask="dec" data-int="5" inputmode="decimal" value="${fz.repasse_valor != null && fz.repasse_valor !== '' ? String(fz.repasse_valor).replace('.', ',') : ''}" placeholder="${+fz.compromisso === 12 ? 'metade da mensalidade' : 'sem repasse'}"></label>`
+          ? `<label class="field"><span>Repasse ao treinador de força, por mês</span><input class="input" name="repasse" data-mask="dec" data-int="5" inputmode="decimal" value="${fz.repasse_valor != null && fz.repasse_valor !== '' ? String(fz.repasse_valor).replace('.', ',') : ''}" placeholder="automático no Integral (anual 50%, outros 46%)"></label>`
           : ''
       }
       ${adesaoStaffHTML(fz, adesao)}
@@ -1641,9 +1645,9 @@ async function viewPagamentos(abrir) {
 function repasseLinhaHTML(c) {
   if (!c.repasse_para || !(+c.repasse_valor > 0)) return '';
   const quem = esc(nomeEquipe(c.repasse_para));
-  return `<span class="small cob-rep">${c.repassado_em ? `Metade repassada a ${quem} em ${fmtData(c.repassado_em)}` : `Metade (${brl(+c.repasse_valor)}) é de ${quem}: repassar`}</span>`;
+  return `<span class="small cob-rep">${c.repassado_em ? `${brl(+c.repasse_valor)} repassados a ${quem} em ${fmtData(c.repassado_em)}` : `${brl(+c.repasse_valor)} são de ${quem}: repassar`}</span>`;
 }
-/** treinador de força: a metade que vem dos alunos de outro responsável */
+/** treinador de força: a parte que vem dos alunos de outro responsável */
 function repassesRecebidosHTML(l) {
   if (!l.length) return '';
   return `<div class="card fin-rep"><p class="eyebrow">Repasses a receber</p>
