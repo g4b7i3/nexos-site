@@ -1016,6 +1016,7 @@ async function alunoHoje() {
     <div class="hoje-grid"><div class="hoje-main">
     ${S.me.sexo === 'F' ? faseVidaCardHTML(S.me, false) : ''}
     ${fC ? '<div id="calor-hoje"></div>' : ''}
+    <div id="hx-hoje"></div>
     <div id="momentos" class="stack mom-box"></div>
     <div id="pend-sec" ${pend ? '' : 'hidden'}><p class="sec-lbl">A preencher <i></i></p><div class="stack" id="pend"><div id="falta-pend"></div><div id="pront-pend"></div><div id="ck-pend"></div><div id="sm-pend"></div>${pend}<div id="auto-hoje"></div><div id="rel-pend"></div><div id="reav-pend"></div><div id="sat-pend"></div></div></div>
     <div id="desafio-box"></div>
@@ -1049,7 +1050,6 @@ async function alunoHoje() {
     ${corrNova ? `<button class="card-cta" id="card-nova" style="margin-top:12px"><span class="card-cta-ic">${I.cam}</span><div class="grow" style="text-align:left"><b>Corrida de ${fmtKm(corrNova.distancia_m, 1)} registrada!</b><span class="small">Gere o card e poste no seu story</span></div>${I.chev}</button>` : ''}
     <div id="ciclo-box"></div>
     </div><div class="hoje-side">
-    <div id="hx-hoje"></div>
     <p class="sec-lbl hide-desk">Seus números</p>
     <div id="agua-box" class="agua-box"></div>
     <div class="hoje-tiles">
