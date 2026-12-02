@@ -5721,3 +5721,8 @@ a.opcao{text-decoration:none}.gps-onde .btn{justify-content:center;gap:6px}.gps-
 .mob-banner-ic{flex:none;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(140deg,#0f5c4d,#22a87a)}
 .mob-banner-ic svg{width:28px;height:28px}
 .mob-banner-ir{flex:none;opacity:.8}
+.mob-mapa .corpo-v{position:relative}
+.mob-mapa .cp-reg [data-r].mob-on{fill:#2f6bff;stroke:#0b3fb3;filter:drop-shadow(0 0 6px rgba(47,107,255,.7))}
+.mob-onda{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:rgba(47,107,255,.55);box-shadow:0 0 0 2px #2f6bff;pointer-events:none;animation:mob-onda .65s ease-out forwards}
+@keyframes mob-onda{from{transform:scale(.4);opacity:1}to{transform:scale(4.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){.mob-onda{animation:none;opacity:.6}}

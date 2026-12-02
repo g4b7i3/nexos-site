@@ -490,7 +490,18 @@ async function viewMobilidade(id) {
     const p = e.target.closest('[data-r]');
     if (!p) return;
     const r = mobDaRegiao(p.dataset.r);
-    if (MOB_DOR[r]) return void (location.hash = '#/mobilidade/dor-' + r);
+    // toque azul da Nexos: a região acende e uma onda sai do ponto tocado; depois abre a sessão
+    $app.querySelectorAll('.mob-mapa [data-r].mob-on').forEach((x) => x.classList.remove('mob-on'));
+    p.classList.add('mob-on');
+    const v = p.closest('.corpo-v'),
+      bx = v.getBoundingClientRect(),
+      onda = document.createElement('i');
+    onda.className = 'mob-onda';
+    onda.style.left = e.clientX - bx.left + 'px';
+    onda.style.top = e.clientY - bx.top + 'px';
+    v.appendChild(onda);
+    setTimeout(() => onda.remove(), 700);
+    if (MOB_DOR[r]) return void setTimeout(() => (location.hash = '#/mobilidade/dor-' + r), 450);
     msg.hidden = false;
     msg.textContent = `Para ${nomeRegDor(r).toLowerCase()} ainda não temos sessão. Conte ao seu treinador pela conversa.`;
   };
