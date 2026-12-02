@@ -412,12 +412,24 @@ function detalhePrevista(c, aluno) {
 function transparenciaEquipeHTML(equipe, comp) {
   const ts = (equipe || []).filter((t) => t && t.nome);
   if (ts.length < 2) return '';
+  const totalDe = (t) => +t.recebido + +t.a_receber + +t.atrasado;
+  const blocos = (t) =>
+    `<div class="fin-tot mini"><div class="ok"><span>Recebido</span><b>${brl(+t.recebido)}</b></div><div><span>A receber</span><b>${brl(+t.a_receber)}</b></div><div class="${+t.atrasado ? 'err' : ''}"><span>Atrasado</span><b>${brl(+t.atrasado)}</b></div></div>
+    <div class="row between fin-eq-tot"><span class="small muted">Total no mês</span><b>${brl(totalDe(t))}</b></div>`;
   const linha = (t) =>
-    `<div class="fin-eq-l"><div class="row between"><b>${esc(t.treinador_id === S.user.id ? 'Você' : t.nome.split(' ')[0])}</b><span class="small muted">${t.alunos} aluno${t.alunos === 1 ? '' : 's'} com mensalidade</span></div>
-    <div class="fin-tot mini"><div class="ok"><span>Recebido</span><b>${brl(+t.recebido)}</b></div><div><span>A receber</span><b>${brl(+t.a_receber)}</b></div><div class="${+t.atrasado ? 'err' : ''}"><span>Atrasado</span><b>${brl(+t.atrasado)}</b></div></div></div>`;
+    `<div class="fin-eq-l"><div class="row between"><b>${esc(t.treinador_id === S.user.id ? 'Você' : t.nome.split(' ')[0])}</b><span class="small muted">${t.alunos} aluno${t.alunos === 1 ? '' : 's'} com mensalidade</span></div>${blocos(t)}</div>`;
+  const soma = ts.reduce(
+    (a, t) => ({
+      recebido: a.recebido + +t.recebido,
+      a_receber: a.a_receber + +t.a_receber,
+      atrasado: a.atrasado + +t.atrasado,
+    }),
+    { recebido: 0, a_receber: 0, atrasado: 0 },
+  );
   return `<div class="card fin-eq"><p class="eyebrow">Transparência da equipe · ${esc(nomeMes(comp))}</p>
-    <p class="small muted">Os totais de cada treinador no mês. Os nomes dos alunos ficam só com o treinador de cada um.</p>
-    ${ts.map(linha).join('')}</div>`;
+    <p class="small muted">Os totais de cada treinador no mês, já com os repasses. Os nomes dos alunos ficam só com o treinador de cada um.</p>
+    ${ts.map(linha).join('')}
+    <div class="fin-eq-l fin-eq-geral"><div class="row between"><b>Nexos, os dois juntos</b></div>${blocos(soma)}</div></div>`;
 }
 
 /* ---------- tela Financeiro (treinador) ---------- */

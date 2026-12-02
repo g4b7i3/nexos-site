@@ -652,6 +652,10 @@ body.arrastando #dock{display:none}
 @media(max-width:420px){.fin-tot b{font-size:.98rem}}
 .fin-eq{margin-top:26px;display:flex;flex-direction:column;gap:12px}
 .fin-eq-l{border-top:1px solid var(--line);padding-top:12px}
+.fin-eq-tot{margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--s2)}
+.fin-eq-tot b{font-size:1.05rem}
+.fin-eq-geral{border-top:2px solid var(--acc,var(--line))}
+.fin-eq-geral .fin-eq-tot b{color:var(--acc,inherit)}
 .fin-tot.mini{margin-top:8px;gap:8px}
 .fin-tot.mini div{padding:9px 8px;border-radius:12px;min-width:0}
 .fin-tot.mini b{font-size:clamp(.78rem,3.4vw,1rem);white-space:nowrap}
