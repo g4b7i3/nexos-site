@@ -337,7 +337,7 @@ async function buscarCargas(ids) {
     .gte('data', ini);
   let qs = sb
     .from('nx_sessoes')
-    .select('aluno_id,iniciado_em,finalizado_em,esforco')
+    .select('aluno_id,iniciado_em,finalizado_em,esforco,esquecido')
     .eq('org_id', S.org.id)
     .not('finalizado_em', 'is', null)
     .gte('iniciado_em', ini);

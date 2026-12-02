@@ -335,7 +335,7 @@ async function historicoAluno(id) {
       ),
     sb
       .from('nx_sessoes')
-      .select('id,treino_id,iniciado_em,finalizado_em')
+      .select('id,treino_id,iniciado_em,finalizado_em,esquecido')
       .eq('aluno_id', id)
       .not('finalizado_em', 'is', null)
       .order('iniciado_em')
@@ -631,7 +631,7 @@ function statsPeriodo(h, ini, fim) {
     vistos = new Set(),
     ss = h.sessoes.filter((s) => {
       if (!dentro(s.iniciado_em)) return false;
-      if (!s._esquecida && new Date(s.finalizado_em) - new Date(s.iniciado_em) < 60000) return false;
+      if (!s._esquecida && !s.esquecido && new Date(s.finalizado_em) - new Date(s.iniciado_em) < 60000) return false;
       const k = `${s.treino_id || s.id}|${isoDia(s.iniciado_em)}`;
       if (vistos.has(k)) return false;
       vistos.add(k);

@@ -3706,7 +3706,7 @@ async function cardContexto(c) {
 async function abrirCardForca(sessaoId) {
   const { data: s } = await sb
     .from('nx_sessoes')
-    .select('id,aluno_id,treino_titulo,iniciado_em,finalizado_em,esforco')
+    .select('id,aluno_id,treino_titulo,iniciado_em,finalizado_em,esforco,esquecido')
     .eq('id', sessaoId)
     .maybeSingle()
     .then(

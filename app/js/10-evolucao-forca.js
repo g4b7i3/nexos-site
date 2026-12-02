@@ -674,6 +674,15 @@ async function viewExecucao(treinoId, preview) {
   st.repsf = st.repsf || {};
   st.rir = st.rir || {};
   st.pre = st.pre || {}; // cargas que vieram preenchidas pela sugestão (ainda não mexidas pelo aluno)
+  // treino que ficou aberto de outro dia (ou há mais de 4 h) recomeça do zero: senão o treino de hoje sairia com o
+  // horário e as marcações daquele dia
+  if (!preview && st.ini && (isoDia(st.ini) !== isoDia(new Date()) || Date.now() - Date.parse(st.ini) > 4 * 3600e3)) {
+    const velho = st.feitos.length;
+    Object.assign(st, { feitos: [], ini: null, cargas: {}, ser: {}, repsf: {}, rir: {}, pre: {} });
+    store.set(key, st);
+    if (velho)
+      setTimeout(() => toast('Este treino tinha ficado aberto de outro dia. Recomeçamos do zero para hoje.'), 600);
+  }
   if (!preview && !st.ini) {
     st.ini = new Date().toISOString();
     store.set(key, st);
