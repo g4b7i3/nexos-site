@@ -5700,3 +5700,18 @@ a.opcao{text-decoration:none}.gps-onde .btn{justify-content:center;gap:6px}.gps-
 .vs-conv b{font-size:.9rem}
 .vs-conv button{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#fff;border-radius:12px;padding:8px 12px;font:inherit;text-align:left}
 .vs-conv .vs-av{width:32px;height:32px;font-size:.75rem}
+
+/* Alongamento e mobilidade */
+.mob-ic{background:linear-gradient(135deg,#0f5c4d,#22a87a)!important;color:#fff!important}
+.mob-topo{margin-top:8px;border-radius:24px;padding:20px;color:#fff;background:radial-gradient(90% 120% at 100% 0%,#22a87a 0%,rgba(34,168,122,0) 60%),linear-gradient(160deg,#0b2a33,#0b1d40)}
+.mob-topo .med-eyebrow{color:#9ff0d2}
+.mob-topo-txt{margin-top:12px;color:#cfe7ef;font-size:.92rem}
+.mob-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,13em),1fr));gap:10px}
+.mob-card{display:flex;flex-direction:column;gap:4px;min-height:120px;padding:16px;border-radius:20px;color:#fff;text-decoration:none;background:linear-gradient(150deg,var(--c1),var(--c2));box-shadow:0 8px 22px rgba(11,35,82,.14)}
+.mob-card b{font-size:1.02rem;line-height:1.2}
+.mob-card span{font-size:.84rem;opacity:.9;line-height:1.35}
+.mob-card em{margin-top:auto;font-style:normal;font-size:.78rem;font-weight:700;opacity:.85}
+.mob-mapa .cp-reg [data-r]{cursor:pointer}
+.mob-porque{margin-top:12px}
+.mob-porque b{display:block;margin-bottom:4px}
+.mob-topo .med-logo{background:linear-gradient(140deg,#0f5c4d,#22a87a);box-shadow:0 8px 22px -8px rgba(34,168,122,.9)}
