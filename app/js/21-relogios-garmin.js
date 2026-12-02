@@ -108,7 +108,7 @@ function garminItem(p, perfil) {
   const conv = (s, emSerie) => {
     const zi = ZONAS_INFO[s.z] || ZONAS_INFO.leve;
     const [pmin, pmax] =
-      (perfil && perfil.pse && !temPc(s)) || alvoLivre(s) || s.bt ? [null, null] : faixaPasso(s, perfil); // bt (Hyrox): sem alerta de ritmo // todo passo leva a faixa de pace como alvo (no modo adaptação, sem alvo)
+      (perfil && perfil.pse && !temPc(s)) || alvoLivre(s) || (s.bt && !temPc(s)) ? [null, null] : faixaPasso(s, perfil); // bt (Hyrox): alerta de ritmo só quando a equipe escreveu o ritmo do km // todo passo leva a faixa de pace como alvo (no modo adaptação, sem alvo)
     return {
       int: s.k === 'co' && !emSerie ? 'ACTIVE' : INT[s.k] || 'ACTIVE',
       dur: s.bt ? 'OPEN' : s.med === 'min' ? 'TIME' : 'DISTANCE', // bt: a parte termina no botão de volta (Hyrox)

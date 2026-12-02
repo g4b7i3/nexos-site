@@ -214,15 +214,20 @@ async function viewHyrox(b, c) {
    Treino com 16 partes que terminam no botão de volta (8 corridas e 8 estações, na ordem da prova). Quando a atividade
    chega do Garmin, o banco (gatilho nx_corridas_hyrox) separa as 16 voltas em nx_hyrox_simulados e a função do Garmin
    avisa o aluno e a equipe. */
-function hxaEstrutura() {
-  return HXA_EST.flatMap(([n, dist]) => {
+function hxaEstrutura(paces, perfil) {
+  return HXA_EST.flatMap(([n, dist], i) => {
     const [v, u] = dist.split(' ');
+    const pc = paces && paces[i] > 0 ? Math.round(paces[i]) : null;
     return [
-      { k: 'co', v: 1, med: 'km', z: 'limiar', bt: 1 },
+      pc
+        ? { k: 'co', v: 1, med: 'km', z: zonaDoRitmo(pc, perfil), pc, bt: 1 }
+        : { k: 'co', v: 1, med: 'km', z: 'limiar', bt: 1 },
       { k: 'es', v: +v, med: u === 'm' ? 'm' : 'rep', z: 'rec', t: n, bt: 1 },
     ];
   });
 }
+// ritmos das 8 corridas de um treino já montado (para editar)
+const hxaPacesDe = (est) => (est || []).filter((x) => x.k === 'co').map((x) => (x.pc > 0 ? x.pc : null));
 const HXA_TREINO_DESC =
   'Aperte o botão de volta ao terminar cada parte: 8 corridas de 1 km e 8 estações, na ordem da prova. A troca entre uma e outra conta junto da corrida. Os tempos de cada parte chegam sozinhos na seção Hyrox.';
 async function hxaEnviados(alunoId) {
@@ -230,7 +235,7 @@ async function hxaEnviados(alunoId) {
   if (!box) return;
   const { data } = await sb
     .from('nx_plano_corrida')
-    .select('id,data,titulo,garmin_workout_id,garmin_erro')
+    .select('id,data,titulo,hyrox,estrutura,garmin_workout_id,garmin_erro')
     .eq('aluno_id', alunoId)
     .not('hyrox', 'is', null)
     .gte('data', hojeISO())
@@ -238,10 +243,17 @@ async function hxaEnviados(alunoId) {
   if (!data || !data.length) return;
   box.innerHTML = `<div class="card hxa-env">${data
     .map(
-      (p) =>
-        `<div class="row between"><span>${esc(p.titulo)} · ${fmtDia(p.data)}</span><b class="${p.garmin_workout_id ? 'ok' : p.garmin_erro ? 'erro' : ''}">${p.garmin_workout_id ? 'No relógio' : p.garmin_erro ? 'Não foi' : 'Aguardando'}</b></div>`,
+      (p, i) =>
+        `<button type="button" class="hxa-env-it" data-i="${i}"><span>${esc(p.titulo)} · ${fmtDia(p.data)}<small>Editar ritmos e dia</small></span><b class="${p.garmin_workout_id ? 'ok' : p.garmin_erro ? 'erro' : ''}">${p.garmin_workout_id ? 'No relógio' : p.garmin_erro ? 'Não foi' : 'Aguardando'}</b></button>`,
     )
     .join('')}</div>`;
+  box.querySelectorAll('[data-i]').forEach(
+    (bt) =>
+      (bt.onclick = () => {
+        S.cache.hxaEditar = data[+bt.dataset.i];
+        location.hash = `#/hyrox/${alunoId}/relogio`;
+      }),
+  );
 }
 async function hxaRelogio(cfg, alunoId, nome, raiz, volta) {
   const [{ data: m }, { data: g }] = await Promise.all([
@@ -249,23 +261,55 @@ async function hxaRelogio(cfg, alunoId, nome, raiz, volta) {
     sb.from('nx_integracoes').select('id').eq('user_id', alunoId).eq('provedor', 'garmin').maybeSingle(),
   ]);
   const ehProva = cfg.prova_data && cfg.prova_data >= hojeISO();
+  const perfil = perfilCorrida(m);
+  // editando um que já foi: abre com o dia e os ritmos dele; novo: os ritmos do plano de prova, se houver meta
+  const ed = S.cache.hxaEditar || null;
+  S.cache.hxaEditar = null;
+  const plProva = hxaPlano(cfg.meta_s, (await hxaCarregar(alunoId)).sims);
+  const paces0 = ed ? hxaPacesDe(ed.estrutura) : plProva ? plProva.partes.filter((_, i) => i % 2 === 0) : [];
+  const pTxt = (x) => (x > 0 ? hxaMMSS(x) : '');
   $app.innerHTML = `${volta()}<h1 class="h1" style="margin-top:6px">Mandar para o relógio</h1>
     <p class="small muted" style="margin-top:6px">${esc(firstName(nome))} recebe no relógio um treino com as 16 partes da prova. Em cada uma, aperta o botão de volta ao terminar. Quando a atividade chegar, os tempos entram sozinhos em Simulados e vocês dois recebem o aviso.</p>
     ${g ? '' : `<div class="hxa-alerta" style="margin-top:12px"><b>Sem Garmin conectado</b><span>${esc(firstName(nome))} precisa conectar o Garmin no app antes. O treino fica salvo na planilha e vai para o relógio assim que conectar.</span></div>`}
     <form class="card" id="hxa-r" style="margin-top:14px" autocomplete="off">
       <div class="tar-campos">
-        <label class="field" style="flex:1"><span>Dia</span><input class="input" type="date" name="data" min="${hojeISO()}" value="${hojeISO()}" required></label>
-        <label class="field" style="flex:1"><span>É</span><select class="input" name="tipo"><option value="simulado">Simulado</option><option value="prova" ${ehProva && cfg.prova_data === hojeISO() ? 'selected' : ''}>A prova</option></select></label>
+        <label class="field" style="flex:1"><span>Dia</span><input class="input" type="date" name="data" min="${hojeISO()}" value="${ed ? ed.data : hojeISO()}" required></label>
+        <label class="field" style="flex:1"><span>É</span><select class="input" name="tipo"><option value="simulado">Simulado</option><option value="prova" ${(ed ? ed.hyrox === 'prova' : ehProva && cfg.prova_data === hojeISO()) ? 'selected' : ''}>A prova</option></select></label>
       </div>
-      <ol class="hxa-r-lista small">${HXA_PARTES.map((p, i) => `<li${i % 2 ? ' class="est"' : ''}>${esc(p)}${i % 2 ? ` · ${HXA_EST[(i - 1) / 2][1]}` : ' · 1 km'}</li>`).join('')}</ol>
-      <button class="btn block" type="submit">Mandar</button>
+      <p class="sec-lbl" style="margin-top:6px">Ritmo das corridas</p>
+      <label class="hxa-r-todos"><span>Todos os km</span><input class="input sm" name="ptodos" inputmode="numeric" placeholder="5:20"><em>/km</em></label>
+      <p class="tiny dim">${plProva && !ed ? 'Já vem com os ritmos do plano de prova. ' : ''}Mude qualquer km. Km em branco vai sem ritmo, pela sensação (Z4 limiar), sem alerta no relógio.</p>
+      <div class="hxa-r-lista">${HXA_PARTES.map((p, i) =>
+        i % 2
+          ? `<div class="hxa-r-est">${esc(p)} · ${HXA_EST[(i - 1) / 2][1]}</div>`
+          : `<label class="hxa-r-km"><span>${esc(p)} · 1 km</span><input class="input sm" name="pk${i / 2}" inputmode="numeric" placeholder="–" value="${pTxt(paces0[i / 2])}"><em>/km</em></label>`,
+      ).join('')}</div>
+      <div class="hxa-tot"><span>Corrida (8 km)</span><b id="hxa-r-tot">–</b></div>
+      <button class="btn block" type="submit">${ed ? 'Salvar e mandar de novo' : 'Mandar'}</button>
     </form>`;
   const f = document.getElementById('hxa-r');
   f.data.onchange = () => {
     if (cfg.prova_data && f.data.value === cfg.prova_data) f.tipo.value = 'prova';
   };
+  const lerPaces = () =>
+    [0, 1, 2, 3, 4, 5, 6, 7].map((k) => (f[`pk${k}`].value.trim() ? hxaSeg(f[`pk${k}`].value) : null));
+  const somar = () => {
+    const ps = lerPaces();
+    document.getElementById('hxa-r-tot').textContent = ps.some((x) => x)
+      ? `${hxaMMSS(hxaSoma(ps.filter((x) => x)))}${ps.every((x) => x) ? '' : ' (só os km com ritmo)'}`
+      : '–';
+  };
+  f.ptodos.oninput = () => {
+    for (let k = 0; k < 8; k++) f[`pk${k}`].value = f.ptodos.value;
+    somar();
+  };
+  f.querySelectorAll('[name^=pk]').forEach((x) => (x.oninput = somar));
+  somar();
   f.onsubmit = async (e) => {
     e.preventDefault();
+    const paces = lerPaces();
+    if (paces.some((x) => x != null && !(x >= 150 && x <= 900)))
+      return toast('Confira os ritmos: minutos e segundos por km, como 5:20.', true);
     const bt = f.querySelector('button[type=submit]');
     bt.disabled = true;
     const tipo = f.tipo.value;
@@ -277,13 +321,15 @@ async function hxaRelogio(cfg, alunoId, nome, raiz, volta) {
       titulo: tipo === 'prova' ? 'Prova Hyrox' : 'Simulado Hyrox',
       zona: 'limiar',
       distancia_km: 8,
-      estrutura: hxaEstrutura(),
+      estrutura: hxaEstrutura(paces, perfil),
       descricao: HXA_TREINO_DESC,
       liberado: true,
       hyrox: tipo,
       criado_por: S.user.id,
     };
-    const { data: pl, error } = await sb.from('nx_plano_corrida').insert(row).select().single();
+    const { data: pl, error } = ed
+      ? await sb.from('nx_plano_corrida').update(row).eq('id', ed.id).select().single()
+      : await sb.from('nx_plano_corrida').insert(row).select().single();
     if (error) {
       bt.disabled = false;
       return toast('Não foi possível salvar.', true);
@@ -293,7 +339,7 @@ async function hxaRelogio(cfg, alunoId, nome, raiz, volta) {
       return void (location.hash = raiz);
     }
     try {
-      const r = await enviarGarmin(alunoId, [pl], perfilCorrida(m));
+      const r = await enviarGarmin(alunoId, [pl], perfil);
       if (r.enviados) toast(`Enviado ao ${nomeRelogio(r)} de ${firstName(nome)}.`);
       else
         toast(
