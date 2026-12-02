@@ -1584,8 +1584,11 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno, nascAluno) {
       }
       st.fotos[v] = det;
       st.cv[v] = cv;
+      // a pessoa pode ter saído da tela enquanto a foto era analisada
+      if (!document.getElementById('sc-an-st')) return;
       document.getElementById('sc-an-st').textContent = 'Analisando';
       await scAnimar(el, cv, det);
+      if (!document.getElementById('sc-an-st')) return;
       document.getElementById('sc-an-st').textContent = `${info.nome} pronta`;
       document.getElementById('sc-an-res').innerHTML = scAchouHTML(v, det);
       const dep = document.getElementById('sc-depois');

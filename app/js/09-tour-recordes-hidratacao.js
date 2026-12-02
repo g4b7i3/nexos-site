@@ -1805,10 +1805,18 @@ async function previsaoCalor(loc) {
     if (c && c.horas) return c;
   } catch {}
   try {
-    const r = await fetch(
-      `https://api.open-meteo.com/v1/forecast?latitude=${plat}&longitude=${plon}&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,uv_index,wind_speed_10m,shortwave_radiation,precipitation,precipitation_probability,weather_code,cloud_cover&models=${CALOR_MODELOS.join(',')}&forecast_days=2&timezone=auto`,
-    );
-    if (!r.ok) throw new Error('Leitura do tempo: o serviço do tempo respondeu ' + r.status);
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${plat}&longitude=${plon}&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,uv_index,wind_speed_10m,shortwave_radiation,precipitation,precipitation_probability,weather_code,cloud_cover&models=${CALOR_MODELOS.join(',')}&forecast_days=2&timezone=auto`;
+    let r = await fetch(url);
+    // o serviço do tempo às vezes fica fora por alguns segundos: tenta de novo uma vez antes de desistir
+    if (r.status >= 500 || r.status === 429) {
+      await new Promise((ok) => setTimeout(ok, 1500));
+      r = await fetch(url);
+    }
+    if (!r.ok) {
+      const er = new Error('Leitura do tempo: o serviço do tempo respondeu ' + r.status);
+      er.foraDoAr = r.status >= 500 || r.status === 429;
+      throw er;
+    }
     const h = (await r.json()).hourly || {};
     const horas = (h.time || []).map((t, i) => {
       const temp = mediaModelos(h, 'temperature_2m', i),
@@ -1837,7 +1845,9 @@ async function previsaoCalor(loc) {
     } catch {}
     return res;
   } catch (e) {
-    if (!/Failed to fetch|NetworkError|Load failed/i.test(e.message || '')) reportarErro(e, 'Leitura do tempo');
+    // serviço do tempo fora do ar não é erro do app: o agendador já acompanha isso na Saúde do app (Leitura do tempo)
+    if (!e.foraDoAr && !/Failed to fetch|NetworkError|Load failed/i.test(e.message || ''))
+      reportarErro(e, 'Leitura do tempo');
     try {
       const u = JSON.parse(localStorage.getItem('nx-calor-ultimo2') || 'null');
       if (u && u.chave === chave && Date.now() - new Date(u.em).getTime() < 30 * 3600e3)
