@@ -5916,3 +5916,8 @@ body.mv-aberta{overflow:hidden}
 .hxa-r-est{font-size:.78rem;color:var(--muted);padding-left:12px;border-left:2px solid color-mix(in srgb,#f5c518 55%,var(--line))}
 .hxa-env-it{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;cursor:pointer;font-size:.86rem}
 .hxa-env-it small{display:block;font-size:.72rem;color:var(--muted)}
+/* faixa do Hyrox no Hoje, logo abaixo da Leitura do tempo: o mesmo respiro dos outros cartões */
+#hx-hoje:not(:empty){margin:0 0 14px}
+#hx-hoje:not(:empty):not(:first-child){margin-top:14px}
+#calor-hoje:not(:empty)+#hx-hoje:not(:empty){margin-top:0}
+#hx-hoje .hxa-faixa{margin-top:0}
