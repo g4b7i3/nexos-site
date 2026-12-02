@@ -46,7 +46,7 @@ function atvCard(x, rotas, staff) {
   if (x.k === 'ses') {
     const s = x.s,
       d = new Date(s.iniciado_em),
-      min = s.finalizado_em ? minutos(s.iniciado_em, s.finalizado_em) : null;
+      min = minutosSessao(s);
     return `<div class="card atv"><div class="atv-top"><span class="atv-ic fo">${HALTER_S}</span><div class="grow" style="min-width:0"><b class="ellip" style="display:block">${esc(s.treino_titulo || 'Treino de força')}</b><span class="small muted">${d.getDate()} de ${MESES_N[d.getMonth()]} · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · no app</span></div>${staff || !s.finalizado_em ? '' : `<button type="button" class="icon-btn sm" data-card-ses="${s.id}" aria-label="Compartilhar o treino" title="Compartilhar">${COMPART_IC}</button>`}</div>
       <div class="atv-num"><div><small>Tempo</small><b>${min != null ? min + ' min' : '–'}</b></div><div><small>Esforço</small><b>${s.esforco != null ? s.esforco + '/10' : '–'}</b></div><div><small>Carga</small><b>${min != null && s.esforco != null ? cargaSessao(s.esforco, min) + ' UA' : '–'}</b></div></div></div>`;
   }
@@ -1250,7 +1250,7 @@ async function metricasForcaHTML(alunoId, semanaRef, sess) {
   const W = semanas.map((k) => {
     const ss = sess.filter((x) => x.finalizado_em && semDe(x.iniciado_em) === k);
     const cc = corr.filter((c) => semDe(c.data) === k);
-    const uaF = ss.reduce((a, x) => a + (cargaSessao(x.esforco, minutos(x.iniciado_em, x.finalizado_em)) || 0), 0);
+    const uaF = ss.reduce((a, x) => a + (cargaSessao(x.esforco, minutosSessao(x)) || 0), 0);
     const uaC = cc.reduce((a, c) => a + (cargaSessao(c.rpe, Math.round((c.duracao_s || 0) / 60)) || 0), 0);
     const psr = ss.filter((x) => x.psr != null).map((x) => x.psr),
       pse = [

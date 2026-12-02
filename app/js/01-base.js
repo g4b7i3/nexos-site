@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261202122659';
+const NX_BUILD = 'v20261202134125';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -131,6 +131,12 @@ const quando = (d) => {
   return n <= 0 ? 'hoje' : n === 1 ? 'ontem' : `há ${n} dias`;
 };
 const minutos = (a, b) => Math.max(1, Math.round((new Date(b) - new Date(a)) / 60000));
+// duração de um treino de força no app; passa de 3 h quando o aluno esquece o treino aberto e encerra depois: aí não vale
+const minutosSessao = (s) => {
+  if (!s || !s.finalizado_em) return null;
+  const m = minutos(s.iniciado_em, s.finalizado_em);
+  return m > 180 ? null : m;
+};
 const store = {
   get(k, def) {
     try {

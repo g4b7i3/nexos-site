@@ -1489,8 +1489,8 @@ function sessaoCard(s, nome) {
       <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">
         ${s.psr != null ? `<span class="rpe" style="background:${psrCor(s.psr)}">PSR ${s.psr}</span>` : ''}
         ${s.esforco != null ? `<span class="rpe" style="background:${rpeCor(s.esforco)}">Esforço ${s.esforco}</span>` : ''}
-        ${s.finalizado_em ? `<span class="tag">${minutos(s.iniciado_em, s.finalizado_em)} min</span>` : ''}
-        ${s.finalizado_em && s.esforco != null ? `<span class="tag">${cargaSessao(s.esforco, minutos(s.iniciado_em, s.finalizado_em))} UA</span>` : ''}
+        ${minutosSessao(s) ? `<span class="tag">${minutosSessao(s)} min</span>` : ''}
+        ${minutosSessao(s) && s.esforco != null ? `<span class="tag">${cargaSessao(s.esforco, minutosSessao(s))} UA</span>` : ''}
         ${FASES_F[s.fase] ? `<span class="tag" style="color:${FASES_F[s.fase].cor}">${FASES_F[s.fase].n}</span>` : ''}
         ${s.total_itens ? `<span class="tag">${s.itens_feitos.length}/${s.total_itens} exercícios</span>` : ''}
         ${s.dor ? `<span class="tag warn">Dor${s.dor_local ? ': ' + esc(s.dor_local) : ''}</span>` : ''}

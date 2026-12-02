@@ -2961,7 +2961,7 @@ async function desenharCard(cv, c, o) {
     };
     const T = c._forca;
     const ns = [
-      ...(T && T.volume ? [{ l: 'Levantados', v: Math.round(T.volume).toLocaleString('pt-BR'), u: 'kg' }] : []),
+      ...(T && T.volume ? [{ l: 'Volume', v: Math.round(T.volume).toLocaleString('pt-BR'), u: 'kg' }] : []),
       ...(T ? [{ l: 'Exercícios', v: String(T.exs), u: '' }] : []),
       ...['tempo', 'fc', 'kcal', 'dist', 'elev', 'cad', 'passos', 'pace'].filter((k) => o.stats[k] && V[k]),
     ]
@@ -3132,7 +3132,7 @@ async function desenharCard(cv, c, o) {
       'left',
     );
     y += 70 * F;
-    txt(T.volume ? 'levantados no total' : 'de treino', 100, y, `600 ${Math.round(40 * F)}px ${FB}`, sub, 'left');
+    txt(T.volume ? 'de volume (carga × repetições × séries)' : 'de treino', 100, y, `600 ${Math.round(40 * F)}px ${FB}`, sub, 'left');
     y += 90 * F;
     [
       { l: 'Exercícios', v: String(T.exs), u: '' },
@@ -3769,7 +3769,7 @@ async function abrirCardForca(sessaoId) {
     const ms = (ex.musculos || []).map((m) => MUSC_DO_EX[m]).filter(Boolean);
     (ms.length ? ms : GRUPO_MUSC[ex.grupo] || []).forEach((k) => musc.add(k));
   });
-  const min = s.finalizado_em ? minutos(s.iniciado_em, s.finalizado_em) : null;
+  const min = minutosSessao(s);
   abrirCardCorrida(
     {
       id: s.id,

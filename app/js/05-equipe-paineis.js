@@ -270,7 +270,8 @@ function calcCarga(corrs, sess, agora = Date.now(), ok = null) {
       .filter((s) => s.finalizado_em)
       .map((s) => ({
         t: Date.parse(s.iniciado_em),
-        min: Math.min(minutos(s.iniciado_em, s.finalizado_em), 150),
+        // treino esquecido aberto (mais de 3 h) conta como uma sessão comum de 60 min
+        min: minutosSessao(s) || 60,
         pse: s.esforco,
         km: 0,
       })),
