@@ -154,6 +154,20 @@ function hxProva(niv) {
   HX_PROVA.forEach(([nome, t]) => est.push(_C(1, 'km', z), hxE(nome, t[i])));
   return cT('prova', 'Prova Hyrox · 8 km + 8 estações', est, HX_OBS.prova);
 }
+// simulado completo sem aquecimento dentro do treino: cada uma das 16 partes termina no botão de volta (bt), e os tempos
+// voltam sozinhos para a seção Hyrox do aluno (gatilho nx_corridas_hyrox). Aquecer antes de iniciar o treino no relógio.
+function hxSimRel(niv) {
+  const i = HX_IDX[niv],
+    z = HX_RP[niv];
+  const est = [];
+  HX_PROVA.forEach(([nome, t]) => est.push({ ..._C(1, 'km', z), bt: 1 }, { ...hxE(nome, t[i]), bt: 1 }));
+  return cT(
+    'ritmo',
+    'Simulado Hyrox · 16 partes no botão de volta',
+    est,
+    'Aqueça antes de iniciar o treino no relógio. Aperte o botão de volta ao terminar cada parte: 8 corridas de 1 km e 8 estações, na ordem da prova. A troca entre uma e outra conta junto da corrida. Os tempos de cada parte chegam sozinhos na seção Hyrox.',
+  );
+}
 function hxSoltura(niv, reps) {
   return cT(
     'ritmo',
@@ -586,6 +600,7 @@ MODELOS_PADRAO.push(
   { id: 'hx-comp-pro', niv: ['ava', 'pro'], cat: 'hyrox', ...hxComp('pro', 8, 2) },
   { id: 'hx-sim', niv: ['int', 'ava', 'pro'], cat: 'hyrox', ...hxComp('int', 8, 2, true) },
   { id: 'hx-longo', niv: TODOS_NIV, cat: 'hyrox', ...hxLongo(60, 10) },
+  { id: 'hx-sim-rel', niv: TODOS_NIV, cat: 'hyrox', ...hxSimRel('int') },
   { id: 'hx-prova', niv: TODOS_NIV, cat: 'hyrox', ...hxProva('int') },
 );
 // o modelo usa "nome" e "info" (a biblioteca) e o ciclo usa "titulo" e "obs": os dois ficam preenchidos
