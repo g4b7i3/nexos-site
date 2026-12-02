@@ -5725,6 +5725,7 @@ a.opcao{text-decoration:none}.gps-onde .btn{justify-content:center;gap:6px}.gps-
 .mob-banner small{display:block;margin-top:4px;font-size:.84rem;color:#cfe7ef;line-height:1.35}
 .mob-banner-ic{flex:none;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(140deg,#0f5c4d,#22a87a)}
 .mob-banner-ic svg{width:28px;height:28px}
+.mob-banner-ic img{width:40px;height:auto;display:block}
 .mob-banner-ir{flex:none;opacity:.8}
 .mob-mapa .corpo-v{position:relative}
 .mob-mapa .cp-reg [data-r].mob-on{fill:#2f6bff;stroke:#0b3fb3;filter:drop-shadow(0 0 6px rgba(47,107,255,.7))}
