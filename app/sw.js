@@ -3,7 +3,9 @@
 // v5: o código do app vem sempre da internet primeiro (fechar e abrir já atualiza)
 // v6: cache novo (apaga as cópias velhas de quem ficou preso numa versão antiga) e espera mais a internet
 // v7: notificação de videochamada fica na tela, vibra longo e tem o botão Atender
-const CACHE = 'nx-app-v6';
+// v8 (cache nx-app-v7): o código do app abre direto da cópia guardada (abre na hora). Quem troca a cópia é a conferência
+//     de versão (checarVersao em 13-fotos-push.js): ao achar versão nova, apaga as cópias e guarda a nova inteira de uma vez
+const CACHE = 'nx-app-v7';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('nx-app-') && k !== CACHE) await caches.delete(k);
@@ -11,7 +13,6 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 })()));
 
 const ESTATICO = /\.(js|css|woff2|png|svg|jpg|jpeg|webp|webmanifest)$/i;
-const avisar = (msg) => self.clients.matchAll({ type: 'window' }).then((cs) => cs.forEach((c) => c.postMessage(msg)));
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -27,30 +28,22 @@ self.addEventListener('fetch', (e) => {
       const rede = fetch(req).then((r) => { if (r.ok && r.type === 'basic' && !r.redirected) cache.put(chave, r.clone()); return r; });
       const guardada = await cache.match(chave);
       if (!guardada) return rede;
-      const lento = new Promise((ok) => setTimeout(() => ok(guardada), 3500));
+      const lento = new Promise((ok) => setTimeout(() => ok(guardada), 2000));
       return Promise.race([rede.catch(() => guardada), lento]);
     })());
     return;
   }
   if (!ESTATICO.test(url.pathname)) return;
-  // código do app (app/js e app.css): busca a versão nova primeiro, assim basta fechar e abrir o app para atualizar;
-  // se a internet demorar mais de 2,5 s ou faltar, abre com a cópia guardada
+  // código do app (app/js e app.css): abre da cópia guardada, sem esperar a internet. Nunca atualiza arquivo por arquivo
+  // (misturar versões quebra o app); a versão nova entra inteira pela conferência de versão (checarVersao)
   if (/\/app\/((app|temas)\.css|js\/[^/]+\.js)$/.test(url.pathname)) {
     e.respondWith((async () => {
       const cache = await caches.open(CACHE);
-      const rede = fetch(req, { cache: 'no-cache' }).then(async (r) => {
-        if (r.ok && r.type === 'basic') {
-          const guardada = await cache.match(req, { ignoreSearch: true });
-          const mudou = guardada && guardada.headers.get('etag') && r.headers.get('etag') !== guardada.headers.get('etag');
-          await cache.put(req, r.clone());
-          if (mudou) avisar({ atualizado: true });
-        }
-        return r;
-      });
       const guardada = await cache.match(req, { ignoreSearch: true });
-      if (!guardada) return rede;
-      const lento = new Promise((ok) => setTimeout(() => ok(guardada), 6000));
-      return Promise.race([rede.catch(() => guardada), lento]);
+      if (guardada) return guardada;
+      const r = await fetch(req, { cache: 'no-cache' });
+      if (r.ok && r.type === 'basic') await cache.put(req, r.clone());
+      return r;
     })());
     return;
   }

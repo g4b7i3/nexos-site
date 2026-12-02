@@ -523,12 +523,14 @@ async function checarVersao(forcar) {
     if (tentou === chave) return; // já recarregou uma vez para esta versão
     if (window.caches) for (const k of await caches.keys()) if (k.startsWith('nx-app-')) await caches.delete(k);
     if (swReg) swReg.update().catch(() => {});
+    // já guarda a versão nova inteira no aparelho: quando ela entrar, abre na hora, sem baixar tudo de novo
+    await guardarVersaoNova();
     try {
       sessionStorage.setItem('nx-versao-tentou', chave);
     } catch {}
-    // cópia misturada quebra telas: recarrega já (se nada estiver sendo editado). Versão nova normal: espera a próxima troca de tela
-    // logo ao abrir o app (nada feito ainda) atualiza na hora
-    if ((!misturada && performance.now() > 15000) || !podeRecarregar()) {
+    // cópia misturada quebra telas: recarrega já (se nada estiver sendo editado). Versão nova normal: entra sozinha na
+    // próxima troca de tela, sem uma segunda tela de carregamento logo na abertura
+    if (!misturada || !podeRecarregar()) {
       versaoNova = true;
       return;
     }
@@ -536,6 +538,26 @@ async function checarVersao(forcar) {
   } catch {}
 }
 setTimeout(checarVersao, 1500);
+// baixa a página e todos os arquivos do app da versão publicada e guarda juntos na cópia do aparelho (o service worker
+// abre o código só da cópia guardada). Mesmo nome de cache do app/sw.js.
+async function guardarVersaoNova() {
+  try {
+    if (!window.caches) return;
+    const pag = location.origin + location.pathname;
+    const html = await (await fetch(pag, { cache: 'no-store' })).text();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const base = new URL((doc.querySelector('base') || {}).getAttribute?.('href') || location.pathname, location.href);
+    const urls = [...doc.querySelectorAll('script[src], link[rel="stylesheet"][href]')]
+      .map((e) => new URL(e.getAttribute('src') || e.getAttribute('href'), base))
+      .filter((u) => u.origin === location.origin && /\/app\/((app|temas)\.css|js\/[^/]+\.js)$/.test(u.pathname))
+      .map((u) => u.origin + u.pathname);
+    const cache = await caches.open('nx-app-v7');
+    const res = await Promise.all(urls.map((u) => fetch(u, { cache: 'no-cache' }).catch(() => null)));
+    if (res.some((r) => !r || !r.ok)) return; // incompleta: não guarda nada pela metade
+    await Promise.all(res.map((r, i) => cache.put(urls[i], r)));
+    await cache.put(pag, new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+  } catch {}
+}
 // quem já permitiu as notificações tem a inscrição conferida uma vez por dia (se o servidor perdeu, volta sem perguntar nada)
 async function sincronizarPush() {
   try {
