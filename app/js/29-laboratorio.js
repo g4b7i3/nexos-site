@@ -2129,9 +2129,17 @@ const AVISO_HORARIO = {
     'Segunda a sexta, das 9h às 21h. Sábado, das 9h às 12h. Respondemos em até 12 horas úteis. Horário sujeito a alterações. Toque para ver no app.',
   url: '#/',
 };
+// lançamento de Alongamento e mobilidade (texto aprovado pelo Gabriel em 01/12/2026), sugerido até ser enviado
+const AVISO_MOBILIDADE = {
+  titulo: 'Alongamento e mobilidade no app',
+  corpo:
+    'Agora você tem sessões guiadas com vídeo da nossa equipe: circuitos de mobilidade, antes e depois do treino, para relaxar e para onde dói. Fica em Mais › Alongamento e mobilidade. Toque para ver.',
+  url: '#/mobilidade',
+};
 async function staffAviso() {
-  const sug =
-    S.user.id === '5ded98d7-0c4f-4044-ba0c-98ae7eee62d9' && !store.get('nx-aviso-horario')
+  const sug = !store.get('nx-aviso-mob')
+    ? AVISO_MOBILIDADE
+    : S.user.id === '5ded98d7-0c4f-4044-ba0c-98ae7eee62d9' && !store.get('nx-aviso-horario')
       ? AVISO_HORARIO
       : store.get('nx-aviso-medit')
         ? { titulo: '', corpo: '', url: '#/' }
@@ -2212,6 +2220,7 @@ async function staffAviso() {
       return toast(m, true);
     }
     if (f.titulo.value === AVISO_SUGERIDO.titulo) store.set('nx-aviso-medit', 1);
+    if (f.titulo.value === AVISO_MOBILIDADE.titulo) store.set('nx-aviso-mob', 1);
     if (f.titulo.value === AVISO_HORARIO.titulo) store.set('nx-aviso-horario', 1);
     toast(`Aviso enviado para ${data.alunos} alunos (${data.no_celular} no celular).`);
     trocarRota(location.pathname + '#/mais');
