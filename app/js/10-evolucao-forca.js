@@ -1098,7 +1098,28 @@ async function faseInfo(alunoId, semana) {
 /** séries, repetições e quantas devem sobrar para um exercício naquela semana (null = segue o que o treinador escreveu) */
 function prescSemana(fase, k, it, psr) {
   if (!fase || !it || semCarga(it)) return null;
-  if (String(it.repeticoes || '').trim()) return null; // o treinador escreveu as repetições: vale o que ele escreveu
+  // a fase da semana manda nas séries e repetições de todo exercício com peso, mesmo com repetições escritas no treino
+  // (assim o treinador muda a semana inteira num toque). Só não mexe em séries montadas uma a uma (pirâmide, aquecimento)
+  if (Array.isArray(it.series_det) && it.series_det.length) return null;
+  const escritas = String(it.repeticoes || '').trim();
+  // semana leve com repetições escritas: as mesmas repetições, com metade das séries
+  if (fase === 'deload' && escritas) {
+    const base = Math.min(5, numInt(it.series) || 3);
+    return {
+      series: Math.max(2, Math.round(base / 2)),
+      reps: escritas,
+      alvo: numInt(escritas) || 10,
+      rir: 4,
+      leve: true,
+      f: 'deload',
+    };
+  }
+  const lado = /cada lado|cada perna|cada bra[çc]o/i.exec(escritas);
+  const r = prescFase(fase, k, it, psr);
+  if (r && lado) r.reps += ' ' + lado[0].toLowerCase();
+  return r;
+}
+function prescFase(fase, k, it, psr) {
   let f = fase;
   const base = Math.min(5, numInt(it.series) || 3);
   // flexível: bem recuperado, força; normal, hipertrofia; cansado, hipertrofia mais leve (menos séries, 3 a 4 sobrando)

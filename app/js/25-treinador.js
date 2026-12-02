@@ -860,7 +860,7 @@ async function staffAluno(alunoId, aba, extra) {
           return `<span class="${j + 1 === infoF.k ? 'on' : ''}"><small>S${j + 1}</small><b>${x.series}×${x.reps.replace(' a ', '–')}</b><em>${x.rapido ? 'rápido' : 'sobra ' + x.rir}</em></span>`;
         }).join(
           '',
-        )}</div><p class="tiny dim">Vale para os exercícios com peso em que você deixou as repetições em branco. Se escrever as repetições no treino, vale o que você escreveu.</p></div>`;
+        )}</div><p class="tiny dim">Vale para todos os exercícios com peso dos treinos desta semana, mesmo os que têm repetições escritas. Exercícios por tempo, sem carga ou com séries montadas uma a uma (pirâmide) seguem como estão.</p></div>`;
     })();
     const temFixos = ativosT.some((t) => t.dias && t.dias.length) || offF.length;
     corpo =
@@ -1739,7 +1739,7 @@ async function staffTreinoEditor(alunoId, treinoId, modo) {
               ${tempo ? `<label><span class="tiny dim">Tempo (s)</span><input class="input c" data-f="repeticoes" data-tempo-in inputmode="numeric" value="${tempoSeg(it) || ''}" placeholder="30"></label>` : `<label><span class="tiny dim">Reps</span><input class="input c" data-f="repeticoes" value="${esc(it.repeticoes ?? '')}" placeholder="12"></label>`}
               <label><span class="tiny dim">Carga</span><input class="input c" data-f="carga" value="${esc(it.carga ?? '')}" placeholder="20 kg"></label>
               <label><span class="tiny dim">Desc. (s)</span><input class="input c" data-mask="num" inputmode="numeric" data-f="descanso_seg" value="${esc(it.descanso_seg ?? '')}" placeholder="60"></label>
-            </div><p class="tiny dim" style="margin-top:6px">${String(it.repeticoes ?? '').trim() ? 'Com as repetições escritas, séries e repetições ficam fixas. A carga continua subindo pelos registros do aluno.' : 'Reps em branco: séries e repetições seguem a fase de cada semana do ciclo, sozinhas, e a carga sobe pelos registros do aluno.'}</p><button type="button" class="link-btn small sd-on" data-sdon>Séries com carga ou reps diferentes (pirâmide, aquecimento)</button>`
+            </div><p class="tiny dim" style="margin-top:6px">${String(it.repeticoes ?? '').trim() ? 'Estas séries e repetições valem nas semanas sem fase. Na semana com fase marcada, séries e repetições seguem a fase sozinhas, e a carga sobe pelos registros do aluno.' : 'Reps em branco: séries e repetições seguem a fase de cada semana do ciclo, sozinhas, e a carga sobe pelos registros do aluno.'}</p><button type="button" class="link-btn small sd-on" data-sdon>Séries com carga ou reps diferentes (pirâmide, aquecimento)</button>`
             }
             ${opc}
             ${semCarga({ ...it, nx_exercicios: ex }) ? '' : `<div class="rm-linha">${+it.rm_est > 0 ? `<span class="tag ok">Máximo estimado ${fmtKg(+it.rm_est)}</span><span class="tiny dim">a carga de cada fase sai daqui</span>` : ''}<button type="button" class="link-btn small" data-rmteste>${+it.rm_est > 0 ? 'Refazer o cálculo' : 'Não sabe a carga do aluno?'}</button></div>`}
