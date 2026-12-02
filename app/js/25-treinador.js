@@ -851,6 +851,20 @@ async function staffAluno(alunoId, aba, extra) {
     faseF = infoF.fase;
     // o que muda nesta semana do bloco (séries, repetições e quantas sobram) e a progressão do bloco inteiro
     const progF = (() => {
+      if (faseF === 'ondulatorio' || faseF === 'conjugada') {
+        const linhas = ativosT
+          .map((t) => {
+            const f = faseDoTreino(faseF, t, infoF.k);
+            const x = PRESC_F[f] && PRESC_F[f].reps ? prescSemana(f, infoF.k, { series: 3 }, null) : null;
+            return x
+              ? `<li><b>${esc(t.titulo || 'Treino')}</b>: ${FASES_F[f].n.toLowerCase()}, ${prescTxt(x)}</li>`
+              : '';
+          })
+          .join('');
+        return linhas
+          ? `<div class="prog-f"><b>Semana ${infoF.k} de ${infoF.n} deste bloco.</b> Cada treino tem a sua faixa, pela letra do nome:<ul class="prog-f-t">${linhas}</ul><p class="tiny dim">Vale para os exercícios com peso, mesmo os que têm repetições escritas. A faixa de cada treino gira a cada semana. Exercícios por tempo, sem carga ou em pirâmide seguem como estão.</p></div>`
+          : '';
+      }
       if (!faseF || !PRESC_F[faseF] || !PRESC_F[faseF].reps) return '';
       const linha = (k) => prescSemana(faseF, k, { series: 3 }, null);
       const n = Math.min(infoF.n, 8);
@@ -1664,10 +1678,26 @@ async function staffTreinoEditor(alunoId, treinoId, modo) {
   })();
   // fase da semana vista: mostra em cada exercício como ele fica nesta semana (a fase manda em séries e repetições)
   const faseEd = ehModelo ? { fase: null } : await faseInfo(alunoId, semanaVista).catch(() => ({ fase: null }));
+  // conjugada e ondulatório: a faixa sai da letra do treino (A, B, C), igual à tela do aluno
+  const faseDoEd = () => (faseEd.fase ? faseDoTreino(faseEd.fase, t, faseEd.k) : null);
   const nestaSemana = (it, ex) => {
-    if (!faseEd.fase || !FASES_F[faseEd.fase]) return null;
-    const p = prescSemana(faseEd.fase, faseEd.k, { ...it, nx_exercicios: ex }, null);
+    const f = faseDoEd();
+    if (!f || !(f === 'deload' || f === 'flexivel' || (PRESC_F[f] && PRESC_F[f].reps))) return null;
+    const p = prescSemana(f, faseEd.k, { ...it, nx_exercicios: ex }, null);
     return p ? `${p.series} × ${p.reps}` : null;
+  };
+  const avisoFaseEd = () => {
+    const F = faseEd.fase && FASES_F[faseEd.fase];
+    if (!F) return '';
+    const f = faseDoEd();
+    const sem = faseEd.n > 1 ? ` (${faseEd.k} de ${faseEd.n})` : '';
+    const porTreino = f !== faseEd.fase && FASES_F[f];
+    const ini = `Semana de <b>${F.n.toLowerCase()}</b>${sem}${porTreino ? `: este treino fica em <b>${FASES_F[f].n.toLowerCase()}</b> (a faixa sai da letra do nome, A, B ou C)` : ''}`;
+    const regra =
+      f === 'autorregulada'
+        ? 'valem as séries e repetições escritas; a carga é ajustada pelo esforço, terminando com 2 sobrando'
+        : 'séries e repetições dos exercícios com peso seguem a fase. Veja “Nesta semana” em cada um. O que está escrito vale nas semanas sem fase';
+    return `<p class="ex-fase-aviso" style="--fc:${F.cor}">${ini}. Aqui ${regra}.</p>`;
   };
   let escopo = null; // 'todas' ou 'semana'
   // treino que o aluno ainda nunca fez (acabou de ser montado): mudança vale para todas as semanas, sem perguntar
@@ -1688,7 +1718,7 @@ async function staffTreinoEditor(alunoId, treinoId, modo) {
         <label class="row small" style="gap:10px;cursor:pointer;${ehModelo ? 'display:none' : ''}"><input type="checkbox" id="t-ativo" ${t.ativo ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--acc)"> Treino liberado para o aluno</label>
       </div>
       <div class="section"><div class="section-h"><h2 class="h2">Exercícios (${t.itens.length})</h2>${t.itens.length ? `<button class="link-btn small" id="exp-todos">${t.itens.every((x) => x._aberto) ? 'Recolher todos' : 'Expandir todos'}</button>` : slashes}</div>
-        ${faseEd.fase && FASES_F[faseEd.fase] ? `<p class="ex-fase-aviso" style="--fc:${FASES_F[faseEd.fase].cor}">Semana de <b>${FASES_F[faseEd.fase].n.toLowerCase()}</b>${faseEd.n > 1 ? ` (${faseEd.k} de ${faseEd.n})` : ''}: séries e repetições dos exercícios com peso seguem a fase. Veja “Nesta semana” em cada um. O que está escrito vale nas semanas sem fase.</p>` : ''}
+        ${avisoFaseEd()}
         <div class="ex-lista" id="itens">${
           t.itens
             .map((it, i) => {

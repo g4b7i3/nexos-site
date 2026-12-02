@@ -11,7 +11,7 @@ const src = fs
   .join('\n');
 // pega a declaração completa (função ou constante) pelo nome, contando chaves, colchetes e parênteses
 function pega(nome) {
-  const re = new RegExp(`^(async )?function ${nome}\\(|^const ${nome} = `, 'm');
+  const re = new RegExp(`^(async )?function ${nome}\\(|^const ${nome} =\\s`, 'm');
   const m = re.exec(src);
   if (!m) throw new Error('Não achei ' + nome);
   const i = m.index;
@@ -48,6 +48,7 @@ const nomes = [
   'TEMPO_RE',
   'ehTempo',
   'SEM_CARGA_G',
+  'SEM_CARGA_NOME',
   'semCarga',
   'rmEstimado',
   'ALVO_F',
@@ -60,6 +61,9 @@ const nomes = [
   'sugerirCarga',
   'sugerirCargaBase',
   'PRESC_F',
+  'seriesMontadas',
+  'juntarSeriesIguais',
+  'faseDoTreino',
   'prescSemana',
   'prescFase',
 ];
@@ -75,9 +79,88 @@ p = F.prescSemana('hipertrofia', 3, it({ repeticoes: '8 cada lado' }), null);
 ok(p && p.reps === '10 cada lado', 'mantém "cada lado"');
 ok(F.prescSemana('hipertrofia', 3, it({ repeticoes: '30 s' }), null) === null, 'exercício por tempo não muda');
 ok(
-  F.prescSemana('hipertrofia', 3, it({ repeticoes: '12', series_det: [{ reps: 12 }] }), null) === null,
+  F.prescSemana(
+    'hipertrofia',
+    3,
+    it({ repeticoes: '12', series_det: [{ reps: 12 }, { reps: 10 }, { reps: 8 }] }),
+    null,
+  ) === null,
   'pirâmide não muda',
 );
+// séries iguais gravadas uma a uma (12, 12) são série comum: a fase vale
+p = F.prescSemana('hipertrofia', 3, it({ repeticoes: '12', series_det: [{ reps: '12' }, { reps: '12' }] }), null);
+ok(p && p.reps === '10', 'séries iguais uma a uma seguem a fase');
+let j = F.juntarSeriesIguais({
+  series: 2,
+  repeticoes: '12',
+  series_det: [{ reps: '15' }, { reps: '15' }, { reps: '15' }],
+});
+ok(j.series === 3 && j.repeticoes === '15' && j.series_det === null, 'séries iguais viram série comum');
+j = F.juntarSeriesIguais({ series: 3, series_det: [{ reps: '12' }, { reps: '10' }] });
+ok(Array.isArray(j.series_det), 'pirâmide continua montada');
+// conjugada e ondulatório: cada treino tem a sua faixa pela letra
+ok(F.faseDoTreino('conjugada', { titulo: 'Treino A' }, 1) === 'forca', 'conjugada A = esforço máximo');
+ok(F.faseDoTreino('conjugada', { titulo: 'Treino B' }, 1) === 'potencia', 'conjugada B = esforço dinâmico');
+ok(F.faseDoTreino('conjugada', { titulo: 'Treino C' }, 1) === 'hipertrofia', 'conjugada C = repetições');
+ok(F.faseDoTreino('ondulatorio', { titulo: 'Treino A' }, 2) === 'hipertrofia', 'ondulatório gira a cada semana');
+ok(F.faseDoTreino('hipertrofia', { titulo: 'Treino A' }, 1) === 'hipertrofia', 'fase comum não muda');
+for (const f of ['resistencia', 'hipertrofia', 'forca', 'potencia', 'deload', 'flexivel', 'ondulatorio', 'conjugada']) {
+  for (const l of ['A', 'B', 'C', 'D', 'Superiores']) {
+    const ft = F.faseDoTreino(f, { titulo: 'Treino ' + l }, 1);
+    const r = F.prescSemana(ft, 1, it({ repeticoes: '15' }), 6);
+    ok(r && r.series >= 2 && r.series <= 5 && String(r.reps).trim(), `fase ${f}, treino ${l}: prescrição válida`);
+  }
+}
+ok(
+  F.prescSemana(
+    'hipertrofia',
+    1,
+    { series: 2, repeticoes: '12', nx_exercicios: { nome: 'Mobilidade de ombro com o bastão', grupo: 'Ombros' } },
+    null,
+  ) === null,
+  'mobilidade no grupo de um músculo não muda',
+);
+ok(
+  F.prescSemana(
+    'hipertrofia',
+    1,
+    { series: 2, repeticoes: '12', nx_exercicios: { nome: 'Rotação', grupo: 'Ombros', categoria: 'Alongamento' } },
+    null,
+  ) === null,
+  'categoria alongamento não muda',
+);
+ok(
+  F.prescSemana(
+    'hipertrofia',
+    1,
+    { series: 3, repeticoes: '15', nx_exercicios: { nome: 'Superman', grupo: 'Abdômen' } },
+    null,
+  ) === null,
+  'abdômen não muda',
+);
+ok(
+  F.prescSemana(
+    'hipertrofia',
+    1,
+    {
+      series: 3,
+      repeticoes: '15',
+      nx_exercicios: { nome: 'Flexão de braços com pés na bola', grupo: 'Peito', equipamento: 'Bola suíça' },
+    },
+    null,
+  ) === null,
+  'peso do corpo na bola não muda',
+);
+ok(
+  F.prescSemana(
+    'hipertrofia',
+    1,
+    { series: 3, repeticoes: '15-18', nx_exercicios: { nome: 'Puxada triângulo', grupo: 'Costas' } },
+    null,
+  )?.reps === '12',
+  'exercício com peso sem equipamento cadastrado segue a fase',
+);
+ok(F.prescSemana('autorregulada', 1, it({ repeticoes: '15' }), null) === null, 'autorregulada vale o escrito');
 ok(
   F.prescSemana('hipertrofia', 3, { series: 3, repeticoes: '12', nx_exercicios: { grupo: 'Core' } }, null) === null,
   'sem carga não muda',

@@ -462,14 +462,28 @@ const extraLimpo = (x) => {
   return Object.keys(o).length ? o : null;
 };
 
-const SEM_CARGA_G = ['Core', 'Pliometria', 'Alongamento', 'Cardio', 'Mobilidade', 'Corrida/Educativo', 'Funcional'];
+const SEM_CARGA_G = [
+  'Core',
+  'Abdômen',
+  'Pliometria',
+  'Alongamento',
+  'Cardio',
+  'Mobilidade',
+  'Corrida/Educativo',
+  'Funcional',
+];
+// mobilidade, alongamento e aquecimento não têm carga mesmo quando o grupo é um músculo (ex.: "Mobilidade de ombro")
+const SEM_CARGA_NOME =
+  /^(mobilidade|alongamento|aquecimento|ativa[çc][ãa]o|libera[çc][ãa]o|respira[çc][ãa]o|prancha|abdominal|superman)\b/i;
 const semCarga = (it) => {
   const ex = it.nx_exercicios || {};
   return (
     SEM_CARGA_G.includes(ex.grupo) ||
+    ['Mobilidade', 'Alongamento'].includes(ex.categoria) ||
+    SEM_CARGA_NOME.test(String(ex.nome || '').trim()) ||
     /\d\s*(s|seg|min)\b/i.test(String(it.repeticoes || '')) ||
     ehTempo(it) ||
-    /peso do corpo|peso corporal|nenhum/i.test(ex.equipamento || '')
+    /peso do corpo|peso corporal|nenhum|bola su[íi][çc]a/i.test(ex.equipamento || '')
   );
 };
 const rmEstimado = (kg, reps, rir) => {
@@ -607,7 +621,7 @@ async function viewExecucao(treinoId, preview) {
   const { data: t, error } = await sb
     .from('nx_treinos')
     .select(
-      '*, nx_treino_itens(*, nx_exercicios(nome,grupo,equipamento,descricao,video_url,capa_url,video_credito,com_audio,imagens,instrucoes,musculos,musculos_sec,nivel,ref_externa))',
+      '*, nx_treino_itens(*, nx_exercicios(nome,grupo,categoria,equipamento,descricao,video_url,capa_url,video_credito,com_audio,imagens,instrucoes,musculos,musculos_sec,nivel,ref_externa))',
     )
     .eq('id', treinoId)
     .maybeSingle();
@@ -724,6 +738,7 @@ async function viewExecucao(treinoId, preview) {
     store.set(key, st);
   }
   const feitos = new Set(st.feitos);
+  if (fase) itens.forEach(juntarSeriesIguais);
   const marcaPresc = () =>
     itens.forEach((it) => {
       it._presc = prescSemana(fase, fInfo.k, it, st.psr);
@@ -1153,12 +1168,30 @@ async function faseInfo(alunoId, semana) {
   for (let w = somaDias(semana, 7); carga(map[w]); w = somaDias(w, 7)) n++;
   return { fase: f, k, n };
 }
+// séries montadas uma a uma só contam como pirâmide quando mudam de uma para outra; todas iguais (12, 12) é série comum
+const seriesMontadas = (it) => {
+  const d = Array.isArray(it && it.series_det) ? it.series_det : [];
+  if (!d.length) return false;
+  const chave = (x) => [x && x.reps, x && x.carga, x && x.desc].map((v) => String(v ?? '').trim()).join('|');
+  return new Set(d.map(chave)).size > 1;
+};
+/** séries todas iguais viram série comum (para a fase poder mudar séries e repetições) */
+const juntarSeriesIguais = (it) => {
+  const d = Array.isArray(it.series_det) ? it.series_det : [];
+  if (!d.length || seriesMontadas(it)) return it;
+  const x = d[0] || {};
+  it.series = d.length;
+  if (String(x.reps ?? '').trim()) it.repeticoes = String(x.reps).trim();
+  if (String(x.carga ?? '').trim() && !String(it.carga ?? '').trim()) it.carga = x.carga;
+  it.series_det = null;
+  return it;
+};
 /** séries, repetições e quantas devem sobrar para um exercício naquela semana (null = segue o que o treinador escreveu) */
 function prescSemana(fase, k, it, psr) {
   if (!fase || !it || semCarga(it)) return null;
   // a fase da semana manda nas séries e repetições de todo exercício com peso, mesmo com repetições escritas no treino
   // (assim o treinador muda a semana inteira num toque). Só não mexe em séries montadas uma a uma (pirâmide, aquecimento)
-  if (Array.isArray(it.series_det) && it.series_det.length) return null;
+  if (seriesMontadas(it)) return null;
   const escritas = String(it.repeticoes || '').trim();
   // semana leve com repetições escritas: as mesmas repetições, com metade das séries
   if (fase === 'deload' && escritas) {

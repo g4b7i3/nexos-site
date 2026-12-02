@@ -5936,3 +5936,4 @@ body.mv-aberta{overflow:hidden}
 .ex-li-t .ex-semana{display:block;margin-top:2px;color:var(--fc,var(--acc));font-weight:700}
 .ex-li-t .ex-semana b{font-weight:800}
 .ex-fase-aviso{margin:8px 0 10px;padding:10px 12px;border-radius:12px;font-size:.82rem;line-height:1.4;border-left:4px solid var(--fc,var(--acc));background:color-mix(in srgb,var(--fc,#6d4aff) 9%,transparent)}
+.prog-f-t{margin:8px 0 6px;padding-left:18px;display:grid;gap:4px}.prog-f-t li{line-height:1.35}
