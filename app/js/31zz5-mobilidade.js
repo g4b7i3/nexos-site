@@ -527,7 +527,7 @@ async function mobAquecPreencher(raiz) {
 async function mobAlunosEscolha() {
   const { data } = await sb
     .from('nx_membros')
-    .select('user_id,nome,ativo,treinador_id,treinador_forca_id,treinador_corrida_id')
+    .select('user_id,nome,foto_url,ativo,treinador_id,treinador_forca_id,treinador_corrida_id')
     .eq('org_id', S.org.id)
     .eq('papel', 'aluno')
     .order('nome');
@@ -572,11 +572,12 @@ function mobEscolherVarios(exs, aoConfirmar) {
   const sel = [];
   let q = '',
     soMob = true,
+    soEq = true,
     n = 60;
   openSheet(
     `<div class="h2" style="padding-right:44px">Adicionar vídeos</div>
     <div class="search" style="margin-top:12px">${I.search}<input class="input" id="mv-q" placeholder="Buscar exercício"></div>
-    <div class="chips" style="margin-top:10px"><button type="button" class="chip on" id="mv-mob">Só mobilidade</button></div>
+    <div class="chips" style="margin-top:10px"><button type="button" class="chip on" id="mv-eq">Da equipe</button><button type="button" class="chip on" id="mv-mob">Só mobilidade</button></div>
     <div class="mv-lista" id="mv-l" style="margin-top:10px"></div>
     <div class="mv-pe"><button class="btn block" id="mv-ok" disabled>Marque os vídeos</button></div>`,
     (root) => {
@@ -584,6 +585,7 @@ function mobEscolherVarios(exs, aoConfirmar) {
         const nq = semAcento(q);
         const l = exs.filter(
           (e) =>
+            (!soEq || e.criado_por || /nexos|equipe/i.test(e.fonte || '')) &&
             (!soMob || /mobilidade|alongamento/i.test(`${e.grupo} ${e.categoria}`)) &&
             (!nq || semAcento(e.nome).includes(nq)),
         );
@@ -619,6 +621,12 @@ function mobEscolherVarios(exs, aoConfirmar) {
       root.querySelector('#mv-mob').onclick = (e) => {
         soMob = !soMob;
         e.currentTarget.classList.toggle('on', soMob);
+        n = 60;
+        draw();
+      };
+      root.querySelector('#mv-eq').onclick = (e) => {
+        soEq = !soEq;
+        e.currentTarget.classList.toggle('on', soEq);
         n = 60;
         draw();
       };
@@ -729,7 +737,7 @@ async function mobMontar(rid) {
               .filter((a) => !nq || semAcento(a.nome).includes(nq))
               .map(
                 (a) =>
-                  `<label class="pa-item ${sel.has(a.user_id) ? 'on' : ''}"><input type="checkbox" data-a="${a.user_id}" ${sel.has(a.user_id) ? 'checked' : ''}><div class="av">${esc(initials(a.nome))}</div><div class="grow"><b>${esc(a.nome)}</b></div><span class="pa-check">${I.check}</span></label>`,
+                  `<label class="pa-item ${sel.has(a.user_id) ? 'on' : ''}"><input type="checkbox" data-a="${a.user_id}" ${sel.has(a.user_id) ? 'checked' : ''}>${avAluno(a)}<div class="grow"><b>${esc(a.nome)}</b></div><span class="pa-check">${I.check}</span></label>`,
               )
               .join('') || '<p class="small muted">Nenhum aluno encontrado.</p>';
           root.querySelector('#ma-ok').textContent = sel.size
