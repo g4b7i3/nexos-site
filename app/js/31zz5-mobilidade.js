@@ -761,48 +761,67 @@ async function mobMontar(rid) {
     const { data } = await sb.from('nx_exercicios').select('id,nome,grupo,video_url,capa_url,imagens').in('id', faltam);
     (data || []).forEach((e) => (exDe[e.id] = e));
   }
+  // escolher os alunos em tela cheia (na janela de baixo, tocar num aluno fazia a lista pular e sumir)
   const escolher = () => {
     const sel = new Set(st.alunos);
     let q = '';
-    openSheet(
-      `<div class="h2">Para quem é este aquecimento</div>
-      <div class="search" style="margin-top:12px">${I.search}<input class="input" id="ma-q" placeholder="Buscar aluno"></div>
-      <div class="stack pa-lista" id="ma-l" style="margin-top:10px"></div>
-      <button class="btn block" id="ma-ok" style="margin-top:12px">Pronto</button>`,
-      (root) => {
-        const draw = () => {
-          const nq = semAcento(q);
-          root.querySelector('#ma-l').innerHTML =
-            alunos
-              .filter((a) => !nq || semAcento(a.nome).includes(nq))
-              .map(
-                (a) =>
-                  `<label class="pa-item ${sel.has(a.user_id) ? 'on' : ''}"><input type="checkbox" data-a="${a.user_id}" ${sel.has(a.user_id) ? 'checked' : ''}>${avAluno(a)}<div class="grow"><b>${esc(a.nome)}</b></div><span class="pa-check">${I.check}</span></label>`,
-              )
-              .join('') || '<p class="small muted">Nenhum aluno encontrado.</p>';
-          root.querySelector('#ma-ok').textContent = sel.size
-            ? `Pronto, ${sel.size} aluno${sel.size > 1 ? 's' : ''}`
-            : 'Pronto';
-        };
-        draw();
-        root.querySelector('#ma-q').oninput = (e) => {
-          q = e.target.value;
-          draw();
-        };
-        root.querySelector('#ma-l').onchange = (e) => {
-          const c = e.target.closest('[data-a]');
-          if (!c) return;
-          c.checked ? sel.add(c.dataset.a) : sel.delete(c.dataset.a);
-          draw();
-        };
-        root.querySelector('#ma-ok').onclick = () => {
-          st.alunos = sel;
-          if (!sel.size) st.quem = 'guardar';
-          closeSheet();
-          desenhar();
-        };
-      },
-    );
+    const tela = document.createElement('div');
+    tela.className = 'mv-tela';
+    tela.setAttribute('role', 'dialog');
+    tela.innerHTML = `<div class="mv-cab"><button type="button" class="icon-btn" id="ma-x" aria-label="Fechar">×</button><b class="h2">Para quem é</b></div>
+      <div class="mv-filtros"><div class="search">${I.search}<input class="input" id="ma-q" placeholder="Buscar aluno"></div>
+      <div class="row between" style="margin-top:10px"><button type="button" class="link-btn small" id="ma-todos">Marcar todos</button><span class="small muted" id="ma-n"></span></div></div>
+      <div class="mv-lista" id="ma-l"></div>
+      <div class="mv-pe"><button class="btn block" id="ma-ok">Pronto</button></div>`;
+    document.body.appendChild(tela);
+    document.body.classList.add('mv-aberta');
+    const fechar = () => {
+      tela.remove();
+      document.body.classList.remove('mv-aberta');
+    };
+    const draw = () => {
+      const nq = semAcento(q);
+      const lista = tela.querySelector('#ma-l'),
+        topo = lista.scrollTop;
+      lista.innerHTML =
+        alunos
+          .filter((a) => !nq || semAcento(a.nome).includes(nq))
+          .map(
+            (a) =>
+              `<button type="button" class="mv-it ma-it ${sel.has(a.user_id) ? 'on' : ''}" data-a="${a.user_id}">${avAluno(a)}<span class="grow"><b class="ellip2">${esc(a.nome)}</b></span><span class="mv-n">${sel.has(a.user_id) ? '✓' : ''}</span></button>`,
+          )
+          .join('') || '<p class="small muted" style="padding:16px 0">Nenhum aluno encontrado.</p>';
+      lista.scrollTop = topo;
+      tela.querySelector('#ma-n').textContent = sel.size
+        ? `${sel.size} selecionado${sel.size > 1 ? 's' : ''}`
+        : 'nenhum selecionado';
+      tela.querySelector('#ma-ok').textContent = sel.size
+        ? `Pronto, ${sel.size} aluno${sel.size > 1 ? 's' : ''}`
+        : 'Pronto';
+    };
+    draw();
+    tela.querySelector('#ma-x').onclick = fechar;
+    tela.querySelector('#ma-q').oninput = (e) => {
+      q = e.target.value;
+      draw();
+    };
+    tela.querySelector('#ma-todos').onclick = () => {
+      const todos = alunos.every((a) => sel.has(a.user_id));
+      alunos.forEach((a) => (todos ? sel.delete(a.user_id) : sel.add(a.user_id)));
+      draw();
+    };
+    tela.querySelector('#ma-l').onclick = (e) => {
+      const b = e.target.closest('[data-a]');
+      if (!b) return;
+      sel.has(b.dataset.a) ? sel.delete(b.dataset.a) : sel.add(b.dataset.a);
+      draw();
+    };
+    tela.querySelector('#ma-ok').onclick = () => {
+      st.alunos = sel;
+      if (!sel.size) st.quem = 'guardar';
+      fechar();
+      desenhar();
+    };
   };
   const desenhar = () => {
     const tot = st.itens.length ? alMinutos(st.itens) * st.voltas : 0;
