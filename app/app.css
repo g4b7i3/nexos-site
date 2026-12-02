@@ -5720,6 +5720,7 @@ a.opcao{text-decoration:none}.gps-onde .btn{justify-content:center;gap:6px}.gps-
 .mob-porque{margin-top:12px}
 .mob-porque b{display:block;margin-bottom:4px}
 .mob-topo .med-logo{background:linear-gradient(140deg,#0f5c4d,#22a87a);box-shadow:0 8px 22px -8px rgba(34,168,122,.9)}
+.mob-logo img{width:40px;height:auto;display:block}
 .mob-banner{display:flex;align-items:center;gap:14px;padding:18px;border-radius:22px;color:#fff;text-decoration:none;background:radial-gradient(90% 140% at 100% 0%,#22a87a 0%,rgba(34,168,122,0) 60%),linear-gradient(150deg,#0b2a33,#0b1d40);box-shadow:0 10px 26px -10px rgba(11,42,51,.7)}
 .mob-banner b{display:block;font-family:var(--f-h);font-size:1.12rem;line-height:1.2}
 .mob-banner small{display:block;margin-top:4px;font-size:.84rem;color:#cfe7ef;line-height:1.35}

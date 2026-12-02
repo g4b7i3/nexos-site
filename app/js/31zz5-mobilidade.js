@@ -404,8 +404,6 @@ const MOB_FONTES = [
   'Koc TA e colegas (2023). Diretriz para dor no calcanhar e fascite plantar. Journal of Orthopaedic & Sports Physical Therapy.',
   'Zaccaro A e colegas (2018). Respiração lenta e relaxamento. Frontiers in Human Neuroscience.',
 ];
-const MOB_IC =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="2"/><path d="M4 21l4-6 3 1 2-5 4 3 3-1"/><path d="M11 16l-2-4 4-2"/></svg>';
 
 const mobMin = (s) => alMinutos(s.itens) * Math.max(1, s.voltas || 1);
 const mobDaRegiao = (r) => {
@@ -461,7 +459,7 @@ async function viewMobilidade(id) {
   const sexo = (S.me && S.me.sexo) || 'M';
   $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a>
     <div class="mob-topo">
-      <div class="med-topo-cab"><span class="med-logo">${MOB_IC}</span><div><p class="med-eyebrow">Corpo em movimento</p><h1>Alongamento e mobilidade</h1></div></div>
+      <div class="med-topo-cab"><span class="med-logo mob-logo"><img src="icons/simbolo.svg" alt=""></span><div><p class="med-eyebrow">Corpo em movimento</p><h1>Alongamento e mobilidade</h1></div></div>
       ${S.staff ? '<p class="mob-topo-txt">Sessões guiadas que os alunos fazem sozinhos, com os vídeos da equipe.</p>' : `<div class="med-stats"><div><b>${semana.length}</b><span>${semana.length === 1 ? 'sessão' : 'sessões'} nesta semana</span></div><div><b>${minSem}</b><span>min nesta semana</span></div><div><b>${hist.length}</b><span>no total</span></div></div>`}
     </div>
     <a class="med-sug" href="#/mobilidade/${sug.id}"><span class="med-sug-play">${I.play}</span><span><small>${h < 10 ? 'PARA COMEÇAR O DIA' : h >= 21 || h < 4 ? 'PARA ESTA NOITE' : h >= 17 ? 'DEPOIS DO TREINO' : 'PARA AGORA'}</small><b>${esc(sug.titulo)}</b><em>${mobMin(sug)} min · guiada com vídeo</em></span></a>
