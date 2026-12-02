@@ -443,6 +443,41 @@ async function mobHistorico() {
   return data || [];
 }
 
+/* fileira de sessões que desliza para os lados: o cartão do centro fica de frente; os vizinhos diminuem, apagam
+   e giram de leve conforme o dedo arrasta; os pontos mostram qual está no centro */
+const mobCarrosselHTML = (cards) =>
+  `<div class="mob-car"><div class="mob-trilho">${cards.join('')}</div><div class="mob-pontos">${cards.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div></div>`;
+function mobCarrossel(car) {
+  const t = car.querySelector('.mob-trilho'),
+    cs = [...t.children],
+    ps = [...car.querySelectorAll('.mob-pontos i')],
+    calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let pedido = 0;
+  const pinta = () => {
+    pedido = 0;
+    const r = t.getBoundingClientRect(),
+      cx = r.left + r.width / 2;
+    let melhor = 0,
+      menor = Infinity;
+    cs.forEach((c, i) => {
+      const b = c.getBoundingClientRect(),
+        d = (b.left + b.width / 2 - cx) / b.width,
+        a = Math.min(1, Math.abs(d));
+      if (!calmo) {
+        c.style.transform = `perspective(900px) rotateY(${(-d * 14).toFixed(2)}deg) scale(${(1 - a * 0.1).toFixed(3)})`;
+        c.style.opacity = (1 - a * 0.35).toFixed(2);
+      }
+      if (Math.abs(d) < menor) {
+        menor = Math.abs(d);
+        melhor = i;
+      }
+    });
+    ps.forEach((p, i) => p.classList.toggle('on', i === melhor));
+  };
+  t.addEventListener('scroll', () => pedido || (pedido = requestAnimationFrame(pinta)), { passive: true });
+  pinta();
+}
+
 // tela principal e cada sessão (#/mobilidade e #/mobilidade/<id>)
 async function viewMobilidade(id) {
   if (id) return mobAbrir(id);
@@ -455,7 +490,7 @@ async function viewMobilidade(id) {
   const sugId = h < 10 ? 'pre-corrida' : h >= 21 || h < 4 ? 'relaxar' : h >= 17 ? 'pos-corrida' : 'circuito';
   const sug = mobSessao(sugId);
   const card = (s) =>
-    `<a class="mob-card" href="#/mobilidade/${s.id}" style="--c1:${s.cor[0]};--c2:${s.cor[1]}"><b>${esc(s.titulo)}</b><span>${esc(s.sub)}</span><em>${mobMin(s)} min${s.voltas > 1 ? ` · ${s.itens.length} exercícios, ${s.voltas} voltas` : ` · ${s.itens.length} exercícios`}</em></a>`;
+    `<a class="mob-cc" href="#/mobilidade/${s.id}" style="--c1:${s.cor[0]};--c2:${s.cor[1]}"><div class="mob-cc-top"><span class="mob-cc-min">${mobMin(s)}<small>min</small></span>${s.voltas > 1 ? `<span class="mob-cc-vol">${s.voltas} voltas</span>` : ''}</div><b>${esc(s.titulo)}</b><span class="d">${esc(s.sub)}</span><div class="mob-cc-pe"><span class="mob-cc-ex">${s.itens.length} exercícios</span><span class="mob-cc-play">${I.play}</span></div></a>`;
   const sexo = (S.me && S.me.sexo) || 'M';
   $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a>
     <div class="mob-topo">
@@ -465,11 +500,7 @@ async function viewMobilidade(id) {
     <a class="med-sug" href="#/mobilidade/${sug.id}"><span class="med-sug-play">${I.play}</span><span><small>${h < 10 ? 'PARA COMEÇAR O DIA' : h >= 21 || h < 4 ? 'PARA ESTA NOITE' : h >= 17 ? 'DEPOIS DO TREINO' : 'PARA AGORA'}</small><b>${esc(sug.titulo)}</b><em>${mobMin(sug)} min · guiada com vídeo</em></span></a>
     ${MOB_GRUPOS.map(
       ([g, t, d]) =>
-        `<div class="section"><div class="section-h"><h2 class="h2">${t}</h2></div><p class="small muted" style="margin:-6px 0 10px">${d}</p><div class="mob-grade">${MOB_SESSOES.filter(
-          (s) => s.g === g,
-        )
-          .map(card)
-          .join('')}</div></div>`,
+        `<div class="section"><div class="section-h"><h2 class="h2">${t}</h2></div><p class="small muted" style="margin:-6px 0 10px">${d}</p>${mobCarrosselHTML(MOB_SESSOES.filter((s) => s.g === g).map(card))}</div>`,
     ).join('')}
     <div class="section" id="mob-dor"><div class="section-h"><h2 class="h2">Onde dói?</h2></div>
       <p class="small muted" style="margin:-6px 0 10px">Toque na região do incômodo para abrir a sessão dela. Serve para incômodo leve. Dor forte, que piora correndo, com inchaço ou formigamento, ou que dura mais de uma semana: pare e fale com o seu treinador.</p>
@@ -483,6 +514,7 @@ async function viewMobilidade(id) {
       <p>O ganho de amplitude vem da regularidade: somar uns 5 minutos por semana para cada região já faz diferença. O treino de força também melhora a amplitude.</p>
       <p>O que mais protege contra lesões é o treino de força. A mobilidade e o alongamento completam esse cuidado, ajudam no conforto e na sensação de corpo solto, mas não substituem a força.</p>
       <p class="tiny dim" style="margin-top:8px">Fontes: ${MOB_FONTES.map(esc).join(' ')}</p></details>`;
+  $app.querySelectorAll('.mob-car').forEach(mobCarrossel);
   const msg = document.getElementById('mob-dor-msg');
   $app.querySelector('.mob-mapa').onclick = (e) => {
     const p = e.target.closest('[data-r]');
