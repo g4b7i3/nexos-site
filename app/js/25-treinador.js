@@ -991,7 +991,7 @@ async function staffAluno(alunoId, aba, extra) {
       <label class="field" style="margin-top:12px"><span>Treinador de força</span><select class="select" id="resp-forca"><option value="">O mesmo responsável</option>${eqD.map((p) => `<option value="${p.user_id}" ${p.user_id === m.treinador_forca_id ? 'selected' : ''}>${esc(p.nome)}${p.user_id === S.user.id ? ' (você)' : ''}</option>`).join('')}</select></label>
       <label class="field" style="margin-top:12px"><span>Treinador de corrida</span><select class="select" id="resp-corrida"><option value="">O mesmo responsável</option>${eqD.map((p) => `<option value="${p.user_id}" ${p.user_id === m.treinador_corrida_id ? 'selected' : ''}>${esc(p.nome)}${p.user_id === S.user.id ? ' (você)' : ''}</option>`).join('')}</select></label>
       <p class="tiny dim" style="margin-top:6px">O responsável fica com o plano, as mensalidades e o contato principal. Quando outro treinador cuida da força ou da corrida, o aluno aparece para ele também, com a planilha dessa modalidade, o check-in e a conversa.</p></div>
-      <div class="card" id="mods-card"><b>O que o aluno faz com a Nexos</b><p class="small muted" style="margin:4px 0 10px">O app do aluno mostra só o que estiver marcado.</p>${modsHTML(m.modalidades)}</div>` +
+      <div class="card" id="mods-card"><b>O que o aluno faz com a Nexos</b><p class="small muted" style="margin:4px 0 10px">O app do aluno mostra só o que estiver marcado.</p>${modsHTML(m.modalidades)}<a class="list-item" href="#/hyrox/${m.user_id}" style="margin-top:10px;color:inherit"><div class="grow"><b>Hyrox</b><div class="small muted">Prova, plano de prova, estações e simulados</div></div>${I.chev}</a></div>` +
       encaminharCardHTML(m) +
       planoInfo.html +
       corpo;

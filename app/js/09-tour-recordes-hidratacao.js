@@ -1049,6 +1049,7 @@ async function alunoHoje() {
     ${corrNova ? `<button class="card-cta" id="card-nova" style="margin-top:12px"><span class="card-cta-ic">${I.cam}</span><div class="grow" style="text-align:left"><b>Corrida de ${fmtKm(corrNova.distancia_m, 1)} registrada!</b><span class="small">Gere o card e poste no seu story</span></div>${I.chev}</button>` : ''}
     <div id="ciclo-box"></div>
     </div><div class="hoje-side">
+    <div id="hx-hoje"></div>
     <p class="sec-lbl hide-desk">Seus números</p>
     <div id="agua-box" class="agua-box"></div>
     <div class="hoje-tiles">
@@ -1069,6 +1070,7 @@ async function alunoHoje() {
   cartaoMural().catch(() => {});
   atendimentoHoje().catch(() => {});
   mobAquecPreencher($app).catch(() => {});
+  hxaFaixas($app).catch(() => {});
   gpsPendenteCard(document.getElementById('gps-pend')).catch(() => {});
   gpsSemDestaqueGarmin($app);
   const pendSec = document.getElementById('pend-sec');
