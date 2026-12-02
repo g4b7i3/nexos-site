@@ -107,10 +107,11 @@ function garminItem(p, perfil) {
   };
   const conv = (s, emSerie) => {
     const zi = ZONAS_INFO[s.z] || ZONAS_INFO.leve;
-    const [pmin, pmax] = (perfil && perfil.pse && !temPc(s)) || alvoLivre(s) ? [null, null] : faixaPasso(s, perfil); // todo passo leva a faixa de pace como alvo (no modo adaptação, sem alvo)
+    const [pmin, pmax] =
+      (perfil && perfil.pse && !temPc(s)) || alvoLivre(s) || s.bt ? [null, null] : faixaPasso(s, perfil); // bt (Hyrox): sem alerta de ritmo // todo passo leva a faixa de pace como alvo (no modo adaptação, sem alvo)
     return {
       int: s.k === 'co' && !emSerie ? 'ACTIVE' : INT[s.k] || 'ACTIVE',
-      dur: s.med === 'min' ? 'TIME' : 'DISTANCE',
+      dur: s.bt ? 'OPEN' : s.med === 'min' ? 'TIME' : 'DISTANCE', // bt: a parte termina no botão de volta (Hyrox)
       valor: s.med === 'km' ? s.v * 1000 : s.med === 'm' ? s.v : s.v * 60,
       pmin: pmin && Math.round(pmin),
       pmax: pmax && Math.round(pmax),
@@ -151,6 +152,7 @@ function garminItem(p, perfil) {
     .join('\n');
   const montar = (sobre) =>
     [
+      est.some((x) => x.bt) ? 'Aperte o botão de VOLTA ao terminar cada parte.' : '',
       `TREINO\n${estruturaTxt}`,
       `Total est.: ${tot.soDist ? '' : '≈ '}${tot.km} · ${tot.soTempo ? '' : '≈ '}${tot.tempo}`,
       p.descricao ? 'Treinador: ' + p.descricao : '',

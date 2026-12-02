@@ -5899,3 +5899,11 @@ body.mv-aberta{overflow:hidden}
 .hxa-alerta span{display:block;font-size:.82rem;margin-top:4px;line-height:1.4}
 .hxa-lin{display:flex;align-items:center;gap:10px}
 .hxa-lin b{font-family:var(--f-h)}
+/* Hyrox: simulado mandado para o relógio */
+.hxa-env{margin-top:10px;display:grid;gap:8px;font-size:.86rem}
+.hxa-env b{font-size:.78rem;color:var(--muted)}
+.hxa-env b.ok{color:var(--ok,#1f9d55)}
+.hxa-env b.erro{color:var(--warn,#c2410c)}
+.hxa-r-lista{margin:4px 0 14px;padding-left:22px;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+.hxa-r-lista li.est{color:var(--muted)}
+.btn .rel-ic{width:18px;height:18px;vertical-align:-3px;margin-right:6px}

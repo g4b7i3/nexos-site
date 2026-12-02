@@ -1015,7 +1015,9 @@ const medTxt = (s) =>
     ? `${String(s.v).replace('.', ',')} km`
     : s.med === 'm'
       ? `${s.v} m`
-      : `${String(s.v).replace('.', ',')} min`;
+      : s.med === 'rep'
+        ? `${s.v} repetições`
+        : `${String(s.v).replace('.', ',')} min`;
 function descreverEstrutura(estrutura, perfil) {
   // plano km por km: em vez de listar cada quilômetro, resume a distância e os ritmos
   const kms = (estrutura || []).filter(temPc);
