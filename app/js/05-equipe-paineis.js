@@ -922,10 +922,10 @@ function alunoMais() {
       ${it('#/saude', I.check, 'Minha ficha de saúde', 'Anamnese e PAR-Q')}
       <span id="mais-dicas" style="display:contents">${it('#/dicas', I.ficha, 'Dicas da Nexos', 'Sono, alimentação, recuperação e prova')}</span>
     </div>
+    <p class="sec-lbl">Alongamento e mobilidade</p><a class="mob-banner" href="#/mobilidade"><span class="mob-banner-ic">${MOB_IC}</span><span class="grow"><b>Alongamento e mobilidade</b><small>Circuitos com os vídeos da equipe, antes e depois do treino, para relaxar e para onde dói</small></span><span class="mob-banner-ir">${I.chev}</span></a>
     <p class="sec-lbl">Entretenimento</p><div class="stack" id="mais-entret">
       <a class="list-item tv-item" href="#/tv" style="color:inherit"><span class="ativ-ic tv-ic">${TV_IC}</span><div class="grow"><b>TV Nexos</b><div class="small muted">Filmes e documentários de corrida, filmes completos e sala infantil</div></div>${I.chev}</a>
       <a class="list-item" href="#/meditacao" style="color:inherit"><span class="ativ-ic med-ic">${MEDIT_IC}</span><div class="grow"><b>Meditação</b><div class="small muted">Sessões guiadas para acalmar, focar, recuperar e dormir</div></div>${I.chev}</a>
-      <a class="list-item" href="#/mobilidade" style="color:inherit"><span class="ativ-ic mob-ic">${MOB_IC}</span><div class="grow"><b>Alongamento e mobilidade</b><div class="small muted">Circuitos, antes e depois do treino, para relaxar e para onde dói</div></div>${I.chev}</a>
       <a class="list-item" href="/app/espaco/" style="color:inherit"><span class="ativ-ic esp-ic">${ESPACO_IC}</span><div class="grow"><b>Viagem pelo espaço</b><div class="small muted">Sistema Solar, Via Láctea e galáxias em 3D · voe de foguete</div></div>${I.chev}</a>
     </div>
     <p class="sec-lbl">Conta</p><div class="stack" id="mais-conta">
