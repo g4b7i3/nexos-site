@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261202134551';
+const NX_BUILD = 'v20261202135359';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -131,6 +131,18 @@ const quando = (d) => {
   return n <= 0 ? 'hoje' : n === 1 ? 'ontem' : `há ${n} dias`;
 };
 const minutos = (a, b) => Math.max(1, Math.round((new Date(b) - new Date(a)) / 60000));
+// treino de força esquecido aberto (encerrado mais de 3 h depois): conta no dia em que foi encerrado, que é quando o
+// aluno marcou as séries, e fica sem duração
+function normalizarSessoes(lista) {
+  (lista || []).forEach((s) => {
+    if (!s._esquecida && s.finalizado_em && minutos(s.iniciado_em, s.finalizado_em) > 180) {
+      s._esquecida = true;
+      s._iniciado_real = s.iniciado_em;
+      s.iniciado_em = s.finalizado_em;
+    }
+  });
+  return lista || [];
+}
 // duração de um treino de força no app; passa de 3 h quando o aluno esquece o treino aberto e encerra depois: aí não vale
 const minutosSessao = (s) => {
   if (!s || !s.finalizado_em || s._esquecida) return null;

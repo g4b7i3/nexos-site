@@ -335,13 +335,13 @@ async function historicoAluno(id) {
       ),
     sb
       .from('nx_sessoes')
-      .select('id,iniciado_em,finalizado_em')
+      .select('id,treino_id,iniciado_em,finalizado_em')
       .eq('aluno_id', id)
       .not('finalizado_em', 'is', null)
       .order('iniciado_em')
       .limit(3000)
       .then(
-        (r) => r.data || [],
+        (r) => normalizarSessoes(r.data),
         () => [],
       ),
     sb
@@ -627,14 +627,21 @@ function statsPeriodo(h, ini, fim) {
     return k >= ini && k <= fim;
   };
   const cs = h.corridas.filter((c) => dentro(c.data)),
-    ss = h.sessoes.filter((s) => dentro(s.iniciado_em));
+    // o mesmo treino aberto duas vezes no mesmo dia conta uma vez; encerrado em menos de 1 min foi toque sem querer
+    vistos = new Set(),
+    ss = h.sessoes.filter((s) => {
+      if (!dentro(s.iniciado_em)) return false;
+      if (!s._esquecida && new Date(s.finalizado_em) - new Date(s.iniciado_em) < 60000) return false;
+      const k = `${s.treino_id || s.id}|${isoDia(s.iniciado_em)}`;
+      if (vistos.has(k)) return false;
+      vistos.add(k);
+      return true;
+    });
   const corr = cs.filter(ehCorrHist);
   const km = corr.reduce((a, c) => a + (+c.distancia_m || 0), 0) / 1000;
   const segC = cs.reduce((a, c) => a + (+c.duracao_s || 0), 0),
-    segF = ss.reduce(
-      (a, s) => a + Math.max(0, Math.min(3 * 3600, (new Date(s.finalizado_em) - new Date(s.iniciado_em)) / 1000)),
-      0,
-    );
+    // treino esquecido aberto não tem duração confiável: entra sem horas
+    segF = ss.reduce((a, s) => a + (minutosSessao(s) || 0) * 60, 0);
   const dias = new Set([...cs.map((c) => isoDia(c.data)), ...ss.map((s) => isoDia(s.iniciado_em))]).size;
   const maior = corr.reduce((a, c) => (!a || (+c.distancia_m || 0) > (+a.distancia_m || 0) ? c : a), null);
   const validas = corr.filter((c) => c.tipo !== 'esteira' && c.distancia_m >= 3000 && c.duracao_s);

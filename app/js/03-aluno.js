@@ -25,16 +25,7 @@ async function buscarSessoes(alunoId, limit = 60) {
   if (alunoId) q = q.eq('aluno_id', alunoId);
   const { data, error } = await q;
   if (error) throw error;
-  // treino esquecido aberto (encerrado mais de 3 h depois): conta no dia em que foi encerrado, que é quando o aluno
-  // marcou as séries, e fica sem duração
-  (data || []).forEach((s) => {
-    if (s.finalizado_em && minutos(s.iniciado_em, s.finalizado_em) > 180) {
-      s._esquecida = true;
-      s._iniciado_real = s.iniciado_em;
-      s.iniciado_em = s.finalizado_em;
-    }
-  });
-  return data || [];
+  return normalizarSessoes(data);
 }
 function letraTreino(t, i) {
   const m = String(t.titulo || '').match(/\b([A-Z])\b/);
