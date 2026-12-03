@@ -543,6 +543,7 @@ async function staffHoje() {
       if (ch && ((ch.colica_int != null && ch.colica_int >= 7) || ch.fluxo === 'intenso'))
         l.push({
           p: 2,
+          k: 'ciclo:' + hoje,
           t:
             ch.colica_int != null && ch.colica_int >= 7
               ? `Cólica forte hoje (${ch.colica_int}/10)`
@@ -552,11 +553,18 @@ async function staffHoje() {
         });
       const sb_ = satB.find((x) => x.aluno_id === id);
       if (sb_)
-        l.push({ p: 2, t: `Nota ${sb_.nota} na pesquisa de satisfação`, cls: 'warn', ir: `#/laboratorio/assessoria` });
+        l.push({
+          p: 2,
+          k: 'satisf',
+          t: `Nota ${sb_.nota} na pesquisa de satisfação`,
+          cls: 'warn',
+          ir: `#/laboratorio/assessoria`,
+        });
       const cg = cargas[id];
       if (cg && cg.nivel)
         l.push({
           p: cg.nivel === 'alto' ? 1 : 2,
+          k: 'carga:' + cg.nivel,
           t: cg.curto,
           cls: cg.nivel === 'alto' ? 'err' : 'warn',
           ir: `#/aluno/${id}/${faz('corrida', m) && ehMinhaCorrida(m) ? 'corrida' : 'forca'}`,
@@ -565,6 +573,7 @@ async function staffHoje() {
       if (pr)
         l.push({
           p: 1,
+          k: 'pront:' + hoje,
           t: `Prontidão baixa hoje (${pr.total}/20)${pr.dor_locais && pr.dor_locais.length ? ' · dor: ' + pr.dor_locais.map(nomeRegDor).join(', ') : ''}`,
           cls: 'err',
           ir: `#/aluno/${id}/saude`,
@@ -574,6 +583,7 @@ async function staffHoje() {
       if (dorS || dorC)
         l.push({
           p: 1,
+          k: 'dor:' + (dorS ? dorS.id : dorC.id),
           t: dorS && dorS.dor_local ? `Dor: ${dorS.dor_local}` : 'Relatou dor',
           cls: 'err',
           ir: dorS ? `#/aluno/${id}/historico` : `#/corrida/${dorC.id}`,
@@ -590,24 +600,25 @@ async function staffHoje() {
       const esf = ck.filter((x) => x.e != null).map((x) => x.e);
       const ir = `#/aluno/${id}/historico`;
       if (!dorS && !dorC && ck.filter((x) => x.dor).length >= 2)
-        l.push({ p: 1, t: 'Dor repetida na semana', cls: 'err', ir });
+        l.push({ p: 1, k: 'dor-rep', t: 'Dor repetida na semana', cls: 'err', ir });
       if (
         esf.filter((e) => e >= 8).length >= 3 ||
         (esf.length >= 3 && esf.reduce((a, b) => a + b, 0) / esf.length >= 7.5)
       )
-        l.push({ p: 1, t: 'Sobrecarga: esforço alto', cls: 'err', ir });
-      if (ck.filter((x) => x.c === 2).length >= 2) l.push({ p: 2, t: 'Muito cansado', cls: 'warn', ir });
-      if (ck.filter((x) => x.so === 2).length >= 2) l.push({ p: 2, t: 'Dormindo mal', cls: 'warn', ir });
+        l.push({ p: 1, k: 'sobrecarga', t: 'Sobrecarga: esforço alto', cls: 'err', ir });
+      if (ck.filter((x) => x.c === 2).length >= 2) l.push({ p: 2, k: 'cansaco', t: 'Muito cansado', cls: 'warn', ir });
+      if (ck.filter((x) => x.so === 2).length >= 2) l.push({ p: 2, k: 'sono', t: 'Dormindo mal', cls: 'warn', ir });
       const an = anams.find((a) => a.aluno_id === id);
       if (an && an.parq_positivo && !an.visto_treinador)
-        l.push({ p: 1, t: 'PAR-Q com “sim”', cls: 'err', ir: `#/aluno/${id}/saude` });
+        l.push({ p: 1, k: 'parq', t: 'PAR-Q com “sim”', cls: 'err', ir: `#/aluno/${id}/saude` });
       else if (an && an.parq_positivo && !an.atestado_path)
-        l.push({ p: 3, t: 'Sem atestado médico', cls: 'warn', ir: `#/aluno/${id}/saude` });
+        l.push({ p: 3, k: 'atestado', t: 'Sem atestado médico', cls: 'warn', ir: `#/aluno/${id}/saude` });
       const pv = provasEq.find((x) => x.aluno_id === id);
       if (pv) {
         const dd = diasAte(pv.data);
         l.push({
           p: 2,
+          k: 'prova:' + pv.data,
           t: `Prova ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : dd < 7 ? `em ${dd} dias` : `em ${dd} dias`}`,
           cls: 'prova',
           ir: `#/aluno/${id}/corrida`,
@@ -617,23 +628,32 @@ async function staffHoje() {
       if (scn)
         l.push({
           p: 2,
+          k: 'scan:' + scn.id,
           t: `Fez o scan corporal${(scn.pontuacao || {}).total != null ? ' · nota ' + scn.pontuacao.total : ''}`,
           cls: 'acc',
           ir: `#/aluno/${id}/scan/${scn.id}`,
         });
       const msgs = (S.cache.msgPorAluno || {})[id];
       if (msgs)
-        l.push({ p: 2, t: `${msgs} mensage${msgs > 1 ? 'ns' : 'm'}`, cls: 'acc', ir: `#/aluno/${id}/conversa` });
+        l.push({
+          p: 2,
+          k: 'msg:' + msgs,
+          t: `${msgs} mensage${msgs > 1 ? 'ns' : 'm'}`,
+          cls: 'acc',
+          ir: `#/aluno/${id}/conversa`,
+        });
       const inf = cobs.find((c) => c.aluno_id === id && c.status === 'informada');
-      if (inf) l.push({ p: 2, t: 'Avisou que pagou', cls: 'acc', ir: '#/financeiro', cob: inf.id });
+      if (inf)
+        l.push({ p: 2, k: 'pagou:' + inf.id, t: 'Avisou que pagou', cls: 'acc', ir: '#/financeiro', cob: inf.id });
       const atr = cobs.find((c) => c.aluno_id === id && c.status === 'aberta' && c.vencimento < hoje);
-      if (atr) l.push({ p: 3, t: 'Mensalidade atrasada', cls: 'warn', ir: '#/financeiro' });
+      if (atr) l.push({ p: 3, k: 'atraso:' + atr.id, t: 'Mensalidade atrasada', cls: 'warn', ir: '#/financeiro' });
       const ult = ultimoTreino[id];
       const dd = ult ? diasDesde(ult) : diasDesde(m.criado_em);
       const rsg = resgs.find((x) => x.aluno_id === id);
       if (dd >= 7)
         l.push({
           p: rsg ? 4 : dd >= 21 ? 1 : 3,
+          k: ult ? 'sem-treino' + (rsg ? ':msg' : '') : 'nunca-treinou',
           t: ult
             ? `Sem treinar há ${dd} dias${rsg ? ` · mensagem enviada ${fmtCurto(rsg.enviado_em)}` : ''}`
             : 'Ainda não treinou',
@@ -646,6 +666,7 @@ async function staffHoje() {
         if (sp.d < 0)
           l.push({
             p: 1,
+            k: fimPl[id] ? 'planilha-acabou' : 'sem-planilha',
             t: fimPl[id] ? 'Planilha acabou, sem a próxima' : 'Sem planilha de corrida',
             cls: 'err',
             ir: `#/aluno/${id}/corrida`,
@@ -654,6 +675,7 @@ async function staffHoje() {
         else if (sp.d <= 4)
           l.push({
             p: 2,
+            k: 'planilha-acaba',
             t: `Planilha acaba ${sp.d === 0 ? 'hoje' : sp.d === 1 ? 'amanhã' : `em ${sp.d} dias`}`,
             cls: 'warn',
             ir: `#/aluno/${id}/corrida`,
@@ -664,6 +686,7 @@ async function staffHoje() {
         const dd = Math.round((dia(hoje) - dia(av.proxima)) / 864e5);
         l.push({
           p: dd > 30 ? 2 : 3,
+          k: 'reaval:' + av.proxima,
           t: `Reavaliação vencida desde ${fmtCurto(av.proxima)}${dd > 30 ? ` (${dd} dias)` : ''}`,
           cls: 'warn',
           ir: `#/aluno/${id}/avaliacoes`,
@@ -855,7 +878,14 @@ async function staffHoje() {
     <div id="datas-esp"></div>
     ${(() => {
       const card = ({ m, l }) =>
-        `<a class="list-item alerta" href="${l[0].ir}" data-javi="${jaViChave('al', m.user_id, l.map((x) => x.t).join('|'))}" style="color:inherit">${avAluno(m)}<div class="grow" style="min-width:0"><b class="ellip" style="display:block">${esc(m.nome)} ${modSelos(m)}${!m.treinador_id ? ' <span class="tag warn" style="vertical-align:2px">sem treinador</span>' : ''}</b><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${l
+        `<a class="list-item alerta" href="${l[0].ir}" data-javi="${jaViChave(
+          'al',
+          m.user_id,
+          l
+            .map((x) => x.k || x.t)
+            .sort()
+            .join('|'),
+        )}" style="color:inherit">${avAluno(m)}<div class="grow" style="min-width:0"><b class="ellip" style="display:block">${esc(m.nome)} ${modSelos(m)}${!m.treinador_id ? ' <span class="tag warn" style="vertical-align:2px">sem treinador</span>' : ''}</b><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${l
           .slice(0, 3)
           .map((x) => `<span class="tag ${x.cls}">${esc(x.t)}</span>`)
           .join(
@@ -1534,7 +1564,9 @@ async function staffSemanas() {
 
 /* ---------- "Já vi": o treinador tira um aviso da Hoje (só para ele; o aluno não recebe nada) ----------
    Cada aviso tem uma chave. Avisos que dependem da situação (alertas, saúde, datas) levam a semana na chave:
-   se o problema continuar na semana seguinte, ou mudar, o aviso volta a aparecer. */
+   se o problema continuar na semana seguinte, ou surgir um alerta de outro tipo, o aviso volta a aparecer.
+   Nos alertas, a chave usa o tipo de cada um (campo k), nunca o texto: o texto muda sozinho todo dia ("há 8 dias",
+   "em 3 dias") e fazia o aviso voltar depois do Já vi. */
 const jaViChave = (tipo, id, extra = '') => {
   let h = 0;
   for (const ch of String(extra)) h = (h * 31 + ch.charCodeAt(0)) | 0;
