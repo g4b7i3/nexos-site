@@ -64,6 +64,11 @@ const nomes = [
   'seriesMontadas',
   'juntarSeriesIguais',
   'faseDoTreino',
+  'mediaReps',
+  'intensidadeRM',
+  'volumeMicro',
+  'microValido',
+  'prescMicro',
   'prescSemana',
   'prescFase',
 ];
@@ -160,6 +165,42 @@ ok(
   )?.reps === '12',
   'exercício com peso sem equipamento cadastrado segue a fase',
 );
+// mesociclo planejado: a tabela do Orlando (10 semanas, 44 exercícios) dá o mesmo volume
+const orl = [
+  [2, 15, 18, 1496, 64],
+  [3, 10, 12, 1452, 73],
+  [3, 12, 15, 1848, 68],
+  [4, 8, 10, 1584, 77],
+  [4, 12, 15, 2464, 68],
+  [3, 15, 18, 2244, 64],
+  [3, 6, 8, 924, 81],
+  [3, 10, 12, 1452, 73],
+  [3, 15, 18, 2244, 64],
+  [4, 6, 8, 1232, 81],
+];
+for (const [series, reps_min, reps_max, vol, pct] of orl) {
+  const m = { series, reps_min, reps_max };
+  ok(F.volumeMicro(m, 44) === vol, `volume ${series}×${reps_min}-${reps_max} = ${vol} (deu ${F.volumeMicro(m, 44)})`);
+  ok(F.intensidadeRM(F.mediaReps(m)) === pct, `intensidade ${reps_min}-${reps_max} = ${pct}%`);
+}
+const mic = { series: 3, reps_min: 10, reps_max: 12, cadencia: '3-1-2-0', descanso_seg: 120 };
+p = F.prescSemana('micro', 1, it({ repeticoes: '15', _micro: mic }), null);
+ok(
+  p && p.series === 3 && p.reps === '10 a 12' && p.alvo === 11 && p.cad === '3-1-2-0' && p.desc === 120,
+  'mesociclo manda na semana',
+);
+p = F.prescSemana('micro', 1, it({ repeticoes: '8 cada lado', _micro: { ...mic, reps_min: 8, reps_max: 8 } }), null);
+ok(p && p.reps === '8 cada lado', 'mesociclo mantém "cada lado"');
+ok(
+  F.prescSemana('micro', 1, it({ repeticoes: '30 s', _micro: mic }), null) === null,
+  'mesociclo não mexe em exercício por tempo',
+);
+ok(F.prescSemana('micro', 1, it({ repeticoes: '12' }), null) === null, 'mesociclo sem tabela vale o escrito');
+ok(!F.microValido({ series: 3, reps_min: 12, reps_max: 10 }), 'mínimo maior que máximo é inválido');
+ok(!F.microValido({ series: 0, reps_min: 8, reps_max: 10 }), 'zero séries é inválido');
+ok(F.volumeMicro({ series: 3, reps_min: 8, reps_max: 10 }, 0) === 0, 'sem exercícios, volume zero');
+const am = F.alvoDaFase('micro', { _micro: mic }, null);
+ok(am && am.reps === 11 && am.rir === 2, 'alvo do mesociclo = repetições médias, sobrando 2');
 ok(F.prescSemana('autorregulada', 1, it({ repeticoes: '15' }), null) === null, 'autorregulada vale o escrito');
 ok(
   F.prescSemana('hipertrofia', 3, { series: 3, repeticoes: '12', nx_exercicios: { grupo: 'Core' } }, null) === null,

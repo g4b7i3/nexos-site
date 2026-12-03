@@ -503,6 +503,7 @@ const alvoDaFase = (fase, it, psr) => {
   let f = fase;
   if (f === 'flexivel') f = psr != null && psr >= 8 ? 'forca' : psr != null && psr < 5 ? 'deload' : 'hipertrofia';
   if (ALVO_F[f]) return ALVO_F[f];
+  if (f === 'micro' && it && microValido(it._micro)) return { reps: mediaReps(it._micro), rir: 2 };
   // sem fase (ou autorregulada): as repetições do treino, terminando com 2 sobrando
   const ns = (String((it && it.repeticoes) || '').match(/\d+/g) || []).map(Number).filter((n) => n > 0 && n <= 30);
   return { reps: ns.length ? Math.round(ns.reduce((a, b) => a + b, 0) / ns.length) : 10, rir: 2 };
@@ -739,9 +740,15 @@ async function viewExecucao(treinoId, preview) {
   }
   const feitos = new Set(st.feitos);
   if (fase) itens.forEach(juntarSeriesIguais);
+  if (fInfo.micro) itens.forEach((it) => (it._micro = fInfo.micro));
   const marcaPresc = () =>
     itens.forEach((it) => {
       it._presc = prescSemana(fase, fInfo.k, it, st.psr);
+      // mesociclo: cadência e descanso da tabela valem para os exercícios com peso
+      if (it._presc && it._presc.f === 'micro') {
+        if (it._presc.desc != null) it.descanso_seg = it._presc.desc;
+        if (it._presc.cad) it.extra = { ...(it.extra || {}), cad: it._presc.cad };
+      }
     });
   marcaPresc();
   const sug = {};
@@ -817,6 +824,7 @@ async function viewExecucao(treinoId, preview) {
       ${t._pausados && t._pausados.length ? `<div class="aj-pausa">${I.alerta || ''}<span><b>Pausado pelo treinador nesta semana:</b> ${esc(t._pausados.join(', '))}. Pule ${t._pausados.length > 1 ? 'esses exercícios' : 'esse exercício'}.</span></div>` : ''}
       ${fase && S.staff ? faseCardHTML(fase, (FASES_F[fInfo.fase] && fInfo.n > 1 ? `<span class="tiny fase-sem">Semana ${fInfo.k} de ${fInfo.n} deste bloco${PRESC_F[fase] && PRESC_F[fase].reps ? `: ${prescTxt(prescSemana(fase, fInfo.k, { series: 3 }, st.psr) || {})}` : ''}</span>` : '') + (st.psr != null ? `<span class="tiny" style="display:block;margin-top:6px">Recuperação hoje: <b style="color:${psrCor(st.psr)}">${st.psr}/10 · ${PSR_TXT(st.psr)}</b></span>` : '')) : st.psr != null ? `<p class="small muted">Recuperação hoje: <b style="color:${psrCor(st.psr)}">${st.psr}/10 · ${PSR_TXT(st.psr)}</b></p>` : ''}
       ${t.observacoes ? `<div class="card" style="border-color:rgba(70,214,255,.3)"><span class="eyebrow">Recado do treinador</span><p style="margin-top:6px">${esc(t.observacoes)}</p></div>` : ''}
+      ${fInfo.micro && (fInfo.micro.obs || fInfo.micro.nome) ? `<div class="card micro-obs"><span class="eyebrow">${esc(fInfo.micro.nome || `Semana ${fInfo.k} do mesociclo`)}</span>${fInfo.micro.obs ? `<p style="margin-top:6px">${esc(fInfo.micro.obs)}</p>` : ''}</div>` : ''}
       <div class="stack" style="margin-top:12px">
       ${itens
         .map((it, i) => {
@@ -1113,6 +1121,40 @@ const FASES_F = {
     desc2: 'descanso de 2 a 3 min nos pesados e explosivos',
     cor: '#f97316',
   },
+  // semana montada na tabela do mesociclo (séries, repetições, cadência e descanso escolhidos pelo treinador)
+  micro: {
+    n: 'Mesociclo planejado',
+    c: 'M',
+    reps: 'as da tabela da semana',
+    desc: 'Séries, repetições, cadência e descanso definidos semana a semana no mesociclo. Valem para todos os exercícios com peso.',
+    desc2: 'descanso da tabela',
+    cor: '#0891b2',
+  },
+};
+/* ---------- mesociclo planejado ----------
+   O treinador monta as semanas numa tabela (séries, repetições mínima e máxima, cadência e descanso). Antes do treino o
+   app mostra o volume (séries × repetições médias × exercícios) e a intensidade estimada, em % da força máxima, pelas
+   repetições médias: % = 1 / (1 + repetições / 30), a mesma conta (Epley) do máximo estimado do app. É a relação
+   clássica entre repetições até a falha e % de 1RM (Reynolds et al. 2006); varia de pessoa para pessoa e de exercício
+   para exercício, por isso é uma referência para planejar, e a carga de cada um continua saindo do desempenho dele. */
+const mediaReps = (m) => Math.round(((+m.reps_min || 0) + (+m.reps_max || +m.reps_min || 0)) / 2);
+const intensidadeRM = (reps) => (reps > 0 ? Math.round(100 / (1 + reps / 30)) : null);
+const volumeMicro = (m, nEx) => (m && m.series > 0 && mediaReps(m) > 0 ? m.series * mediaReps(m) * (nEx || 0) : 0);
+const microValido = (m) =>
+  !!m && +m.series >= 1 && +m.series <= 10 && +m.reps_min >= 1 && +m.reps_max >= +m.reps_min && +m.reps_max <= 50;
+const prescMicro = (m) => {
+  if (!microValido(m)) return null;
+  const a = mediaReps(m);
+  return {
+    series: +m.series,
+    reps: +m.reps_min === +m.reps_max ? String(m.reps_min) : `${m.reps_min} a ${m.reps_max}`,
+    alvo: a,
+    rir: 2,
+    pct: intensidadeRM(a),
+    cad: m.cadencia || '',
+    desc: m.descanso_seg ?? null,
+    f: 'micro',
+  };
 };
 // as 4 fases de carga (as outras duas são formas de organizar a semana)
 const FASES_BASE = ['resistencia', 'hipertrofia', 'forca', 'potencia'];
@@ -1145,6 +1187,8 @@ const PRESC_F = {
 };
 /** fase da semana e em que semana do bloco ela está (k de n) */
 async function faseInfo(alunoId, semana) {
+  const micro = await microDaSemana(alunoId, semana);
+  if (micro) return micro;
   const { data } = await sb
     .from('nx_forca_fases')
     .select('semana,fase')
@@ -1186,6 +1230,26 @@ const juntarSeriesIguais = (it) => {
   it.series_det = null;
   return it;
 };
+/** semana do mesociclo planejado (null se a semana não está na tabela); k de n conta as semanas seguidas da tabela */
+async function microDaSemana(alunoId, semana) {
+  const { data } = await sb
+    .from('nx_forca_micro')
+    .select('semana,series,reps_min,reps_max,cadencia,descanso_seg,nome,obs')
+    .eq('aluno_id', alunoId)
+    .gte('semana', somaDias(semana, -7 * 26))
+    .lte('semana', somaDias(semana, 7 * 26))
+    .then(
+      (r) => r,
+      () => ({ data: [] }),
+    );
+  const map = Object.fromEntries((data || []).filter(microValido).map((r) => [r.semana, r]));
+  if (!map[semana]) return null;
+  let k = 1;
+  for (let w = somaDias(semana, -7); map[w]; w = somaDias(w, -7)) k++;
+  let n = k;
+  for (let w = somaDias(semana, 7); map[w]; w = somaDias(w, 7)) n++;
+  return { fase: 'micro', k, n, micro: map[semana] };
+}
 /** séries, repetições e quantas devem sobrar para um exercício naquela semana (null = segue o que o treinador escreveu) */
 function prescSemana(fase, k, it, psr) {
   if (!fase || !it || semCarga(it)) return null;
@@ -1211,6 +1275,7 @@ function prescSemana(fase, k, it, psr) {
   return r;
 }
 function prescFase(fase, k, it, psr) {
+  if (fase === 'micro') return prescMicro(it._micro);
   let f = fase;
   const base = Math.min(5, numInt(it.series) || 3);
   // flexível: bem recuperado, força; normal, hipertrofia; cansado, hipertrofia mais leve (menos séries, 3 a 4 sobrando)

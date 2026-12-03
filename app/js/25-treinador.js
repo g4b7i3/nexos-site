@@ -851,6 +851,7 @@ async function staffAluno(alunoId, aba, extra) {
     faseF = infoF.fase;
     // o que muda nesta semana do bloco (séries, repetições e quantas sobram) e a progressão do bloco inteiro
     const progF = (() => {
+      if (faseF === 'micro') return '';
       if (faseF === 'ondulatorio' || faseF === 'conjugada') {
         const linhas = ativosT
           .map((t) => {
@@ -882,16 +883,18 @@ async function staffAluno(alunoId, aba, extra) {
       <span class="small muted">${sess.filter((x) => isoDia(x.iniciado_em) >= diasF[0] && isoDia(x.iniciado_em) <= diasF[6]).length} treino(s) feitos na semana</span></div>
       <div class="sem-tit" style="margin:10px 0 2px"><span class="sem-rel ${fst.off === 0 ? 'atual' : fst.off === 1 ? 'prox' : fst.off > 1 ? 'futura' : 'passada'}">${fst.off === 0 ? '<i></i>' : ''}${semRel(fst.off)}</span><b>${diaMes(dia(diasF[0]))} – ${diaMes(dia(diasF[6]))}</b></div>
       ${temFixos ? (libF ? `<div class="lib-bar ok"><span>✓ Semana liberada: o aluno já vê estes treinos</span><button type="button" class="link-btn small" id="f-desliberar">Cancelar liberação</button></div>` : `<div class="lib-bar"><span>Rascunho: o aluno ainda não vê esta semana</span><button type="button" class="btn sm lib-btn" id="f-liberar">Liberar ${fst.off === 0 ? 'esta semana' : fst.off === 1 ? 'a próxima semana' : fst.off > 1 ? `a semana de ${diaMes(dia(diasF[0]))}` : 'semana passada'}</button></div>`) : ''}
+      ${mesoResumoHTML(alunoId, infoF, ativosT)}
       <div class="fase-sel"><span class="small muted" style="font-weight:700">Fase desta semana</span><div class="fase-chips">${Object.entries(
         FASES_F,
       )
+        .filter(([k]) => k !== 'micro')
         .map(
           ([k, x]) =>
             `<button type="button" data-fase="${k}" class="${faseF === k ? 'on' : ''}" style="--fc:${x.cor}"><b>${x.n}</b><small>${x.reps.replace(' repetições', ' rep.')}</small></button>`,
         )
         .join(
           '',
-        )}</div>${faseF ? `<p class="tiny dim">${FASES_F[faseF].desc} O aluno vê a fase e a carga que usou na última semana de ${FASES_F[faseF].n.toLowerCase()}. <button type="button" class="link-btn tiny" data-fase="">Tirar a fase</button></p>` : '<p class="tiny dim">Escolha a fase para o aluno ver a zona de repetições e comparar com a última semana igual.</p>'}${progF}</div>
+        )}</div>${faseF === 'micro' ? '<p class="tiny dim">Esta semana está no mesociclo planejado, que manda nas séries e repetições. A fase escolhida aqui vale só nas semanas fora da tabela.</p>' : faseF ? `<p class="tiny dim">${FASES_F[faseF].desc} O aluno vê a fase e a carga que usou na última semana de ${FASES_F[faseF].n.toLowerCase()}. <button type="button" class="link-btn tiny" data-fase="">Tirar a fase</button></p>` : '<p class="tiny dim">Escolha a fase para o aluno ver a zona de repetições e comparar com a última semana igual.</p>'}${progF}</div>
       <div class="fsem ${temFixos && !libF ? 'rasc' : ''}">${diasF
         .map((k, i) => {
           // cada vez que o treino cai neste dia (o dia fixo dele ou trocado só nesta semana)
@@ -1682,8 +1685,8 @@ async function staffTreinoEditor(alunoId, treinoId, modo) {
   const faseDoEd = () => (faseEd.fase ? faseDoTreino(faseEd.fase, t, faseEd.k) : null);
   const nestaSemana = (it, ex) => {
     const f = faseDoEd();
-    if (!f || !(f === 'deload' || f === 'flexivel' || (PRESC_F[f] && PRESC_F[f].reps))) return null;
-    const p = prescSemana(f, faseEd.k, { ...it, nx_exercicios: ex }, null);
+    if (!f || !(f === 'deload' || f === 'flexivel' || f === 'micro' || (PRESC_F[f] && PRESC_F[f].reps))) return null;
+    const p = prescSemana(f, faseEd.k, { ...it, nx_exercicios: ex, _micro: faseEd.micro }, null);
     return p ? `${p.series} × ${p.reps}` : null;
   };
   const avisoFaseEd = () => {
