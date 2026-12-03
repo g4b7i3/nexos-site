@@ -62,7 +62,7 @@ async function staffMeso(alunoId) {
   const antigas = (salvas || []).map((r) => r.semana);
   // começa no bloco que ainda não terminou (o mais recente); sem tabela, na semana que vem
   let ini = somaDias(hojeSeg, 7);
-  let n = 12;
+  let n = 1; // tabela nova: monta a semana 1 e duplica
   if (antigas.length) {
     const fimUlt = antigas[antigas.length - 1];
     let w = fimUlt;
@@ -142,7 +142,8 @@ async function staffMeso(alunoId) {
     const c = calc(l);
     const atual = w === hojeSeg;
     return `<div class="meso-sem ${atual ? 'atual' : ''}" data-i="${i}">
-      <div class="meso-h"><b>${esc(l.nome || `Semana ${i + 1}`)}</b><span class="tiny dim">${diaMes(dia(w))} a ${diaMes(dia(somaDias(w, 6)))}${atual ? ' · esta semana' : ''}</span></div>
+      <div class="meso-h"><div class="meso-ht"><b>${esc(l.nome || `Semana ${i + 1}`)}</b><span class="tiny dim">${diaMes(dia(w))} a ${diaMes(dia(somaDias(w, 6)))}${atual ? ' · esta semana' : ''}</span></div>
+        <div class="meso-acoes"><button type="button" class="btn ghost sm" data-dup="${i}" aria-label="Duplicar a semana ${i + 1}">Duplicar</button>${linhas.length > 1 ? `<button type="button" class="icon-btn sm" data-tira="${i}" aria-label="Tirar a semana ${i + 1}">×</button>` : ''}</div></div>
       <div class="meso-g">
         <label class="c2"><span>Séries</span><input class="input" inputmode="numeric" data-k="series" value="${esc(l.series ?? '')}"></label>
         <label class="c2"><span>Reps mín.</span><input class="input" inputmode="numeric" data-k="reps_min" value="${esc(l.reps_min ?? '')}"></label>
@@ -170,6 +171,13 @@ async function staffMeso(alunoId) {
         </div>
         <div id="ms-graf">${grafico()}</div>
         <p class="tiny dim">Volume = séries × repetições médias × exercícios com peso. Intensidade = % da força máxima pelas repetições médias, a mesma conta do máximo estimado do app. É uma referência para planejar; a carga de cada aluno sai do desempenho dele.</p>
+        <div class="meso-qtd"><span class="small" style="font-weight:700">Quantas semanas</span><div class="meso-qtd-b">${[
+          4, 6, 8, 10, 12, 16,
+        ]
+          .map((q) => `<button type="button" class="${linhas.length === q ? 'on' : ''}" data-qtd="${q}">${q}</button>`)
+          .join(
+            '',
+          )}</div><p class="tiny dim">Para mais semanas, a última preenchida é duplicada. Depois é só ajustar cada uma.</p></div>
         <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
           <button type="button" class="btn ghost sm" id="ms-modelo">Usar o modelo de 10 semanas</button>
           <button type="button" class="btn ghost sm" id="ms-copiar">Repetir cadência e descanso da semana 1</button>
@@ -177,7 +185,7 @@ async function staffMeso(alunoId) {
       </div>
       <div class="meso-lista">${linhas.map(linhaHTML).join('')}</div>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin:12px 0">
-        <button type="button" class="btn ghost sm" id="ms-mais">Adicionar semana</button>
+        <button type="button" class="btn ghost sm" id="ms-mais">Adicionar semana (cópia da última)</button>
         ${linhas.length > 1 ? '<button type="button" class="btn ghost sm" id="ms-menos">Tirar a última semana</button>' : ''}
       </div>
       <button type="button" class="btn block" id="ms-salvar">Salvar mesociclo</button>
@@ -202,6 +210,43 @@ async function staffMeso(alunoId) {
         };
       });
     });
+    const ultimaCheia = () => [...linhas].reverse().find((l) => !vaziaL(l)) || vazio();
+    $app.querySelectorAll('[data-dup]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const i = +b.dataset.dup;
+          linhas.splice(i + 1, 0, { ...linhas[i], nome: '' });
+          draw();
+          const nova = $app.querySelector(`.meso-sem[data-i="${i + 1}"]`);
+          if (nova) nova.scrollIntoView({ block: 'center' });
+          toast(`Semana ${i + 1} duplicada. As seguintes passaram uma semana para a frente.`);
+        }),
+    );
+    $app.querySelectorAll('[data-tira]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          linhas.splice(+b.dataset.tira, 1);
+          draw();
+        }),
+    );
+    $app.querySelectorAll('[data-qtd]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const q = +b.dataset.qtd;
+          if (q < linhas.length) {
+            const somem = linhas.slice(q).filter((l) => !vaziaL(l)).length;
+            if (somem && !confirm(`Tirar as últimas ${linhas.length - q} semanas (${somem} preenchida(s))?`)) return;
+            linhas = linhas.slice(0, q);
+          } else while (linhas.length < q) linhas.push(vazio());
+          // semanas vazias depois da última preenchida viram cópia dela (como duplicar o microciclo)
+          let modelo = null;
+          linhas = linhas.map((l) => {
+            if (!vaziaL(l)) return (modelo = l);
+            return modelo ? { ...modelo, nome: '', obs: '' } : l;
+          });
+          draw();
+        }),
+    );
     document.getElementById('ms-ini').onchange = (e) => {
       ini = e.target.value;
       draw();
@@ -220,7 +265,7 @@ async function staffMeso(alunoId) {
       draw();
     };
     document.getElementById('ms-mais').onclick = () => {
-      linhas.push(vazio());
+      linhas.push({ ...ultimaCheia(), nome: '', obs: '' });
       draw();
     };
     const menos = document.getElementById('ms-menos');
