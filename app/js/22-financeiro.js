@@ -1646,8 +1646,7 @@ function bindComprovante(r, c) {
     } catch {}
     notificar('pagamento', c.id);
     closeSheet();
-    toast('Comprovante enviado! Seu treinador vai confirmar.');
-    router();
+    viewObrigadoPagamento(c);
   };
   env.onclick = async () => {
     if (!arq) return;
@@ -1665,6 +1664,80 @@ function bindComprovante(r, c) {
       env.innerHTML = `${I.check} Tentar de novo`;
       toast(e.message || 'Não foi possível enviar.', true);
     }
+  };
+}
+/* ---------- agradecimento depois do comprovante (com recado opcional para a equipe) ---------- */
+/** texto no gênero do cadastro: aluna (F), aluno (M) ou neutro quando o sexo não foi informado */
+function textoObrigado(sexo) {
+  const f = sexo === 'F',
+    m = sexo === 'M';
+  const verbo = f ? 'treiná-la e ajudá-la' : m ? 'treiná-lo e ajudá-lo' : 'treinar e ajudar você';
+  return `Adoramos ${verbo} a alcançar seus objetivos pessoais e, consequentemente, a cuidar cada vez mais da sua saúde.`;
+}
+async function viewObrigadoPagamento(c) {
+  $dock.hidden = true;
+  layout('bare');
+  const nome = String((S.me && S.me.nome) || '')
+    .trim()
+    .split(/\s+/)[0];
+  // primeira mensalidade: "mais um mês" não serve para quem acabou de chegar
+  const { count } = await sb
+    .from('nx_cobrancas')
+    .select('id', { count: 'exact', head: true })
+    .eq('aluno_id', S.user.id)
+    .eq('status', 'paga')
+    .neq('id', c.id)
+    .then(
+      (r) => r,
+      () => ({ count: 1 }),
+    );
+  const titulo = count ? 'Muito obrigado por mais um mês conosco' : 'Muito obrigado pela confiança';
+  const mes = esc(nomeMes(c.competencia).split(' ')[0]);
+  $app.innerHTML = `<section class="obr">
+    <div class="obr-top"><img src="${LOGO.s()}" alt="" style="width:40px">${slashes}</div>
+    <div class="obr-selo">${I.check}</div>
+    <h1 class="h1">${titulo}${nome ? `, ${esc(nome)}` : ''}.</h1>
+    <p class="lead">${textoObrigado(S.me && S.me.sexo)}</p>
+    <p class="small muted center" style="margin-top:12px">Seu comprovante foi enviado e o seu treinador confirma o pagamento em breve.</p>
+    <div class="obr-res"><span class="small muted">Mensalidade de ${mes}</span><b>${brl(c.valor)}</b><span class="ok">${I.check}Comprovante enviado agora</span></div>
+    <div class="obr-rec"><b>Quer falar alguma coisa para a gente?</b><p>Um elogio, uma sugestão ou algo que podemos melhorar. Vai direto para a equipe.</p>
+      <textarea class="textarea" id="obr-txt" maxlength="1000" placeholder="Escreva aqui, se quiser"></textarea></div>
+    <div class="obr-acoes"><button class="btn block" id="obr-enviar" disabled>Enviar recado</button><button class="btn ghost block" id="obr-sair">Agora não, voltar para o app</button></div>
+  </section>`;
+  const sair = () => {
+    $dock.hidden = false;
+    router();
+  };
+  const ta = $app.querySelector('#obr-txt'),
+    env = $app.querySelector('#obr-enviar');
+  ta.oninput = () => (env.disabled = !ta.value.trim());
+  $app.querySelector('#obr-sair').onclick = sair;
+  env.onclick = async () => {
+    const texto = ta.value.trim();
+    if (!texto) return;
+    env.disabled = true;
+    env.textContent = 'Enviando…';
+    const tr = (S.me && (S.me.treinador_id || S.me.treinador_corrida_id || S.me.treinador_forca_id)) || null;
+    const { data: nm, error } = await sb
+      .from('nx_mensagens')
+      .insert({
+        org_id: S.org.id,
+        aluno_id: S.user.id,
+        autor_id: S.user.id,
+        texto: `Recado junto com a mensalidade de ${nomeMes(c.competencia).split(' ')[0]}: ${texto}`,
+        treinador_id: tr,
+      })
+      .select('id')
+      .single();
+    if (error) {
+      console.error(error);
+      env.disabled = false;
+      env.textContent = 'Tentar de novo';
+      return toast('Não foi possível enviar o recado.', true);
+    }
+    notificar('mensagem', nm && nm.id);
+    toast('Recado enviado. Obrigado!');
+    sair();
   };
 }
 /** aluno que avisou sem o comprovante pode mandar depois, pelo cartão da mensalidade */
