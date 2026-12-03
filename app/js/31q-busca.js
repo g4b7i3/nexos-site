@@ -158,6 +158,12 @@ function buscaTelasEquipe() {
       'prontidao carga sono dor',
     ],
     [
+      '#/saude-atleta',
+      'Saúde da Atleta',
+      'Ciclo menstrual e desempenho das alunas',
+      'ciclo menstrual menstruacao mulher atleta feminina fase lutea sintomas colica',
+    ],
+    [
       '#/fidelizacao',
       'Painel de fidelização',
       'Alunos esfriando, longe do app ou com pendências',
