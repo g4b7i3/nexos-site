@@ -162,7 +162,7 @@ async function staffMeso(alunoId) {
     $app.innerHTML = `
       <a class="back" href="#/aluno/${alunoId}/forca">${I.back} ${esc((m && m.nome) || 'Aluno')}</a>
       <p class="eyebrow">Força</p><h1 class="h1" style="margin-top:2px">Mesociclo planejado</h1>
-      <p class="small muted" style="margin-top:6px">Monte as semanas uma vez. Séries, repetições, cadência e descanso valem para todos os exercícios com peso da semana. Mobilidade, core, pliometria e exercícios por tempo seguem como estão escritos.</p>
+      <p class="small muted" style="margin-top:6px">Monte as semanas uma vez. Ao salvar, elas já ficam liberadas e mudam sozinhas a cada semana. Séries, repetições, cadência e descanso valem para todos os exercícios com peso da semana. Mobilidade, core, pliometria e exercícios por tempo seguem como estão escritos.</p>
       <div class="card" style="margin-top:12px">
         <div class="meso-top">
           <label class="field"><span>Começa na semana de</span><select class="input" id="ms-ini">${opcoesIni()}</select></label>
@@ -285,7 +285,24 @@ async function staffMeso(alunoId) {
         console.error(r1.error || r2.error);
         return toast('Não foi possível salvar o mesociclo.', true);
       }
-      toast(rows.length ? `Mesociclo salvo: ${rows.length} semana(s).` : 'Mesociclo vazio salvo.');
+      // as semanas da tabela já ficam liberadas: o treinador monta uma vez e não precisa voltar toda semana
+      if (rows.length) {
+        const lib = rows
+          .filter((r) => r.semana >= hojeSeg)
+          .map((r) => ({ org_id: S.org.id, aluno_id: alunoId, semana: r.semana, liberado_por: S.user.id }));
+        if (lib.length) {
+          const { error: e3 } = await sb
+            .from('nx_forca_semanas')
+            .upsert(lib, { onConflict: 'aluno_id,semana', ignoreDuplicates: true });
+          if (e3) console.error(e3);
+          else if (lib.some((r) => r.semana === hojeSeg)) notificarAluno('planilha_forca', alunoId);
+        }
+      }
+      toast(
+        rows.length
+          ? `Mesociclo salvo e liberado: ${rows.length} semana(s). O aluno vê cada semana na hora certa.`
+          : 'Mesociclo vazio salvo.',
+      );
       location.hash = `#/aluno/${alunoId}/forca`;
     };
   };
