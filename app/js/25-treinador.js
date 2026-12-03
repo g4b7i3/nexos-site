@@ -1683,7 +1683,24 @@ async function staffTreinoEditor(alunoId, treinoId, modo) {
   const faseEd = ehModelo ? { fase: null } : await faseInfo(alunoId, semanaVista).catch(() => ({ fase: null }));
   // conjugada e ondulatório: a faixa sai da letra do treino (A, B, C), igual à tela do aluno
   const faseDoEd = () => (faseEd.fase ? faseDoTreino(faseEd.fase, t, faseEd.k) : null);
-  const nestaSemana = (it, ex) => {
+  // o que foi mudado só na semana vista (o editor mostra o treino base; aqui aparece o que o aluno vê nesta semana)
+  const doSemanaEd =
+    ehModelo || !t.id
+      ? {}
+      : await sb
+          .from('nx_forca_item_semana')
+          .select('exercicio_id,dados')
+          .eq('treino_id', t.id)
+          .eq('semana', semanaVista)
+          .then(
+            (r) => Object.fromEntries((r.data || []).map((x) => [x.exercicio_id, x.dados || {}])),
+            () => ({}),
+          );
+  const nestaSemana = (it0, ex) => {
+    const dd = doSemanaEd[it0.exercicio_id];
+    if (dd && dd.removido) return 'fora (tirado só nesta semana)';
+    const it = dd && !dd.adicionado ? { ...it0, ...dd, _fixo: semanaFixa(it0, dd) } : it0;
+    if (it._fixo) return `${it.series || '?'} × ${it.repeticoes || '?'} (mudado só nesta semana)`;
     const f = faseDoEd();
     if (!f || !(f === 'deload' || f === 'flexivel' || f === 'micro' || (PRESC_F[f] && PRESC_F[f].reps))) return null;
     const p = prescSemana(f, faseEd.k, { ...it, nx_exercicios: ex, _micro: faseEd.micro }, null);
@@ -1754,7 +1771,7 @@ async function staffTreinoEditor(alunoId, treinoId, modo) {
                 .map(esc)
                 .join(' · ');
               if (!it._aberto)
-                return `${cabG}<div class="ex-li${cls}" data-i="${i}"><button type="button" class="ex-li-h" data-tg><span class="mono ex-n">${String(i + 1).padStart(2, '0')}</span>${tag}${exFig(ex, 'thumb')}<span class="grow ex-li-t"><b>${esc(ex.nome)}</b><small>${[resumo, extraRes].filter(Boolean).join(' · ') || 'toque para definir séries e carga'}</small>${nestaSemana(it, ex) ? `<small class="ex-semana" style="--fc:${FASES_F[faseEd.fase].cor}">Nesta semana: <b>${esc(nestaSemana(it, ex))}</b></small>` : ''}</span><span class="ex-chev">${I.chev}</span></button></div>`;
+                return `${cabG}<div class="ex-li${cls}" data-i="${i}"><button type="button" class="ex-li-h" data-tg><span class="mono ex-n">${String(i + 1).padStart(2, '0')}</span>${tag}${exFig(ex, 'thumb')}<span class="grow ex-li-t"><b>${esc(ex.nome)}</b><small>${[resumo, extraRes].filter(Boolean).join(' · ') || 'toque para definir séries e carga'}</small>${nestaSemana(it, ex) ? `<small class="ex-semana" style="--fc:${(FASES_F[faseEd.fase] || {}).cor || 'var(--acc)'}">Nesta semana: <b>${esc(nestaSemana(it, ex))}</b></small>` : ''}</span><span class="ex-chev">${I.chev}</span></button></div>`;
               const tempo = ehTempo(it);
               const ultimo = i === t.itens.length - 1;
               const opc = `<div class="ex-opc">
@@ -1780,7 +1797,7 @@ async function staffTreinoEditor(alunoId, treinoId, modo) {
               ${tempo ? `<label><span class="tiny dim">Tempo (s)</span><input class="input c" data-f="repeticoes" data-tempo-in inputmode="numeric" value="${tempoSeg(it) || ''}" placeholder="30"></label>` : `<label><span class="tiny dim">Reps</span><input class="input c" data-f="repeticoes" value="${esc(it.repeticoes ?? '')}" placeholder="12"></label>`}
               <label><span class="tiny dim">Carga</span><input class="input c" data-f="carga" value="${esc(it.carga ?? '')}" placeholder="20 kg"></label>
               <label><span class="tiny dim">Desc. (s)</span><input class="input c" data-mask="num" inputmode="numeric" data-f="descanso_seg" value="${esc(it.descanso_seg ?? '')}" placeholder="60"></label>
-            </div><p class="tiny dim" style="margin-top:6px">${String(it.repeticoes ?? '').trim() ? 'Estas séries e repetições valem nas semanas sem fase. Na semana com fase marcada, séries e repetições seguem a fase sozinhas, e a carga sobe pelos registros do aluno.' : 'Reps em branco: séries e repetições seguem a fase de cada semana do ciclo, sozinhas, e a carga sobe pelos registros do aluno.'}</p><button type="button" class="link-btn small sd-on" data-sdon>Séries com carga ou reps diferentes (pirâmide, aquecimento)</button>`
+            </div><p class="tiny dim" style="margin-top:6px">${String(it.repeticoes ?? '').trim() ? 'Estas séries e repetições valem nas semanas sem fase. Na semana com fase ou mesociclo, seguem a semana sozinhas, e a carga sobe pelos registros do aluno. Para mudar só uma semana, edite e escolha Só nesta semana: essa mudança passa na frente da fase.' : 'Reps em branco: séries e repetições seguem a fase de cada semana do ciclo, sozinhas, e a carga sobe pelos registros do aluno.'}</p><button type="button" class="link-btn small sd-on" data-sdon>Séries com carga ou reps diferentes (pirâmide, aquecimento)</button>`
             }
             ${opc}
             ${semCarga({ ...it, nx_exercicios: ex }) ? '' : `<div class="rm-linha">${+it.rm_est > 0 ? `<span class="tag ok">Máximo estimado ${fmtKg(+it.rm_est)}</span><span class="tiny dim">a carga de cada fase sai daqui</span>` : ''}<button type="button" class="link-btn small" data-rmteste>${+it.rm_est > 0 ? 'Refazer o cálculo' : 'Não sabe a carga do aluno?'}</button></div>`}

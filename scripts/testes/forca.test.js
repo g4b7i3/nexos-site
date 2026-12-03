@@ -61,6 +61,7 @@ const nomes = [
   'sugerirCarga',
   'sugerirCargaBase',
   'PRESC_F',
+  'semanaFixa',
   'seriesMontadas',
   'juntarSeriesIguais',
   'faseDoTreino',
@@ -201,6 +202,19 @@ ok(!F.microValido({ series: 0, reps_min: 8, reps_max: 10 }), 'zero séries é in
 ok(F.volumeMicro({ series: 3, reps_min: 8, reps_max: 10 }, 0) === 0, 'sem exercícios, volume zero');
 const am = F.alvoDaFase('micro', { _micro: mic }, null);
 ok(am && am.reps === 11 && am.rir === 2, 'alvo do mesociclo = repetições médias, sobrando 2');
+// mudança só nesta semana (treinador) passa na frente da fase e do mesociclo
+const base = { series: 3, repeticoes: '12' };
+ok(F.semanaFixa(base, { series: '4', repeticoes: '8' }), 'mudou séries e repetições: fixa');
+ok(!F.semanaFixa(base, { series: '3', repeticoes: '12', carga: '20 kg' }), 'só a carga mudou: a fase continua');
+ok(!F.semanaFixa(base, { observacao: 'devagar' }), 'só a observação mudou: a fase continua');
+ok(
+  F.prescSemana('hipertrofia', 3, it({ series: 4, repeticoes: '8', _fixo: true }), null) === null,
+  'semana fixa vale o escrito',
+);
+ok(
+  F.prescSemana('micro', 1, it({ repeticoes: '8', _fixo: true, _micro: mic }), null) === null,
+  'semana fixa vale até no mesociclo',
+);
 ok(F.prescSemana('autorregulada', 1, it({ repeticoes: '15' }), null) === null, 'autorregulada vale o escrito');
 ok(
   F.prescSemana('hipertrofia', 3, { series: 3, repeticoes: '12', nx_exercicios: { grupo: 'Core' } }, null) === null,

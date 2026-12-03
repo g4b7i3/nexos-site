@@ -674,7 +674,7 @@ async function viewExecucao(treinoId, preview) {
       .filter((i) => !fora.has(i.exercicio_id))
       .map((i) => {
         const m = daSemana.find((x) => x.exercicio_id === i.exercicio_id && !dd(x).removido && !dd(x).adicionado);
-        return m ? { ...i, ...m.dados, _semana: true } : i;
+        return m ? { ...i, ...m.dados, _semana: true, _fixo: semanaFixa(i, m.dados) } : i;
       });
     // exercício que o treinador pôs só nesta semana
     const novos = daSemana.filter((x) => dd(x).adicionado && !itens.some((i) => i.exercicio_id === x.exercicio_id));
@@ -1212,6 +1212,12 @@ async function faseInfo(alunoId, semana) {
   for (let w = somaDias(semana, 7); carga(map[w]); w = somaDias(w, 7)) n++;
   return { fase: f, k, n };
 }
+// mudança só nesta semana nas séries ou repetições: é decisão do treinador para aquela semana e passa na frente da fase
+const semanaFixa = (base, dados) =>
+  !!dados &&
+  ['series', 'repeticoes'].some(
+    (c) => c in dados && String(dados[c] ?? '').trim() !== String((base && base[c]) ?? '').trim(),
+  );
 // séries montadas uma a uma só contam como pirâmide quando mudam de uma para outra; todas iguais (12, 12) é série comum
 const seriesMontadas = (it) => {
   const d = Array.isArray(it && it.series_det) ? it.series_det : [];
@@ -1252,7 +1258,7 @@ async function microDaSemana(alunoId, semana) {
 }
 /** séries, repetições e quantas devem sobrar para um exercício naquela semana (null = segue o que o treinador escreveu) */
 function prescSemana(fase, k, it, psr) {
-  if (!fase || !it || semCarga(it)) return null;
+  if (!fase || !it || it._fixo || semCarga(it)) return null;
   // a fase da semana manda nas séries e repetições de todo exercício com peso, mesmo com repetições escritas no treino
   // (assim o treinador muda a semana inteira num toque). Só não mexe em séries montadas uma a uma (pirâmide, aquecimento)
   if (seriesMontadas(it)) return null;
