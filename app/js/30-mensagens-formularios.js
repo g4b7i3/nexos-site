@@ -1635,7 +1635,7 @@ async function abrirSalaVideo(
   box.innerHTML = `<div class="video-top"><img class="vs-simb" src="/app/icons/simbolo.svg" alt=""><div class="grow vs-tit"><b>${esc(titulo)}</b><small id="vs-st">Conectando…</small></div><span class="vs-rede" id="vs-rede" hidden></span>${extra}</div>
     <div class="vs-palco" id="vs-palco"></div>
     <div class="vs-aviso" id="vs-aviso" hidden></div>
-    <div class="vs-espera" id="vs-espera"><div class="vs-av vs-pulsa">${vsAvatar(outro)}</div><b>${outro ? `Esperando ${esc(firstName(outro.nome))} entrar` : 'Esperando a outra pessoa entrar'}</b><small>${staff ? 'Ela recebeu o aviso no celular.' : 'Já já começa.'}</small></div>
+    <div class="vs-espera" id="vs-espera"><div class="vs-av vs-pulsa">${vsAvatar(outro)}</div><b>${outro ? `Esperando ${esc(firstName(outro.nome))} entrar` : 'Esperando a outra pessoa entrar'}</b><small>${staff ? 'O aviso chegou no celular.' : 'Já já começa.'}</small></div>
     <div class="vs-barra">
       <button type="button" class="vs-bt" id="vs-b-mic" aria-label="Microfone"></button>
       <button type="button" class="vs-bt" id="vs-b-cam" aria-label="Câmera"></button>
