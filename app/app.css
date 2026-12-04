@@ -6079,3 +6079,9 @@ body.mv-aberta{overflow:hidden}
 .se-pick.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
 @media (max-width:519px){.se-kpi{flex-direction:column;align-items:flex-start;gap:8px}.se-anel{width:52px;height:52px}}
 @media (min-width:900px){.se-dash .se-res{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* link de videochamada para quem ainda não é aluno */
+.sv{max-width:440px;margin:0 auto;padding:28px 16px 40px}
+.sv-top{display:flex;justify-content:center;margin-bottom:18px}
+.sv-av{width:96px;height:96px;margin:0 auto}
+.sv .center{text-align:center}
+.vc-conv .btn{white-space:nowrap}

@@ -1594,14 +1594,14 @@ function vsLobby({ titulo, frase, outro, recusar }) {
   });
 }
 // tela de fim: quanto tempo durou e um recado da Nexos
-function vsFim(seg, outro) {
+function vsFim(seg, outro, visitante) {
   const el = document.createElement('div');
   el.className = 'vs-lobby vs-fim';
   el.innerHTML = `<div class="vs-lb-fundo"></div><div class="vs-lb-meio">
     <div class="vs-av">${vsAvatar(outro)}</div>
     <p class="vs-lb-ey">Chamada encerrada</p>
     <h1 class="vs-lb-h">${seg >= 60 ? `${Math.round(seg / 60)} min de conversa` : 'Até a próxima'}</h1>
-    <p class="vs-lb-dica">Obrigado por treinar com a Nexos.</p>
+    <p class="vs-lb-dica">${visitante ? 'Obrigado pela conversa.' : 'Obrigado por treinar com a Nexos.'}</p>
     <button type="button" class="vs-entrar" id="vs-ok" style="margin-top:22px"><span>Voltar ao app</span></button></div>`;
   document.body.appendChild(el);
   const fechar = () => {
@@ -1625,6 +1625,7 @@ async function abrirSalaVideo(
     cam = true,
     mic = true,
     convidar = false,
+    visitante = false,
   } = {},
 ) {
   const Daily = await carregarDaily();
@@ -1648,7 +1649,7 @@ async function abrirSalaVideo(
   document.body.appendChild(box);
   document.body.classList.add('em-video');
   const call = Daily.createCallObject({ subscribeToTracksAutomatically: true });
-  chamadaAtual = { id: d.id, call, box, staff, equipe, outro, ini: null, timer: null, trava: null };
+  chamadaAtual = { id: d.id, call, box, staff, equipe, outro, visitante, ini: null, timer: null, trava: null };
   const palco = box.querySelector('#vs-palco'),
     st = box.querySelector('#vs-st'),
     esp = box.querySelector('#vs-espera'),
@@ -1847,7 +1848,7 @@ async function fecharSalaVideo(encerrar, semTelaFim) {
   c.box.querySelectorAll('video,audio').forEach((m) => (m.srcObject = null));
   c.box.remove();
   document.body.classList.remove('em-video');
-  if (!semTelaFim && c.ini) vsFim(Math.round((Date.now() - c.ini) / 1000), c.outro);
+  if (!semTelaFim && c.ini) vsFim(Math.round((Date.now() - c.ini) / 1000), c.outro, c.visitante);
   (async () => {
     try {
       await Promise.race([c.call.leave(), new Promise((r) => setTimeout(r, 3000))]);
@@ -1911,9 +1912,22 @@ async function viewChamada(id) {
         msg.textContent = 'Esta videochamada já terminou. Se o treinador ainda quiser falar, ele chama de novo.';
         return;
       }
-      const eq = await carregarEquipe().catch(() => []);
-      const qid = ch.treinador_id === S.user.id ? ch.convidado_id : ch.treinador_id;
-      outro = (eq || []).find((x) => x.user_id === qid) || null;
+      if (ch.tipo === 'visitante') {
+        const { data: vv } = await sb
+          .from('nx_visitas_video')
+          .select('visitante_nome,rotulo')
+          .eq('chamada_id', id)
+          .maybeSingle()
+          .then(
+            (r) => r,
+            () => ({ data: null }),
+          );
+        outro = { nome: (vv && (vv.visitante_nome || vv.rotulo)) || 'Convidado' };
+      } else {
+        const eq = await carregarEquipe().catch(() => []);
+        const qid = ch.treinador_id === S.user.id ? ch.convidado_id : ch.treinador_id;
+        outro = (eq || []).find((x) => x.user_id === qid) || null;
+      }
     }
   } catch {}
   const tentar = async () => {
@@ -1923,9 +1937,11 @@ async function viewChamada(id) {
       frase:
         tipo === 'equipe'
           ? 'A equipe está na sala'
-          : outro
-            ? `${firstName(outro.nome)} está te esperando`
-            : 'Seu treinador está te esperando',
+          : tipo === 'visitante' && outro
+            ? `${firstName(outro.nome)} está na sala`
+            : outro
+              ? `${firstName(outro.nome)} está te esperando`
+              : 'Seu treinador está te esperando',
       outro,
       recusar: tipo === 'equipe' ? null : () => funcaoVideo({ acao: 'recusar', id }).catch(() => {}),
     });
@@ -1945,8 +1961,11 @@ async function viewChamada(id) {
       await abrirSalaVideo(d, {
         staff: S.staff,
         // professor chamado para a chamada de outro: sai sem encerrar a chamada dos outros
-        equipe: d.tipo === 'equipe' || d.tipo === 'professor' || (S.staff && d.tipo === 'aluno' && d.dono === false),
-        convidar: S.staff && d.tipo === 'aluno',
+        equipe:
+          d.tipo === 'equipe' ||
+          d.tipo === 'professor' ||
+          (S.staff && (d.tipo === 'aluno' || d.tipo === 'visitante') && d.dono === false),
+        convidar: S.staff && (d.tipo === 'aluno' || d.tipo === 'visitante'),
         titulo: d.tipo === 'equipe' ? 'Videochamada da equipe' : S.staff ? 'Videochamada' : 'Videochamada com a Nexos',
         outro,
         cam: r.cam,
@@ -2066,7 +2085,7 @@ async function statusVideoEquipe() {
 // tela de videochamadas: professores e alunos para ligar, chamadas abertas e minutos do mês
 async function staffVideochamadas() {
   loading();
-  const [{ data: ms }, abertas, semNot] = await Promise.all([
+  const [{ data: ms }, abertas, semNot, convites] = await Promise.all([
     sb
       .from('nx_membros')
       .select('user_id,nome,foto_url,papel,treinador_id,treinador_forca_id,treinador_corrida_id,telefone,ativo')
@@ -2078,7 +2097,20 @@ async function staffVideochamadas() {
       (r) => r.data || [],
       () => [],
     ),
+    sb
+      .from('nx_visitas_video')
+      .select('*')
+      .eq('org_id', S.org.id)
+      .order('criado_em', { ascending: false })
+      .limit(30)
+      .then(
+        (r) => r.data || [],
+        () => [],
+      ),
   ]);
+  const visNome = Object.fromEntries(
+    convites.filter((v) => v.chamada_id).map((v) => [v.chamada_id, v.visitante_nome || v.rotulo]),
+  );
   const todos = ms || [];
   const nome = Object.fromEntries(todos.map((m) => [m.user_id, m]));
   const profs = todos.filter((m) => (m.papel === 'admin' || m.papel === 'treinador') && m.user_id !== S.user.id);
@@ -2093,17 +2125,21 @@ async function staffVideochamadas() {
         ? c.convidado_id === S.user.id
           ? `${esc(firstName((nome[c.treinador_id] || {}).nome || 'Professor'))} está te chamando`
           : `Com ${esc(firstName((nome[c.convidado_id] || {}).nome || 'professor'))}`
-        : `Com ${esc(firstName((nome[c.aluno_id] || {}).nome || 'aluno'))}`;
+        : c.tipo === 'visitante'
+          ? `Com ${esc(firstName(visNome[c.id] || 'convidado'))} (link de convite)`
+          : `Com ${esc(firstName((nome[c.aluno_id] || {}).nome || 'aluno'))}`;
   $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a><p class="eyebrow">Equipe e comunicação</p><h1 class="h1">Videochamadas</h1>
     <p class="small muted" style="margin-top:6px">Toque em <b>Ligar</b>: a pessoa recebe a notificação e entra pelo aviso. A data e a duração das chamadas com alunos ficam na ficha.</p>
     <p class="tiny dim" id="mais-video-uso" style="margin-top:6px"></p>
     <a class="list-item" href="#/agenda" style="color:inherit;margin-top:12px"><span class="ativ-ic">${AG_IC}</span><div class="grow"><b>Agenda</b><div class="small muted">Agendar a videochamada mensal de cada aluno, com aviso e lembretes</div></div>${I.chev}</a>
     ${abertas.length ? `<p class="sec-lbl">Em andamento</p><div class="stack">${abertas.map((c) => `<a class="list-item" href="#/chamada/${c.id}" style="color:inherit"><span class="ativ-ic">${I.cam}</span><div class="grow"><b>${descAberta(c)}</b><div class="small muted">Toque para entrar</div></div>${I.chev}</a>`).join('')}</div>` : ''}
+    ${convitesHTML(convites, nome)}
     <p class="sec-lbl">Professores</p><div class="stack" id="vc-p">${profs.map((m) => linha(m, 'p')).join('') || '<div class="empty"><p class="small">Nenhum outro professor na equipe.</p></div>'}</div>
     <p class="sec-lbl">Alunos</p>${alunos.length > 6 ? '<input class="input" id="vc-busca" placeholder="Buscar aluno pelo nome" style="margin-bottom:10px">' : ''}<div class="stack" id="vc-a">${alunos.map((m) => linha(m, 'a')).join('') || '<div class="empty"><p class="small">Nenhum aluno ativo.</p></div>'}</div>`;
   usoVideoMais();
   vigiarPresenca();
   $app.onclick = (e) => {
+    if (acaoConvite(e, convites)) return;
     const b = e.target.closest('[data-lig]');
     if (!b) return;
     const [t, id] = b.dataset.lig.split(':'),
@@ -2336,5 +2372,206 @@ async function vsConvidar(box, id) {
     aviso.hidden = false;
     setTimeout(() => (aviso.hidden = true), 6000);
     pop.remove();
+  };
+}
+
+/* ================= VIDEOCHAMADA COM QUEM AINDA NÃO É ALUNO (link de convite) =================
+   A equipe gera um link; a pessoa abre, escreve nome e e-mail e entra na sala. Para ela aparece só
+   "Videochamada com a Nexos"; a lista dos convites, com nome e e-mail, fica só na área da equipe. */
+const linkConvite = (tk) => `${location.origin}/app/#/sala/${tk}`;
+function novoTokenConvite() {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+}
+function convitesHTML(convites, nome) {
+  const st = (v) =>
+    v.entrou_em
+      ? `entrou em ${fmtCurto(v.entrou_em)} às ${fmtHora(v.entrou_em)}`
+      : Date.parse(v.valido_ate) < Date.now()
+        ? 'link expirado'
+        : `ainda não entrou · link vale até ${fmtCurto(v.valido_ate)}`;
+  const linhas = convites
+    .map(
+      (v) => `<div class="list-item vc-conv"><span class="ativ-ic">${I.cam}</span><div class="grow" style="min-width:0">
+      <b class="ellip" style="display:block">${esc(v.visitante_nome || v.rotulo || 'Convite sem nome')}</b>
+      <div class="small muted ellip">${v.visitante_email ? esc(v.visitante_email) + ' · ' : ''}${st(v)}${v.criado_por !== S.user.id ? ` · de ${esc(firstName((nome[v.criado_por] || {}).nome || ''))}` : ''}</div>
+      ${v.rotulo && v.visitante_nome && v.rotulo !== v.visitante_nome ? `<div class="tiny dim">Anotação: ${esc(v.rotulo)}</div>` : ''}</div>
+      <div class="row" style="gap:6px;flex:none"><button type="button" class="btn sm ghost" data-conv-link="${v.id}">Link</button><button type="button" class="btn sm" data-conv-ent="${v.id}">Entrar</button></div></div>`,
+    )
+    .join('');
+  return `<p class="sec-lbl">Pessoa de fora (link de convite)</p>
+    <button type="button" class="btn block ghost" id="vc-conv-novo">${I.plus} Criar link de videochamada</button>
+    <p class="tiny dim" style="margin:6px 0 10px">Para quem ainda não é aluno. A pessoa abre o link, escreve nome e e-mail e entra na sala. Ela vê só “Videochamada com a Nexos”; esta lista fica só com a equipe.</p>
+    ${linhas ? `<div class="stack">${linhas}</div>` : ''}`;
+}
+function compartilharConvite(v) {
+  const link = linkConvite(v.token);
+  const txt = `Oi${v.rotulo ? ', ' + firstName(v.rotulo) : ''}! Este é o link da nossa videochamada com a Nexos. É só abrir no horário combinado: ${link}`;
+  openSheet(
+    `<p class="eyebrow">Link de videochamada</p><div class="h2" style="margin-top:4px">${esc(v.rotulo || 'Convite')}</div>
+    <p class="small muted" style="margin-top:8px">Vale até ${fmtCurto(v.valido_ate)}. Pode mandar antes: a sala abre quando a primeira pessoa entrar.</p>
+    <input class="input" readonly value="${esc(link)}" style="margin-top:12px" id="conv-url">
+    <div class="grid2" style="margin-top:12px"><button class="btn ghost" id="conv-copiar">Copiar link</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(txt)}">WhatsApp</a></div>
+    <button class="btn block" id="conv-entrar" style="margin-top:10px">${I.cam} Entrar na sala agora</button>
+    <button class="link-btn small" id="conv-apagar" style="margin-top:12px;color:var(--err)">Apagar este convite</button>`,
+    (r) => {
+      r.querySelector('#conv-copiar').onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(link);
+          toast('Link copiado.');
+        } catch {
+          r.querySelector('#conv-url').select();
+          toast('Selecione e copie o link.');
+        }
+      };
+      r.querySelector('#conv-entrar').onclick = () => {
+        closeSheet();
+        entrarConvite(v);
+      };
+      r.querySelector('#conv-apagar').onclick = async () => {
+        if (!confirm('Apagar este convite? O link para de funcionar.')) return;
+        const { error } = await sb.from('nx_visitas_video').delete().eq('id', v.id);
+        if (error) return toast('Não foi possível apagar.', true);
+        closeSheet();
+        staffVideochamadas();
+      };
+    },
+  );
+}
+async function entrarConvite(v) {
+  try {
+    const d = await funcaoVideo({ acao: 'convite_entrar', id: v.id });
+    await abrirSalaVideo(d, {
+      staff: true,
+      equipe: d.dono === false,
+      convidar: true,
+      titulo: `Videochamada com ${firstName(v.visitante_nome || v.rotulo || 'convidado')}`,
+      outro: { nome: v.visitante_nome || v.rotulo || 'Convidado' },
+    });
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+function novoConvite() {
+  openSheet(
+    `<p class="eyebrow">Pessoa de fora</p><div class="h2" style="margin-top:4px">Criar link de videochamada</div>
+    <p class="small muted" style="margin-top:8px">Para quem ainda não é aluno. A anotação fica só com a equipe; a pessoa escreve o nome e o e-mail dela ao abrir o link.</p>
+    <label class="field" style="margin-top:12px"><span>Anotação (opcional)</span><input class="input" id="conv-rot" maxlength="80" placeholder="Ex.: Maria, indicação da Lúcia"></label>
+    <button class="btn block" id="conv-criar">Criar link</button>`,
+    (r) => {
+      const bt = r.querySelector('#conv-criar');
+      bt.onclick = async () => {
+        bt.disabled = true;
+        const { data, error } = await sb
+          .from('nx_visitas_video')
+          .insert({
+            org_id: S.org.id,
+            criado_por: S.user.id,
+            token: novoTokenConvite(),
+            rotulo: r.querySelector('#conv-rot').value.trim() || null,
+          })
+          .select('*')
+          .single();
+        if (error) {
+          bt.disabled = false;
+          return toast('Não foi possível criar o link.', true);
+        }
+        closeSheet();
+        await staffVideochamadas();
+        compartilharConvite(data);
+      };
+    },
+  );
+}
+function acaoConvite(e, convites) {
+  if (e.target.closest('#vc-conv-novo')) return (novoConvite(), true);
+  const l = e.target.closest('[data-conv-link]'),
+    en = e.target.closest('[data-conv-ent]');
+  const v = convites.find((x) => x.id === ((l && l.dataset.convLink) || (en && en.dataset.convEnt)));
+  if (!v) return false;
+  if (l) compartilharConvite(v);
+  else entrarConvite(v);
+  return true;
+}
+// página de quem recebeu o link (sem conta no app): nome e e-mail, a tela de entrada e a sala
+async function funcaoVisitante(body) {
+  const { data, error } = await sb.functions.invoke('nx-video', { body });
+  if (error) {
+    let msg = 'Não foi possível abrir a videochamada. Tente de novo.';
+    try {
+      const j = await error.context.json();
+      if (j?.erro) msg = j.erro;
+    } catch {}
+    throw new Error(msg);
+  }
+  if (data?.erro) throw new Error(data.erro);
+  return data;
+}
+async function viewSalaVisitante(tk) {
+  $dock.hidden = true;
+  layout('bare');
+  $app.innerHTML = `<section class="sv"><div class="sv-top"><img src="${LOGO.s()}" alt="" style="width:40px"></div><p class="small muted center" id="sv-msg">Abrindo…</p></section>`;
+  let info;
+  try {
+    info = await funcaoVisitante({ acao: 'visitante_info', token: tk });
+  } catch (e) {
+    document.getElementById('sv-msg').textContent = e.message;
+    return;
+  }
+  const anf = info.anfitriao || { nome: 'Nexos' };
+  const salvo = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('nx-visitante') || '{}');
+    } catch {
+      return {};
+    }
+  })();
+  $app.innerHTML = `<section class="sv">
+    <div class="sv-top"><img src="${LOGO.s()}" alt="" style="width:40px"></div>
+    <div class="vs-av sv-av">${vsAvatar(anf)}</div>
+    <p class="eyebrow center" style="margin-top:14px">Videochamada com a Nexos</p>
+    <h1 class="h1 center" style="margin-top:4px">${esc(firstName(anf.nome))} vai conversar com você</h1>
+    <p class="small muted center" style="margin-top:8px">Escreva o seu nome e o seu e-mail para entrar na sala.</p>
+    <form id="sv-f" class="card" style="margin-top:18px">
+      <label class="field"><span>Seu nome</span><input class="input" name="nome" required minlength="2" maxlength="80" autocomplete="name" value="${esc(info.nome || salvo.nome || '')}"></label>
+      <label class="field"><span>Seu e-mail</span><input class="input" name="email" type="email" required maxlength="160" autocomplete="email" value="${esc(info.email || salvo.email || '')}"></label>
+      <button class="btn block" type="submit" id="sv-ok">${I.cam} Continuar</button>
+      <p class="tiny dim center" style="margin-top:10px">Usamos o seu nome e e-mail só para identificar você na chamada e para retornar o contato. <a href="/privacidade.html" target="_blank" rel="noopener">Privacidade</a></p>
+    </form>
+    <p class="small muted center" id="sv-msg" style="margin-top:12px"></p></section>`;
+  const f = document.getElementById('sv-f'),
+    msg = document.getElementById('sv-msg'),
+    ok = document.getElementById('sv-ok');
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const nome = f.nome.value.trim(),
+      email = f.email.value.trim();
+    try {
+      localStorage.setItem('nx-visitante', JSON.stringify({ nome, email }));
+    } catch {}
+    const r = await vsLobby({
+      titulo: 'Videochamada com a Nexos',
+      frase: `${firstName(anf.nome)} vai te atender`,
+      outro: anf,
+    });
+    if (!r) return;
+    ok.disabled = true;
+    msg.textContent = 'Entrando na videochamada…';
+    try {
+      const d = await funcaoVisitante({ acao: 'visitante', token: tk, nome, email });
+      await abrirSalaVideo(d, {
+        titulo: 'Videochamada com a Nexos',
+        outro: anf,
+        cam: r.cam,
+        mic: r.mic,
+        visitante: true,
+      });
+      msg.textContent = 'Se você saiu sem querer, toque em Continuar para entrar de novo.';
+    } catch (er) {
+      document.body.classList.remove('em-video');
+      msg.textContent = er.message;
+    }
+    ok.disabled = false;
   };
 }
