@@ -6085,3 +6085,11 @@ body.mv-aberta{overflow:hidden}
 .sv-av{width:96px;height:96px;margin:0 auto}
 .sv .center{text-align:center}
 .vc-conv .btn{white-space:nowrap}
+/* fase da semana recolhida: uma linha, abre ao tocar em Trocar */
+details.fase-sel{gap:0;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}
+details.fase-sel>summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer}
+details.fase-sel>summary::-webkit-details-marker{display:none}
+details.fase-sel>summary b{font-size:.9rem}
+details.fase-sel .fase-trocar{margin-left:auto;font-size:.8rem;font-weight:700;color:var(--acc)}
+details.fase-sel[open] .fase-trocar{opacity:.6}
+details.fase-sel[open]>summary{margin-bottom:4px}

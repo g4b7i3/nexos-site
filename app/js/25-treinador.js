@@ -884,7 +884,7 @@ async function staffAluno(alunoId, aba, extra) {
       <div class="sem-tit" style="margin:10px 0 2px"><span class="sem-rel ${fst.off === 0 ? 'atual' : fst.off === 1 ? 'prox' : fst.off > 1 ? 'futura' : 'passada'}">${fst.off === 0 ? '<i></i>' : ''}${semRel(fst.off)}</span><b>${diaMes(dia(diasF[0]))} – ${diaMes(dia(diasF[6]))}</b></div>
       ${temFixos ? (libF ? `<div class="lib-bar ok"><span>✓ Semana liberada: o aluno já vê estes treinos</span><button type="button" class="link-btn small" id="f-desliberar">Cancelar liberação</button></div>` : `<div class="lib-bar"><span>Rascunho: o aluno ainda não vê esta semana</span><button type="button" class="btn sm lib-btn" id="f-liberar">Liberar ${fst.off === 0 ? 'esta semana' : fst.off === 1 ? 'a próxima semana' : fst.off > 1 ? `a semana de ${diaMes(dia(diasF[0]))}` : 'semana passada'}</button></div>`) : ''}
       ${mesoResumoHTML(alunoId, infoF, ativosT)}
-      <div class="fase-sel"><span class="small muted" style="font-weight:700">Fase desta semana</span><div class="fase-chips">${Object.entries(
+      <details class="fase-sel"><summary><span class="small muted">Fase desta semana</span><b style="${faseF && FASES_F[faseF] ? `color:${FASES_F[faseF].cor}` : ''}">${faseF === 'micro' ? 'Mesociclo' : faseF && FASES_F[faseF] ? esc(FASES_F[faseF].n) : 'Sem fase'}</b><span class="fase-trocar">Trocar</span></summary><div class="fase-chips">${Object.entries(
         FASES_F,
       )
         .filter(([k]) => k !== 'micro')
@@ -894,7 +894,7 @@ async function staffAluno(alunoId, aba, extra) {
         )
         .join(
           '',
-        )}</div>${faseF === 'micro' ? '<p class="tiny dim">Esta semana está no mesociclo planejado, que manda nas séries e repetições. A fase escolhida aqui vale só nas semanas fora da tabela.</p>' : faseF ? `<p class="tiny dim">${FASES_F[faseF].desc} O aluno vê a fase e a carga que usou na última semana de ${FASES_F[faseF].n.toLowerCase()}. <button type="button" class="link-btn tiny" data-fase="">Tirar a fase</button></p>` : '<p class="tiny dim">Escolha a fase para o aluno ver a zona de repetições e comparar com a última semana igual.</p>'}${progF}</div>
+        )}</div>${faseF === 'micro' ? '<p class="tiny dim">Esta semana está no mesociclo planejado, que manda nas séries e repetições. A fase escolhida aqui vale só nas semanas fora da tabela.</p>' : faseF ? `<p class="tiny dim">${FASES_F[faseF].desc} O aluno vê a fase e a carga que usou na última semana de ${FASES_F[faseF].n.toLowerCase()}. <button type="button" class="link-btn tiny" data-fase="">Tirar a fase</button></p>` : '<p class="tiny dim">Escolha a fase para o aluno ver a zona de repetições e comparar com a última semana igual.</p>'}${progF}</details>
       <div class="fsem ${temFixos && !libF ? 'rasc' : ''}">${diasF
         .map((k, i) => {
           // cada vez que o treino cai neste dia (o dia fixo dele ou trocado só nesta semana)
