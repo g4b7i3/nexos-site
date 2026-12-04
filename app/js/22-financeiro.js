@@ -1646,7 +1646,13 @@ function bindComprovante(r, c) {
     } catch {}
     notificar('pagamento', c.id);
     closeSheet();
-    viewObrigadoPagamento(c);
+    // a tela de agradecimento (com o recado) é para quem já tem pelo menos um mês de assessoria;
+    // quem acabou de entrar e paga a primeira mensalidade só recebe a confirmação
+    if (await jaTemUmMes(c)) viewObrigadoPagamento(c);
+    else {
+      toast('Comprovante enviado! O seu treinador confirma o pagamento em breve.');
+      router();
+    }
   };
   env.onclick = async () => {
     if (!arq) return;
@@ -1667,6 +1673,28 @@ function bindComprovante(r, c) {
   };
 }
 /* ---------- agradecimento depois do comprovante (com recado opcional para a equipe) ---------- */
+/** um mês ou mais de assessoria: entrou há 30 dias ou mais, ou já tem outra mensalidade paga */
+function umMesDeAssessoria(criadoEm, hoje, pagasAntes) {
+  if (pagasAntes > 0) return true;
+  if (!criadoEm) return false;
+  return Date.parse(hoje + 'T12:00:00Z') - Date.parse(String(criadoEm).slice(0, 10) + 'T12:00:00Z') >= 30 * 864e5;
+}
+async function pagasAntesDe(c) {
+  const { count } = await sb
+    .from('nx_cobrancas')
+    .select('id', { count: 'exact', head: true })
+    .eq('aluno_id', S.user.id)
+    .eq('status', 'paga')
+    .neq('id', c.id)
+    .then(
+      (r) => r,
+      () => ({ count: 0 }),
+    );
+  return count || 0;
+}
+async function jaTemUmMes(c) {
+  return umMesDeAssessoria(S.me && S.me.criado_em, hojeISO(), await pagasAntesDe(c));
+}
 /** texto no gênero do cadastro: aluna (F), aluno (M) ou neutro quando o sexo não foi informado */
 function textoObrigado(sexo) {
   const f = sexo === 'F',
@@ -1680,17 +1708,8 @@ async function viewObrigadoPagamento(c) {
   const nome = String((S.me && S.me.nome) || '')
     .trim()
     .split(/\s+/)[0];
-  // primeira mensalidade: "mais um mês" não serve para quem acabou de chegar
-  const { count } = await sb
-    .from('nx_cobrancas')
-    .select('id', { count: 'exact', head: true })
-    .eq('aluno_id', S.user.id)
-    .eq('status', 'paga')
-    .neq('id', c.id)
-    .then(
-      (r) => r,
-      () => ({ count: 1 }),
-    );
+  // sem mensalidade paga antes (entrou há mais de um mês sem pagar pelo app): "mais um mês" não serve
+  const count = await pagasAntesDe(c);
   const titulo = count ? 'Muito obrigado por mais um mês conosco' : 'Muito obrigado pela confiança';
   const mes = esc(nomeMes(c.competencia).split(' ')[0]);
   $app.innerHTML = `<section class="obr">
