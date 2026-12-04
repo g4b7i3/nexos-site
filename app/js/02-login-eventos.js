@@ -768,9 +768,24 @@ async function planilhaForcaAluno(box, soLista) {
         })
         .join('')}</div>
       ${seq.length && temDias ? `<p class="small muted" style="margin-top:8px">Sem dia fixo (faça na sequência): ${seq.map((t) => `<b>${esc(t.titulo)}</b>`).join(', ')}.</p>` : ''}`;
+    // a lista mostra só os treinos do bloco em vigor (treinos com início e fim); antes do primeiro bloco começar,
+    // mostra o bloco que vem. Os blocos seguintes aparecem só como aviso, para não parecer treino repetido.
+    const doBloco = (sem) => ativos.filter((t) => treinoVale(t, sem));
+    let semLista = semHj;
+    if (!doBloco(semLista).length) {
+      const prox1 = ativos
+        .map((t) => t.inicio)
+        .filter((x) => x && x > semHj)
+        .sort()[0];
+      if (prox1) semLista = prox1;
+    }
+    const lista = doBloco(semLista).length ? doBloco(semLista) : ativos;
+    const depois = ativos.filter((t) => !lista.includes(t) && t.inicio && t.inicio > semLista);
+    const proxBloco = depois.map((t) => t.inicio).sort()[0];
+    const nDepois = depois.filter((t) => t.inicio === proxBloco).length;
     box.innerHTML = ativos.length
       ? (soLista ? '' : semanaF) +
-        `<div class="section"><div class="section-h"><h2 class="h2">${soLista ? 'Seus treinos de força' : 'Seus treinos'}</h2>${slashes}</div><div class="stack">${ativos
+        `<div class="section"><div class="section-h"><h2 class="h2">${soLista ? 'Seus treinos de força' : 'Seus treinos'}</h2>${slashes}</div>${semLista > semHj ? `<p class="small muted" style="margin:-4px 0 10px">Começam na semana de ${fmtCurto(semLista + 'T12:00:00')}.</p>` : ''}<div class="stack">${lista
           .map((t, i) => {
             const ex = sessoes.filter((s) => s.treino_id === t.id);
             return `<div class="card tr-card ${prox && prox.id === t.id ? 'prox' : ''}"><div class="row" style="gap:12px;align-items:flex-start"><div class="wletter sm">${esc(letraTreino(t, i))}</div>
@@ -778,7 +793,9 @@ async function planilhaForcaAluno(box, soLista) {
       <p class="small" style="margin:10px 0 0;color:var(--acc)">${ex.length ? `Você fez ${ex.length} ${ex.length === 1 ? 'vez' : 'vezes'}, a última em ${fmtData(ex[0].iniciado_em)}` : 'Você ainda não fez este treino'}</p>
       <div class="grid2 tr-acoes"><a class="btn sm" href="#/treino/${t.id}">${I.play} Começar</a><a class="btn ghost sm" href="#/historico/cargas">${I.hist} Evolução</a></div></div>`;
           })
-          .join('')}</div></div>`
+          .join(
+            '',
+          )}</div>${proxBloco ? `<p class="small muted" style="margin-top:10px">Próximo bloco: ${nDepois} treino${nDepois > 1 ? 's' : ''} novo${nDepois > 1 ? 's' : ''} a partir de ${fmtCurto(proxBloco + 'T12:00:00')}. Eles aparecem aqui quando o bloco começar.</p>` : ''}</div>`
       : soLista
         ? '<div class="section"><div class="section-h"><h2 class="h2">Seus treinos de força</h2>' +
           slashes +
