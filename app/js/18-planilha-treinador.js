@@ -1004,6 +1004,8 @@ function editorTreino({ alunoId, perfil, sessao, data, modelo, aoSalvar, modelos
             return toast('Não foi possível salvar.', true);
           }
           sR.ok = salto_ok;
+          // guarda também fora do editor: ao salvar o treino a planilha recarrega com o aluno antigo (sem o salto_ok)
+          (S.cache.saltoOk = S.cache.saltoOk || {})[alunoId] = salto_ok;
           toast(`Entendido. Sem aviso até ${f1(salto_ok.km)} km para este aluno.`);
           desenhar(r);
         };
@@ -1871,6 +1873,15 @@ function saltoDe(p, perfil, refs, feito) {
 /* "Ok, entendi": o treinador confirmou que o aluno aguenta até tal distância (corrida.salto_ok = { km, em }), por
    exemplo porque corre mais do que o app registrou. Até esse treino mais 10% o aviso não aparece; acima, a conta
    continua com o maior entre o confirmado e o feito nos 30 dias. */
+// confirmação vale a mais nova: a gravada no aluno ou a que acabou de ser feita nesta sessão (o aluno da tela pode
+// estar com os dados de antes do Ok)
+function saltoOkDe(m) {
+  const db = (m && m.corrida && m.corrida.salto_ok) || null,
+    local = (S.cache.saltoOk || {})[m && m.user_id] || null;
+  if (!local) return db;
+  if (!db) return local;
+  return local.em > db.em || (local.em === db.em && local.km > db.km) ? local : db;
+}
 const saltoAceito = (sa, km) => saltoComOk(sa, km, S.cache.saltoRefs && S.cache.saltoRefs.ok);
 function saltoSheet(p, perfil, m, recarregar) {
   const sR = S.cache.saltoRefs;
@@ -1898,6 +1909,7 @@ function saltoSheet(p, perfil, m, recarregar) {
       return toast('Não foi possível salvar.', true);
     }
     m.corrida = corrida;
+    (S.cache.saltoOk = S.cache.saltoOk || {})[m.user_id] = corrida.salto_ok;
     closeSheet();
     toast(`Entendido. Sem aviso até ${f1(corrida.salto_ok.km)} km.`);
     recarregar();
@@ -2253,12 +2265,17 @@ async function viewCorridaPainel(alunoId, box, staff, m, subs, silencioso) {
   S.cache.garmOn = !!garm || icuEscreve(integ);
   S.cache.relNome = garm ? 'Garmin' : 'relógio';
   const perfil = perfilCorrida(m);
-  if (staff)
+  if (staff) {
+    // Ok dado no editor nesta sessão: passa para o aluno da tela, para valer aqui e não sumir num salvamento seguinte
+    const okAtual = saltoOkDe(m);
+    if (okAtual && (!m.corrida || m.corrida.salto_ok !== okAtual))
+      m.corrida = { ...(m.corrida || {}), salto_ok: okAtual };
     S.cache.saltoRefs = {
       alunoId,
       refs: refsSalto(ativsTodas, [...planoAntes, ...plano], perfil),
-      ok: (m.corrida && m.corrida.salto_ok) || null,
+      ok: okAtual,
     };
+  }
   const recarregar = () => viewCorridaPainel(alunoId, box, staff, m, subs, true);
   // testes da planilha que o aluno já correu: o treinador confere e confirma as zonas em Ritmos e zonas
   if (staff && st.testesDe !== alunoId) {
@@ -2611,6 +2628,7 @@ async function viewCorridaPainel(alunoId, box, staff, m, subs, silencioso) {
       const { error } = await sb.from('nx_membros').update({ corrida }).eq('org_id', S.org.id).eq('user_id', alunoId);
       if (error) return toast('Não foi possível salvar.', true);
       m.corrida = corrida;
+      if (S.cache.saltoOk) delete S.cache.saltoOk[alunoId];
       toast('Os avisos de volume voltaram.');
       recarregar();
     };
