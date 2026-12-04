@@ -156,6 +156,7 @@ const FICHA_RELOGIOS = [
   'Polar',
   'Amazfit',
   'Samsung',
+  'Huawei',
   'Xiaomi',
   'Outro',
   'Não tenho',

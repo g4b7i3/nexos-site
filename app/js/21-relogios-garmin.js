@@ -11,6 +11,7 @@ const MARCAS = [
   ['wahoo', 'Wahoo'],
   ['amazfit', 'Amazfit'],
   ['samsung', 'Samsung'],
+  ['huawei', 'Huawei'],
   ['outro', 'Outro relógio'],
 ];
 const MARCA_NOME = Object.fromEntries(MARCAS);
@@ -65,7 +66,7 @@ function abrirMarca(k, garm, integ, marcaInt, recarregar) {
         ${
           k === 'samsung'
             ? '<li>No celular Android, instale o app <b>Health Sync</b> (Play Store). Escolha o <b>Samsung Health</b> como origem e o <b>Intervals.icu</b> como destino, entre com a conta do Intervals e marque <b>Atividades</b>.</li>'
-            : `<li>Lá, abra <b>Configurações → Conexões</b> e conecte o seu <b>${nome}</b>.${k === 'amazfit' ? ' Ele entra com a sua conta do app <b>Zepp</b>; abra o Zepp no celular antes, para sincronizar.' : ''}</li>`
+            : `<li>Lá, abra <b>Configurações → Conexões</b> e conecte o seu <b>${nome}</b>.${k === 'amazfit' ? ' Ele entra com a sua conta do app <b>Zepp</b>; abra o Zepp no celular antes, para sincronizar.' : k === 'huawei' ? ' Ele entra com a sua <b>Huawei ID</b>; marque também <b>Upload planned workouts</b>, para os treinos irem para o relógio. Depois, no app <b>HUAWEI Health</b>, abra <b>Eu → Serviços de terceiros</b> e libere o Intervals.icu.' : ''}</li>`
         }
         <li>Volte aqui e toque no botão abaixo para autorizar.</li></ol>
       <div id="m-box"><button class="btn block" id="int-on">Conectar ${nome}</button></div>

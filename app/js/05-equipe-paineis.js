@@ -758,7 +758,7 @@ async function staffRelogios() {
       ? `<div class="section"><div class="section-h"><h2 class="h2">${t}</h2><span class="tag">${l.length}</span></div>${dica ? `<p class="small muted" style="margin:-4px 0 10px">${dica}</p>` : ''}<div class="stack">${l.map(linha).join('')}</div></div>`
       : '';
   $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a><p class="eyebrow">Equipe</p><h1 class="h1">Relógios dos alunos</h1>
-    <p class="muted" style="margin-top:6px">Quem está com o relógio conectado ao app, por onde (Garmin direto ou Intervals.icu, que atende Coros, Polar, Suunto, Wahoo e Amazfit) e o modelo, que aparece depois da primeira atividade importada.</p>
+    <p class="muted" style="margin-top:6px">Quem está com o relógio conectado ao app, por onde (Garmin direto ou Intervals.icu, que atende Coros, Polar, Suunto, Wahoo, Amazfit e Huawei) e o modelo, que aparece depois da primeira atividade importada.</p>
     <div class="card" style="margin-top:14px"><div class="ck-res cic-res"><div><b>${con.length}</b><span>conectados</span></div><div><b>${err.length}</b><span>com problema</span></div><div><b>${sem.length}</b><span>sem conexão</span></div></div></div>
     <div id="rz-lista"></div>
     ${grupo('Com problema', err, 'A conexão caiu ou expirou: peça ao aluno para abrir Mais → Conexões e conectar de novo.')}
