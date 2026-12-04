@@ -2067,6 +2067,7 @@ async function chamadasAbertas() {
   return (data || []).filter(
     (c) =>
       c.tipo === 'equipe' ||
+      c.tipo === 'visitante' ||
       c.treinador_id === S.user.id ||
       c.convidado_id === S.user.id ||
       (c.tipo === 'aluno' && c.treinador_id === S.user.id),
@@ -2509,6 +2510,31 @@ async function funcaoVisitante(body) {
   return data;
 }
 async function viewSalaVisitante(tk) {
+  // professor que abre o mesmo link (logado no app): entra como equipe, sem formulário e sem apagar o nome da pessoa
+  if (S.user && S.staff) {
+    const { data: v } = await sb
+      .from('nx_visitas_video')
+      .select('*')
+      .eq('token', tk)
+      .maybeSingle()
+      .then(
+        (r) => r,
+        () => ({ data: null }),
+      );
+    if (v) {
+      $app.innerHTML = `<section class="card" style="margin-top:24px;text-align:center"><span class="eyebrow">Videochamada</span><h1 class="h2" style="margin-top:6px">Entrando como equipe…</h1></section>`;
+      await entrarConvite(v);
+      // ao sair da sala, volta para a área do treinador
+      const volta = () => (location.href = '/treinador/#/videochamadas');
+      const espera = setInterval(() => {
+        if (!chamadaAtual) {
+          clearInterval(espera);
+          setTimeout(volta, 2500);
+        }
+      }, 1500);
+      return;
+    }
+  }
   $dock.hidden = true;
   layout('bare');
   $app.innerHTML = `<section class="sv"><div class="sv-top"><img src="${LOGO.s()}" alt="" style="width:40px"></div><p class="small muted center" id="sv-msg">Abrindo…</p></section>`;
