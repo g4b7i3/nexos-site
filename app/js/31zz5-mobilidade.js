@@ -494,33 +494,38 @@ async function mobCarregarMontadas() {
   );
   return S.cache.mobMont;
 }
-/** Hoje do aluno: a faixa "Antes de sair, aqueça" no topo de cada corrida ainda não feita */
-async function mobAquecPreencher(raiz) {
+/** Hoje do aluno e treino aberto pela Planilha: a faixa do aquecimento no topo de cada corrida ainda não feita.
+    op.data: dia do treino (o "aquecimento feito" só vale para o treino de hoje); op.painel: o toque fecha o painel */
+async function mobAquecPreencher(raiz, op = {}) {
   const slots = [...raiz.querySelectorAll('[data-preaq]')];
   if (!slots.length || S.staff) return;
   await mobCarregarMontadas();
   const s = mobSessao('pre-corrida');
   if (!s) return;
+  const ehHoje = !op.data || op.data === hojeISO();
+  const dc = op.painel ? ' data-close' : '';
   const ini = new Date();
   ini.setHours(0, 0, 0, 0);
-  const { data: feitas } = await sb
-    .from('nx_mobilidade_feita')
-    .select('feito_em')
-    .eq('aluno_id', S.user.id)
-    .eq('sessao', 'pre-corrida')
-    .gte('feito_em', ini.toISOString())
-    .order('feito_em', { ascending: false })
-    .limit(1)
-    .then(
-      (r) => r,
-      () => ({ data: [] }),
-    );
+  const { data: feitas } = !ehHoje
+    ? { data: [] }
+    : await sb
+        .from('nx_mobilidade_feita')
+        .select('feito_em')
+        .eq('aluno_id', S.user.id)
+        .eq('sessao', 'pre-corrida')
+        .gte('feito_em', ini.toISOString())
+        .order('feito_em', { ascending: false })
+        .limit(1)
+        .then(
+          (r) => r,
+          () => ({ data: [] }),
+        );
   const ja = (feitas || [])[0];
   const min = mobMin(s),
     n = s.itens.length;
   const html = ja
-    ? `<a class="pre-aq feito" href="#/mobilidade/pre-corrida"><span class="pre-aq-ic"><img src="icons/simbolo.svg" alt=""></span><span><b>Aquecimento feito</b><small>${MOB_AQ_NOME} · hoje às ${fmtHora(ja.feito_em)}</small></span><span class="pre-aq-play">${I.check}</span></a>`
-    : `<a class="pre-aq" href="#/mobilidade/pre-corrida"><span class="pre-aq-ic"><img src="icons/simbolo.svg" alt=""></span><span><b>${MOB_AQ_NOME}</b><small>${MOB_AQ_SUB} · ${min} min · ${n} ${n === 1 ? 'vídeo' : 'vídeos'}</small></span><span class="pre-aq-play">${I.play}</span></a>`;
+    ? `<a class="pre-aq feito" href="#/mobilidade/pre-corrida"${dc}><span class="pre-aq-ic"><img src="icons/simbolo.svg" alt=""></span><span><b>Aquecimento feito</b><small>${MOB_AQ_NOME} · hoje às ${fmtHora(ja.feito_em)}</small></span><span class="pre-aq-play">${I.check}</span></a>`
+    : `<a class="pre-aq" href="#/mobilidade/pre-corrida"${dc}><span class="pre-aq-ic"><img src="icons/simbolo.svg" alt=""></span><span><b>${MOB_AQ_NOME}</b><small>${MOB_AQ_SUB} · ${min} min · ${n} ${n === 1 ? 'vídeo' : 'vídeos'}</small></span><span class="pre-aq-play">${I.play}</span></a>`;
   slots.forEach((el) => (el.innerHTML = html));
 }
 /** alunos que o treinador pode escolher (os dele, ativos) */

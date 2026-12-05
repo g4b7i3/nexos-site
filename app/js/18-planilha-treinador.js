@@ -1435,6 +1435,7 @@ function verTreinoPlanilha(p, perfil, feito) {
   openSheet(
     `<p class="eyebrow">${fmtDia(p.data)} · ${esc(nomeTipo(p.tipo))}</p><div class="h2" style="margin-top:4px">${esc(p.titulo || nomeTipo(p.tipo))}</div>
     ${sobreDoTreino(p) ? `<p class="small muted" style="margin-top:6px">${esc(sobreDoTreino(p))}</p>` : ''}
+    ${!feito && !S.staff && est.length && !semCorrida(p) ? '<div data-preaq></div>' : ''}
     <div class="card perf-card" style="margin-top:12px">${perfilHTML(est, perfil, true)}<p class="small" style="margin-top:8px">${(() => {
       const t = estimaTotal(est, perfil);
       return `<b>${t.soDist ? '' : '≈ '}${t.km}</b> · ${t.soTempo ? '' : '≈ '}${t.tempo}`;
@@ -1465,6 +1466,7 @@ function verTreinoPlanilha(p, perfil, feito) {
     <button class="btn ghost block" data-close style="margin-top:8px">Fechar</button>`,
     (r) => {
       gpsSemDestaqueGarmin(r);
+      mobAquecPreencher(r, { data: p.data, painel: true }).catch(() => {});
       const b = r.querySelector('#reg-agora');
       if (b)
         b.onclick = () =>
