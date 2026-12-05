@@ -1627,6 +1627,21 @@ const CALOR_FRASE = {
 // aviso da noite anterior: só sai quando amanhã tem treino forte ou prova (lembra do sono) ou quando o calor na hora
 // em que o aluno costuma correr pede cuidado (moderado ou mais; atenção já conta em treino forte). Senão, nada.
 // prev: horas de amanhã [{ h, temp, w }] na hora local da cidade; cat: categoria do clima (categoriaCalor)
+// prova marcada só na planilha (treino do tipo prova, sem estar na agenda de provas): o nome sai do título do treino.
+// "Prova 42,2 km · Maratona do Rio" → "Maratona do Rio"; "Prova 5,0 km · km por km" → "sua prova de 5 km"; "Prova" → "sua prova".
+// Teste de 5 km não é prova: fica de fora.
+function nomeProvaPlanilha(treino) {
+  if (!treino || treino.tipo !== 'prova') return null;
+  const t = String(treino.titulo || '').trim();
+  if (/^teste/i.test(t)) return null;
+  const partes = t.split('·').map((x) => x.trim());
+  const nome = partes.slice(1).find((x) => x && !/^km por km$/i.test(x) && !/^\d/.test(x));
+  if (nome) return nome;
+  const km = t.match(/(\d+(?:[.,]\d+)?)\s*km/i);
+  if (!km) return 'sua prova';
+  const n = Number(km[1].replace(',', '.'));
+  return `sua prova de ${String(n).replace('.', ',')} km`;
+}
 // sexo: 'F' muda o "tranquilo" do texto da prova para "tranquila"
 function avisoVespera({ apelido, treino, prova, prev, cat, hora, sexo }) {
   // dia de alongamento não é treino de corrida: não gera aviso de véspera
@@ -1660,7 +1675,7 @@ function avisoVespera({ apelido, treino, prova, prev, cat, hora, sexo }) {
     return {
       title: `${apelido}, amanhã é dia de prova`,
       body:
-        `Boa noite, ${apelido}. Amanhã é dia de ${prova}.${calor ? ' ' + calor : ''}` +
+        `Boa noite, ${apelido}. Amanhã é dia ${/^sua /.test(prova) ? 'da' : 'de'} ${prova}.${calor ? ' ' + calor : ''}` +
         ' Se puder, deixe tudo separado hoje e procure dormir um pouco mais cedo.' +
         ` Se o sono demorar a vir por causa da ansiedade, fique ${tranq}, o descanso das últimas noites é o que mais conta.` +
         ' Boa prova, estamos torcendo por você.',

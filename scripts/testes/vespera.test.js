@@ -7,8 +7,11 @@ const c = src.match(/\/\* calor:puro:inicio[^]*?\*\/([^]*?)\/\* calor:puro:fim \
 const v = src.match(/\/\* vespera:puro:inicio[^]*?\*\/([^]*?)\/\* vespera:puro:fim \*\//);
 if (!c || !v) throw new Error('Blocos calor:puro ou vespera:puro não encontrados no app.');
 const ctx = {};
-vm.runInNewContext(c[1] + v[1] + '\n;Object.assign(this, { avisoVespera, horaHabitual, CALOR_LIMITES });', ctx);
-const { avisoVespera, horaHabitual, CALOR_LIMITES } = ctx;
+vm.runInNewContext(
+  c[1] + v[1] + '\n;Object.assign(this, { avisoVespera, horaHabitual, nomeProvaPlanilha, CALOR_LIMITES });',
+  ctx,
+);
+const { avisoVespera, horaHabitual, nomeProvaPlanilha, CALOR_LIMITES } = ctx;
 let falhas = 0;
 const ok = (cond, msg) => {
   if (!cond) {
@@ -82,6 +85,17 @@ ok(
   'alongamento amanhã, nada',
 );
 
+// prova marcada só na planilha
+const np = (titulo, tipo = 'prova') => nomeProvaPlanilha({ titulo, tipo });
+ok(np('Prova 5,0 km · km por km') === 'sua prova de 5 km', 'prova da planilha com km');
+ok(np('Prova 42,2 km · Maratona do Rio') === 'Maratona do Rio', 'prova da planilha com nome');
+ok(np('Prova 21,1 km · São Paulo') === 'São Paulo', 'nome depois do ponto');
+ok(np('Prova') === 'sua prova', 'só "Prova"');
+ok(np('5 km') === 'sua prova de 5 km', 'só a distância');
+ok(np('Teste de 5 km') === null, 'teste não é prova');
+ok(np('Longão 18 km', 'longao') === null, 'outro tipo não é prova');
+const pp = avisoVespera({ ...base, prova: np('Prova 5,0 km · km por km'), prev: [] });
+ok(pp && /Amanhã é dia da sua prova de 5 km\./.test(pp.body), 'texto com "da sua prova"');
 if (falhas) {
   console.error(`vespera.test.js: ${falhas} falha(s)`);
   process.exit(1);
