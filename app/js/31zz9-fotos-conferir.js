@@ -79,6 +79,7 @@ function fotoZoom(cfg) {
   d.innerHTML = `<div class="fz-palco"><div class="fz-cont"></div><div class="fz-carr" hidden><span class="ps-spin"></span></div></div>
     <div class="fz-topo"><span class="fz-leg">${esc(cfg.legenda || '')}</span><button type="button" class="fz-x" aria-label="Fechar">${I.x}</button></div>
     ${modos.length > 1 ? `<div class="fz-modos">${modos.map((mo, i) => `<button type="button" data-m="${i}">${esc(mo.nome)}</button>`).join('')}</div>` : ''}
+    ${cfg.aviso ? `<p class="fz-aviso">${esc(cfg.aviso)}</p>` : ''}
     <div class="fz-bts"><button type="button" data-z="-1" aria-label="Afastar">−</button><button type="button" data-z="0" aria-label="Foto inteira">1x</button><button type="button" data-z="1" aria-label="Aproximar">+</button></div>
     <p class="fz-dica">${matchMedia('(pointer:fine)').matches ? 'Roda do mouse ou + para aproximar · arraste para mover · clique duplo para 2,5x · Esc fecha' : 'Pinça para aproximar · arraste para mover · toque duplo para 2,5x'}</p>`;
   const palco = d.querySelector('.fz-palco'),
@@ -245,7 +246,12 @@ document.addEventListener(
     const fig = alvo.closest('figure, .ps-q');
     const leg = fig && fig.querySelector('figcaption, span');
     const cfg = FOTO_MODOS.get(src);
-    if (cfg) return fotoZoom({ ...cfg, src });
+    // análise salva antes desta versão: a foto já veio com as marcações gravadas, não dá para tirar
+    const antiga =
+      !alvo.closest('.post-fotos') && (!cfg || !cfg.modos)
+        ? 'Esta análise foi salva antes desta versão, com os pontos e as etiquetas já gravados na foto. Nas próximas dá para trocar para Sem etiquetas e Foto limpa.'
+        : null;
+    if (cfg) return fotoZoom({ ...cfg, src, aviso: antiga });
     // avaliação postural: foto com e sem a grade
     if (alvo.closest('.post-fotos'))
       return fotoZoom({
@@ -255,7 +261,7 @@ document.addEventListener(
           { nome: 'Com grade', obter: async () => fotoComGrade(img) },
         ],
       });
-    fotoZoom({ legenda: leg ? leg.textContent : '', src });
+    fotoZoom({ legenda: leg ? leg.textContent : '', src, aviso: antiga });
   },
   true,
 );

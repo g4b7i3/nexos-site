@@ -1388,7 +1388,7 @@ function psEsqueleto(ctx, p, sc, perto) {
     if (!A || !B) return;
     const forte = ehPerto(a) && ehPerto(b);
     ctx.strokeStyle = forte ? '#46d6ff' : 'rgba(255,255,255,.55)';
-    ctx.lineWidth = forte ? 5 : 3;
+    ctx.lineWidth = forte ? 2.5 : 1.5;
     ctx.beginPath();
     ctx.moveTo(...A);
     ctx.lineTo(...B);
@@ -1400,28 +1400,30 @@ function psEsqueleto(ctx, p, sc, perto) {
     if (!A) return;
     ctx.fillStyle = ehPerto(n) ? '#fff' : 'rgba(255,255,255,.6)';
     ctx.beginPath();
-    ctx.arc(A[0], A[1], ehPerto(n) ? 6 : 4, 0, 7);
+    ctx.arc(A[0], A[1], ehPerto(n) ? 3.5 : 2.5, 0, 7);
     ctx.fill();
   });
 }
+// etiqueta discreta, no padrão de relatório técnico: letra de 14 px numa foto de 720 px
 function psEtiqueta(ctx, x, y, txt, cor = '#46d6ff') {
-  ctx.font = "700 26px 'Manrope', system-ui, sans-serif";
-  const w = ctx.measureText(txt).width + 24;
-  x = Math.max(8, Math.min(ctx.canvas.width - w - 8, x));
-  y = Math.max(8, Math.min(ctx.canvas.height - 48, y));
-  ctx.fillStyle = 'rgba(4,10,24,.82)';
+  ctx.font = "700 14px 'Manrope', system-ui, sans-serif";
+  const w = ctx.measureText(txt).width + 16;
+  x = Math.max(6, Math.min(ctx.canvas.width - w - 6, x));
+  y = Math.max(6, Math.min(ctx.canvas.height - 28, y + 8));
+  ctx.fillStyle = 'rgba(4,10,24,.78)';
   ctx.beginPath();
-  ctx.roundRect(x, y, w, 40, 12);
+  ctx.roundRect(x, y, w, 22, 6);
   ctx.fill();
   ctx.fillStyle = cor;
-  ctx.fillRect(x, y + 8, 4, 24);
+  ctx.fillRect(x, y + 5, 2.5, 12);
   ctx.fillStyle = '#fff';
-  ctx.fillText(txt, x + 14, y + 28);
+  ctx.fillText(txt, x + 9, y + 15.5);
 }
 function psLinha(ctx, a, b, cor, larg = 3, trac = null) {
   ctx.save();
   ctx.strokeStyle = cor;
-  ctx.lineWidth = larg;
+  // linhas finas: as medidas ficam legíveis sem cobrir o corpo
+  ctx.lineWidth = Math.max(1.2, larg * 0.5);
   if (trac) ctx.setLineDash(trac);
   ctx.beginPath();
   ctx.moveTo(...a);

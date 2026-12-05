@@ -695,14 +695,14 @@ function scDesenha(cv, f, vista, an, o = {}) {
     ctx.strokeStyle = 'rgba(255,255,255,.95)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(p[0], p[1], 9, 0, 7);
+    ctx.arc(p[0], p[1], 6, 0, 7);
     ctx.stroke();
     ctx.beginPath();
     [
-      [-14, 0, -10, 0],
-      [10, 0, 14, 0],
-      [0, -14, 0, -10],
-      [0, 10, 0, 14],
+      [-10, 0, -7, 0],
+      [7, 0, 10, 0],
+      [0, -10, 0, -7],
+      [0, 7, 0, 10],
     ].forEach(([a, b, c, d]) => {
       ctx.moveTo(p[0] + a, p[1] + b);
       ctx.lineTo(p[0] + c, p[1] + d);
@@ -710,7 +710,7 @@ function scDesenha(cv, f, vista, an, o = {}) {
     ctx.stroke();
     ctx.fillStyle = cor || '#fff';
     ctx.beginPath();
-    ctx.arc(p[0], p[1], 4.5, 0, 7);
+    ctx.arc(p[0], p[1], 3, 0, 7);
     ctx.fill();
     ctx.restore();
   };
@@ -742,36 +742,36 @@ function scDesenha(cv, f, vista, an, o = {}) {
   const etiqueta = (p, txt, val, cor) => p && etiquetas.push({ p, txt, val, cor });
   const desenhaEtiquetas = () => {
     const lado = px < W / 2 ? 'dir' : 'esq';
-    ctx.font = "700 21px 'Manrope', system-ui, sans-serif";
-    const larg = Math.min(250, Math.max(...etiquetas.map((e) => ctx.measureText(e.txt).width), 0) + 40);
-    ctx.font = "800 22px 'Manrope', system-ui, sans-serif";
-    const largV = Math.max(...etiquetas.map((e) => ctx.measureText(e.val).width), 0) + 18;
-    const wE = Math.min(W * 0.46, Math.max(larg, largV));
+    ctx.font = "600 11px 'Manrope', system-ui, sans-serif";
+    const larg = Math.min(190, Math.max(...etiquetas.map((e) => ctx.measureText(e.txt).width), 0) + 24);
+    ctx.font = "800 13px 'Manrope', system-ui, sans-serif";
+    const largV = Math.max(...etiquetas.map((e) => ctx.measureText(e.val).width), 0) + 22;
+    const wE = Math.min(W * 0.34, Math.max(larg, largV));
     const x0 = lado === 'dir' ? W - wE - 10 : 10;
     let ultimo = -1e9;
     etiquetas
       .sort((a, b) => a.p[1] - b.p[1])
       .forEach((e) => {
-        let y = Math.max(e.p[1] - 26, ultimo + 8, 30);
-        ultimo = y + 52;
+        let y = Math.max(e.p[1] - 18, ultimo + 6, 24);
+        ultimo = y + 36;
         const ax = lado === 'dir' ? x0 : x0 + wE;
-        linha(e.p, [ax, y + 26], 'rgba(255,255,255,.55)', 1.5);
+        linha(e.p, [ax, y + 18], 'rgba(255,255,255,.5)', 1);
         ctx.save();
         ctx.fillStyle = 'rgba(5,12,28,.86)';
         ctx.strokeStyle = 'rgba(255,255,255,.18)';
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.roundRect(x0, y, wE, 52, 10);
+        ctx.roundRect(x0, y, wE, 36, 7);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = e.cor;
-        ctx.fillRect(x0, y + 10, 4, 32);
+        ctx.fillRect(x0, y + 7, 2.5, 22);
         ctx.fillStyle = 'rgba(255,255,255,.7)';
-        ctx.font = "600 15px 'Manrope', system-ui, sans-serif";
-        ctx.fillText(e.txt, x0 + 14, y + 20);
+        ctx.font = "600 11px 'Manrope', system-ui, sans-serif";
+        ctx.fillText(e.txt, x0 + 9, y + 14);
         ctx.fillStyle = '#fff';
-        ctx.font = "800 19px 'Manrope', system-ui, sans-serif";
-        ctx.fillText(e.val, x0 + 14, y + 42);
+        ctx.font = "800 13px 'Manrope', system-ui, sans-serif";
+        ctx.fillText(e.val, x0 + 9, y + 29);
         ctx.restore();
       });
   };
@@ -800,8 +800,8 @@ function scDesenha(cv, f, vista, an, o = {}) {
       if (!Q || !J || !T || !mQ) return;
       const k = Q[0] > mQ[0] === (vista === 'frente') ? 'joelhoE' : 'joelhoD';
       const cor = vista === 'frente' && m[k] != null ? nivelCor(k, m[k]) : 'rgba(255,255,255,.8)';
-      linha(Q, J, cor, 3);
-      linha(J, T, cor, 3);
+      linha(Q, J, cor, 2);
+      linha(J, T, cor, 2);
       if (vista === 'frente' && m[k] != null)
         etiqueta(J, k === 'joelhoE' ? 'Joelho esquerdo' : 'Joelho direito', scFmt(k, m[k]), cor);
     });
@@ -820,7 +820,7 @@ function scDesenha(cv, f, vista, an, o = {}) {
         const ang = Math.atan2(d[1] - e[1], d[0] - e[0]);
         arco(e, 34, 0, ang, cor);
       }
-      linha(A, B, cor, k ? 3.5 : 2);
+      linha(A, B, cor, k ? 2.2 : 1.5);
       alvo(A, cor);
       alvo(B, cor);
       if (k && m[k] != null) etiqueta(meio(A, B), rot, scFmt(k, m[k]), cor);
@@ -850,12 +850,12 @@ function scDesenha(cv, f, vista, an, o = {}) {
       [tornoz, null, null],
     ];
     // corrente de segmentos
-    for (let i = 0; i < pontos.length - 1; i++) linha(pontos[i][0], pontos[i + 1][0], 'rgba(255,255,255,.75)', 2.5);
+    for (let i = 0; i < pontos.length - 1; i++) linha(pontos[i][0], pontos[i + 1][0], 'rgba(255,255,255,.75)', 1.5);
     pontos.forEach(([p, k, rot]) => {
       if (!p) return;
       const cor = k && por[k] != null ? nivelCor(k, por[k]) : 'rgba(255,255,255,.85)';
       // distância horizontal até a linha de prumo
-      if (k) linha([px, p[1]], p, cor, 3);
+      if (k) linha([px, p[1]], p, cor, 2);
       alvo(p, cor);
       if (k && por[k] != null) etiqueta(p, rot, scFmt(k, por[k]), cor);
     });
@@ -876,21 +876,21 @@ function scDesenha(cv, f, vista, an, o = {}) {
       const y = t.y * sc,
         a = t.a * sc,
         b = (t.b + 1) * sc;
-      linha([a, y], [b, y], '#c084fc', 2.5);
-      [a, b].forEach((x) => linha([x, y - 8], [x, y + 8], '#c084fc', 2.5));
+      linha([a, y], [b, y], '#c084fc', 1.5);
+      [a, b].forEach((x) => linha([x, y - 6], [x, y + 6], '#c084fc', 1.5));
     });
   if (o.etiquetas !== false) desenhaEtiquetas();
   // cabeçalho com o nome da vista
   const nomes = { frente: 'Vista anterior', costas: 'Vista posterior', esq: 'Perfil esquerdo', dir: 'Perfil direito' };
   ctx.save();
-  ctx.font = "800 18px 'Manrope', system-ui, sans-serif";
-  const tw = ctx.measureText(nomes[vista]).width + 28;
+  ctx.font = "800 12px 'Manrope', system-ui, sans-serif";
+  const tw = ctx.measureText(nomes[vista]).width + 20;
   ctx.fillStyle = 'rgba(5,12,28,.85)';
   ctx.beginPath();
-  ctx.roundRect(10, H - 46, tw, 34, 17);
+  ctx.roundRect(10, H - 32, tw, 22, 11);
   ctx.fill();
   ctx.fillStyle = '#46d6ff';
-  ctx.fillText(nomes[vista], 24, H - 23);
+  ctx.fillText(nomes[vista], 20, H - 17);
   ctx.restore();
   return out;
 }
