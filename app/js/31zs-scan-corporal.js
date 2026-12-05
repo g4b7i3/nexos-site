@@ -45,7 +45,10 @@ function scNivel(k, v) {
 }
 const scGraus = (r) => (r * 180) / Math.PI;
 // pontos de uma foto: { p: [[x, y, vis]...] }
-const scPt = (f, i, vis = 0.3) => (f && f.p && f.p[i] && (f.p[i][2] == null || f.p[i][2] >= vis) ? f.p[i] : null);
+// ponto que o modelo "adivinha" fora da foto (corpo cortado) não vale: com o tamanho da foto, fica de fora
+const scDentro = (f, q) => !f.w || !f.h || (q[0] >= 0 && q[0] <= f.w && q[1] >= 0 && q[1] <= f.h);
+const scPt = (f, i, vis = 0.3) =>
+  f && f.p && f.p[i] && (f.p[i][2] == null || f.p[i][2] >= vis) && scDentro(f, f.p[i]) ? f.p[i] : null;
 const scMeio = (a, b) => (a && b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : a || b || null);
 /** inclinação de uma linha na imagem (graus): positivo quando o ponto da direita da imagem está mais alto */
 function scInclina(a, b) {
@@ -150,14 +153,20 @@ function scAnalisar(fotos) {
   const ld = fotos.dir ? scLateral(fotos.dir) : null;
   const m = {};
   const avisos = [];
-  const ombros = scCombina(fr && fr.ombros, co && co.ombros);
-  const pelve = scCombina(fr && fr.pelve, co && co.pelve);
-  const cab = scCombina(fr && fr.cabecaLat, co && co.cabecaLat);
+  // foto que não mostra o corpo inteiro (ex.: de frente cortada na cintura) não entra nos ombros, no quadril e no
+  // desvio quando a outra está completa: o modelo chuta os pontos que faltam e a média sai errada
+  const frOk = !!fr && fr.vis >= 0.8,
+    coOk = !!co && co.vis >= 0.8;
+  const fU = fr && (frOk || !coOk) ? fr : null,
+    cU = co && (coOk || !frOk) ? co : null;
+  const ombros = scCombina(fU ? fU.ombros : null, cU ? cU.ombros : null);
+  const pelve = scCombina(fU ? fU.pelve : null, cU ? cU.pelve : null);
+  const cab = scCombina(fr ? fr.cabecaLat : null, co ? co.cabecaLat : null);
   m.ombros = ombros.v;
   m.pelve = pelve.v;
   m.cabecaLat = cab.v;
   // deslocamento: de frente, direita da imagem = esquerda da pessoa; de costas, o contrário. Positivo = para a esquerda
-  m.desvio = scMedia(fr && fr.desvio, co && co.desvio != null ? -co.desvio : null);
+  m.desvio = scMedia(fU ? fU.desvio : null, cU && cU.desvio != null ? -cU.desvio : null);
   m.joelhoE = fr ? (fr.joelhoE ?? null) : null;
   m.joelhoD = fr ? (fr.joelhoD ?? null) : null;
   // nas fotos de lado a pessoa olha para lados opostos: a média cancela o celular torto
@@ -169,8 +178,14 @@ function scAnalisar(fotos) {
     );
   if (le && ld && le.dir && ld.dir && le.dir === ld.dir)
     avisos.push('As duas fotos de lado parecem viradas para o mesmo lado. Confira se trocou uma pela outra.');
-  if (!fr || fr.vis < 0.8) avisos.push('Na foto de frente o app não achou o corpo inteiro, dos ombros aos tornozelos.');
-  if (!co || co.vis < 0.8) avisos.push('Na foto de costas o app não achou o corpo inteiro, dos ombros aos tornozelos.');
+  if (!fr || fr.vis < 0.8)
+    avisos.push(
+      `Na foto de frente o app não achou o corpo inteiro, dos ombros aos tornozelos.${fr && coOk ? ' Os ombros e o quadril foram medidos só pela foto de costas.' : ''}`,
+    );
+  if (!co || co.vis < 0.8)
+    avisos.push(
+      `Na foto de costas o app não achou o corpo inteiro, dos ombros aos tornozelos.${co && frOk ? ' Os ombros e o quadril foram medidos só pela foto de frente.' : ''}`,
+    );
   if ((le ? le.vis : 0) < 0.8 && (ld ? ld.vis : 0) < 0.8)
     avisos.push('Nas fotos de lado o app não achou o corpo inteiro, da orelha ao tornozelo.');
   Object.keys(m).forEach((k) => typeof m[k] === 'number' && (m[k] = Math.round(m[k] * 10) / 10));
@@ -599,7 +614,7 @@ async function scDetectar(cv) {
   if (!lm) return null;
   // a máscara vem no tamanho da foto (se não vier, fica sem a composição)
   const mk = r.mk && r.mk.w === cv.width && r.mk.h === cv.height ? r.mk : null;
-  return { p: lm.map((q) => [q.x * cv.width, q.y * cv.height, q.visibility ?? 1]), mk };
+  return { p: lm.map((q) => [q.x * cv.width, q.y * cv.height, q.visibility ?? 1]), mk, w: cv.width, h: cv.height };
 }
 /* ---------- foto marcada no padrão da avaliação postural: simetrógrafo, linha de prumo e pontos anatômicos ---------- */
 function scDesenha(cv, f, vista, an) {
@@ -1802,3 +1817,143 @@ function scSugestao(x, nome, ant) {
     return `${n ? n + ', a' : 'A'} sua postura ficou dentro do comum em todas as medidas (nota ${p.total ?? '–'}).${comp}${evo} Vamos manter o trabalho de força para continuar assim.`;
   return `${n ? n + ', o' : 'O'} seu scan mostrou ${ruins.join(', ')}.${comp}${evo} Coloquei no plano os exercícios para isso, e daqui a umas 4 semanas repetimos o scan para comparar.`;
 }
+
+/* ---------- zoom nas fotos da postura (só a equipe) ----------
+   Toque numa foto do relatório: abre em tela cheia. Pinça com dois dedos (ou a roda do mouse) aproxima, um dedo arrasta,
+   toque duplo alterna entre a foto inteira e 2,5x. */
+function scZoomFoto(src, legenda) {
+  const velho = document.getElementById('sc-zoom');
+  if (velho) velho.remove();
+  const d = document.createElement('div');
+  d.id = 'sc-zoom';
+  d.className = 'sc-zoom';
+  d.setAttribute('role', 'dialog');
+  d.setAttribute('aria-modal', 'true');
+  d.setAttribute('aria-label', legenda || 'Foto');
+  d.innerHTML = `<div class="sc-zoom-palco"><img src="${esc(src)}" alt="${esc(legenda || '')}" draggable="false"></div>
+    <div class="sc-zoom-topo"><span>${esc(legenda || '')}</span><button type="button" class="sc-zoom-x" aria-label="Fechar">${I.x}</button></div>
+    <div class="sc-zoom-bts"><button type="button" data-z="-1" aria-label="Afastar">−</button><button type="button" data-z="0" aria-label="Foto inteira">1x</button><button type="button" data-z="1" aria-label="Aproximar">+</button></div>
+    <p class="sc-zoom-dica">Pinça para aproximar · arraste para mover · toque duplo para 2,5x</p>`;
+  const palco = d.querySelector('.sc-zoom-palco'),
+    img = d.querySelector('img');
+  let s = 1,
+    x = 0,
+    y = 0;
+  const MAX = 8;
+  const limita = () => {
+    s = Math.min(MAX, Math.max(1, s));
+    const r = palco.getBoundingClientRect();
+    const mx = ((s - 1) * r.width) / 2,
+      my = ((s - 1) * r.height) / 2;
+    x = Math.min(mx, Math.max(-mx, x));
+    y = Math.min(my, Math.max(-my, y));
+    img.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+    d.querySelector('[data-z="0"]').textContent = s > 1.05 ? `${s.toFixed(1).replace('.', ',')}x` : '1x';
+  };
+  // aproxima mantendo parado o ponto (cx, cy) da tela
+  const zoomEm = (ns, cx, cy) => {
+    const r = palco.getBoundingClientRect();
+    const px = cx - (r.left + r.width / 2),
+      py = cy - (r.top + r.height / 2);
+    const k = Math.min(MAX, Math.max(1, ns)) / s;
+    x = px - (px - x) * k;
+    y = py - (py - y) * k;
+    s *= k;
+    limita();
+  };
+  const dedos = new Map();
+  let pinca = null,
+    arrasto = null,
+    ultimoToque = 0;
+  palco.addEventListener('pointerdown', (e) => {
+    palco.setPointerCapture(e.pointerId);
+    dedos.set(e.pointerId, [e.clientX, e.clientY]);
+    if (dedos.size === 2) {
+      const [a, b] = [...dedos.values()];
+      pinca = { dist: Math.hypot(a[0] - b[0], a[1] - b[1]), s };
+      arrasto = null;
+    } else if (dedos.size === 1) {
+      const agora = Date.now();
+      if (agora - ultimoToque < 300) {
+        zoomEm(s > 1.05 ? 1 : 2.5, e.clientX, e.clientY);
+        ultimoToque = 0;
+      } else ultimoToque = agora;
+      arrasto = { x0: e.clientX - x, y0: e.clientY - y };
+    }
+  });
+  palco.addEventListener('pointermove', (e) => {
+    if (!dedos.has(e.pointerId)) return;
+    dedos.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinca && dedos.size === 2) {
+      const [a, b] = [...dedos.values()];
+      const dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinca.dist > 0) zoomEm((pinca.s * dist) / pinca.dist, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    } else if (arrasto && s > 1) {
+      x = e.clientX - arrasto.x0;
+      y = e.clientY - arrasto.y0;
+      limita();
+    }
+  });
+  const solta = (e) => {
+    dedos.delete(e.pointerId);
+    if (dedos.size < 2) pinca = null;
+    if (dedos.size === 1) {
+      const [a] = [...dedos.values()];
+      arrasto = { x0: a[0] - x, y0: a[1] - y };
+    }
+    if (!dedos.size) arrasto = null;
+  };
+  palco.addEventListener('pointerup', solta);
+  palco.addEventListener('pointercancel', solta);
+  palco.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      zoomEm(s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY);
+    },
+    { passive: false },
+  );
+  d.querySelectorAll('[data-z]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const r = palco.getBoundingClientRect();
+        const z = +b.dataset.z;
+        if (!z) {
+          s = 1;
+          x = y = 0;
+          limita();
+        } else zoomEm(s * (z > 0 ? 1.6 : 1 / 1.6), r.left + r.width / 2, r.top + r.height / 2);
+      }),
+  );
+  const fechar = () => {
+    d.remove();
+    document.removeEventListener('keydown', tecla);
+    window.removeEventListener('popstate', fechar);
+  };
+  const sair = () => (history.state && history.state.nxZoom ? history.back() : fechar());
+  const tecla = (e) => {
+    if (e.key === 'Escape') sair();
+  };
+  d.querySelector('.sc-zoom-x').onclick = sair;
+  document.addEventListener('keydown', tecla);
+  // o "voltar" do celular fecha o zoom, sem sair da tela do relatório
+  try {
+    history.pushState({ ...(history.state || {}), nxZoom: 1 }, '');
+  } catch {}
+  window.addEventListener('popstate', fechar);
+  document.body.append(d);
+  limita();
+}
+document.addEventListener(
+  'click',
+  (e) => {
+    if (!S.staff) return;
+    const img = e.target.closest && e.target.closest('.sc-rel-fotos img');
+    if (!img || !img.getAttribute('src')) return;
+    e.preventDefault();
+    const fig = img.closest('figure');
+    const leg = fig && fig.querySelector('figcaption');
+    scZoomFoto(img.getAttribute('src'), leg ? leg.textContent : '');
+  },
+  true,
+);
