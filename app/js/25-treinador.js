@@ -21,7 +21,7 @@ async function contarNaoVistos() {
     idsMeusAlunos(),
   ]);
   S.cache.naoVistos = (ses || []).filter((x) => vis.has(x.aluno_id)).length;
-  S.cache.pendentes = (pend || []).filter(ehMeuAluno).length;
+  S.cache.pendentes = (pend || []).filter(podeAprovar).length;
 }
 async function staffAlunos() {
   loading();

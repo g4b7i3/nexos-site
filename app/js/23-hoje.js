@@ -346,6 +346,7 @@ const formMeu = (f) => !f.criado_por || f.criado_por === S.user.id;
 // regra do responsável fixo: o responsável (treinador_id) fica com o plano, a cobrança e o contato principal e não muda
 // quando o aluno ganha uma modalidade; cada modalidade pode ter o seu treinador (vazio = o próprio responsável)
 // alunos do treinador: os que ele é o responsável e os que ele treina na força ou na corrida
+const podeAprovar = (m) => !!m && (!m.treinador_id || m.treinador_id === S.user.id);
 const ehMeuAluno = (m) =>
   !!m &&
   (!m.treinador_id ||
@@ -518,8 +519,9 @@ async function staffHoje() {
   dockStaff();
   const [fimPl] = await Promise.all([fimPlP, jaViP]);
   const ativos = (membros || []).filter((m) => m.ativo);
+  // só quem gerou o link aprova (pedido sem dono, de link antigo, aparece para a equipe toda)
   const pendentes = (membros || [])
-    .filter((m) => m.aprovacao === 'pendente')
+    .filter((m) => m.aprovacao === 'pendente' && podeAprovar(m))
     .sort((a, b) => ((a.pedido_em || '') < (b.pedido_em || '') ? 1 : -1));
   S.cache.pendentes = pendentes.length;
   dockStaff();
