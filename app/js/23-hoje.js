@@ -652,17 +652,15 @@ async function staffHoje() {
           cls: 'acc',
           ir: `#/aluno/${id}/conversa`,
         });
-      // há muitos dias sem mensagem ou feedback seu: some sozinho quando você fala com o aluno
+      // há muitos dias sem Visto ou comentário seu nos treinos dele: some quando você responde um treino
       const ct = contatoDe[id];
       if (ct && ct.nivel === 'atrasado')
         l.push({
           p: 3,
           k: 'contato:' + (ct.ultimo || 'nunca'),
-          t: ct.nunca
-            ? `Sem contato seu desde que entrou (${ct.dias} dias)`
-            : `Sem mensagem ou feedback seu há ${ct.dias} dias`,
+          t: `Sem feedback de treino há ${ct.dias} dias · ${ct.pend} esperando`,
           cls: 'warn',
-          ir: `#/mensagens/${id}`,
+          ir: `#/aluno/${id}/historico`,
         });
       const inf = cobs.find((c) => c.aluno_id === id && c.status === 'informada');
       if (inf)

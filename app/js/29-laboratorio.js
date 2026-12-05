@@ -1880,7 +1880,7 @@ function staffMais() {
   $app.innerHTML = `<p class="eyebrow">Mais</p><h1 class="h1">Gestão da assessoria</h1>
     ${buscaCampoHTML()}
     <p class="sec-lbl">Acompanhar os alunos</p><div class="stack">
-      ${it('#/contato', CONTATO_IC, `Contato com os alunos${S.cache.contatoAtrasados ? ` <span class="tag warn">${S.cache.contatoAtrasados}</span>` : ''}`, 'Há quantos dias você não manda mensagem ou feedback para cada aluno')}
+      ${it('#/contato', CONTATO_IC, `Feedback dos treinos${S.cache.contatoAtrasados ? ` <span class="tag warn">${S.cache.contatoAtrasados}</span>` : ''}`, 'Há quantos dias você não dá Visto ou comentário nos treinos de cada aluno')}
       ${it('#/tarefas', TAREFA_IC, `Tarefas${S.cache.tarefasFazer ? ` <span class="tag acc">${S.cache.tarefasFazer}</span>` : ''}`, 'O que você tem para fazer, como as avaliações: para fazer, realizadas e não realizadas')}
       ${it('#/videos-envio', VE_IC, 'Enviar vídeos de exercícios', 'Vários vídeos de uma vez, com nome e grupo muscular, direto para a biblioteca')}
       ${it('#/avaliacoes-equipe', I.check, 'Avaliações dos alunos', 'Scan corporal, análise da corrida, movimento, física e postural de todos, com o que espera por você')}

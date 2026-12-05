@@ -159,9 +159,9 @@ function buscaTelasEquipe() {
     ],
     [
       '#/contato',
-      'Contato com os alunos',
-      'Dias sem mensagem ou feedback para cada aluno',
-      'contato feedback mensagem dias sem falar conversa acompanhamento',
+      'Feedback dos treinos',
+      'Dias sem Visto ou comentário nos treinos de cada aluno',
+      'feedback treino visto comentario resposta dias sem responder contato acompanhamento',
     ],
     [
       '#/saude-atleta',

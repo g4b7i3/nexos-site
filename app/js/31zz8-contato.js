@@ -1,6 +1,5 @@
-/* Nexos App · Contato com os alunos: há quantos dias cada treinador não fala com cada aluno dele.
-   Conta como contato: mensagem do treinador na conversa (inclusive comentário de treino de força),
-   comentário em treino de corrida, comentário na análise da passada e videochamada atendida.
+/* Nexos App · Feedback dos treinos: há quantos dias cada treinador não responde os treinos de cada aluno dele.
+   Conta como feedback o Visto ou o comentário num treino de corrida ou de força (a data fica em visto_em).
    Parte do app do treinador; os arquivos de app/js dividem o mesmo escopo. */
 'use strict';
 
@@ -8,14 +7,11 @@
 // dias para o aviso: a partir de CONTATO_ATENCAO fica amarelo, a partir de CONTATO_LIMITE fica vermelho
 const CONTATO_ATENCAO = 5,
   CONTATO_LIMITE = 7;
-const CONTATO_TIPO = {
-  msg: 'mensagem',
-  corrida: 'feedback de corrida',
-  passada: 'feedback da passada',
-  video: 'videochamada',
-};
-/** alunos [{id, desde (ms, entrada na assessoria)}], eventos [{aluno_id, quando (ms), tipo}]
- *  devolve um item por aluno, do que está há mais tempo sem contato para o mais recente */
+// a data do Visto passou a ser gravada em 05/12/2026: antes disso só os comentários de corrida têm data
+const CONTATO_INICIO = Date.parse('2026-12-05T00:00:00-03:00');
+const CONTATO_TIPO = { corrida: 'corrida', forca: 'força' };
+/** alunos [{id, desde (ms, entrada), pend (treinos esperando resposta)}], eventos [{aluno_id, quando (ms), tipo}]
+ *  dias = desde o último feedback de treino; só fica amarelo ou vermelho quem tem treino esperando */
 function contatoMontar(agora, alunos, eventos) {
   const dia = (ms) => {
     const d = new Date(ms);
@@ -29,27 +25,37 @@ function contatoMontar(agora, alunos, eventos) {
   });
   return (alunos || [])
     .map((a) => {
-      const u = ult[a.id];
-      const base = u ? u.quando : a.desde || agora;
+      const u = ult[a.id],
+        pend = a.pend || 0;
+      const base = u ? u.quando : Math.max(a.desde || agora, CONTATO_INICIO);
       const dias = Math.max(0, Math.round((dia(agora) - dia(base)) / 864e5));
-      const nivel = dias >= CONTATO_LIMITE ? 'atrasado' : dias >= CONTATO_ATENCAO ? 'atencao' : 'ok';
-      return { id: a.id, nunca: !u, ultimo: u ? u.quando : null, tipo: u ? u.tipo : null, dias, nivel };
+      const nivel = !pend ? 'ok' : dias >= CONTATO_LIMITE ? 'atrasado' : dias >= CONTATO_ATENCAO ? 'atencao' : 'ok';
+      return { id: a.id, nunca: !u, ultimo: u ? u.quando : null, tipo: u ? u.tipo : null, dias, pend, nivel };
     })
-    .sort((a, b) => b.dias - a.dias || (a.nunca === b.nunca ? 0 : a.nunca ? -1 : 1));
+    .sort(
+      (a, b) =>
+        (b.nivel === 'atrasado') - (a.nivel === 'atrasado') ||
+        (b.nivel === 'atencao') - (a.nivel === 'atencao') ||
+        b.dias - a.dias ||
+        b.pend - a.pend,
+    );
 }
 function contatoFrase(c) {
   if (!c) return '';
-  if (c.nunca) return c.dias === 0 ? 'Entrou hoje' : 'Ainda sem contato seu desde que entrou';
-  return 'Último: ' + CONTATO_TIPO[c.tipo];
+  const p = c.pend ? `${c.pend} treino${c.pend > 1 ? 's' : ''} esperando` : 'Nenhum treino esperando';
+  return (c.nunca ? 'Ainda sem feedback seu' : 'Último feedback: ' + CONTATO_TIPO[c.tipo]) + ' · ' + p;
 }
 /* contato:puro:fim */
 
-// busca os contatos do treinador logado com os alunos dele
+const ehMinhaForca = (m) => !!m && (m.treinador_forca_id ? m.treinador_forca_id === S.user.id : ehMeuResponsavel(m));
+
+// busca os feedbacks de treino do treinador logado (Visto ou comentário) e os treinos que esperam resposta
 async function contatoBuscar() {
   const eu = S.user.id,
-    desde = new Date(Date.now() - 120 * 864e5).toISOString();
+    desde = new Date(Date.now() - 120 * 864e5).toISOString(),
+    janela = Date.now() - 14 * 864e5;
   const nada = () => [];
-  const [{ data: memT }, msgs, corrs, pass, chams] = await Promise.all([
+  const [{ data: memT }, corrs, sess] = await Promise.all([
     sb
       .from('nx_membros')
       .select(
@@ -58,34 +64,19 @@ async function contatoBuscar() {
       .eq('org_id', S.org.id)
       .eq('papel', 'aluno'),
     sb
-      .from('nx_mensagens')
-      .select('aluno_id,criado_em')
-      .eq('org_id', S.org.id)
-      .eq('autor_id', eu)
-      .gte('criado_em', desde)
-      .order('criado_em', { ascending: false })
-      .limit(5000)
-      .then((r) => r.data || [], nada),
-    sb
       .from('nx_corridas')
-      .select('aluno_id,comentario_treinador_em')
+      .select('aluno_id,data,visto_treinador,visto_em,visto_por,comentario_treinador_em')
       .eq('org_id', S.org.id)
-      .gte('comentario_treinador_em', desde)
+      .gte('data', desde)
       .limit(5000)
       .then((r) => r.data || [], nada),
     sb
-      .from('nx_passadas')
-      .select('aluno_id,comentado_em')
+      .from('nx_sessoes')
+      .select('aluno_id,iniciado_em,visto_treinador,visto_em,visto_por')
       .eq('org_id', S.org.id)
-      .eq('comentado_por', eu)
-      .gte('comentado_em', desde)
-      .then((r) => r.data || [], nada),
-    sb
-      .from('nx_chamadas')
-      .select('aluno_id,treinador_id,convidado_id,atendida_em')
-      .eq('org_id', S.org.id)
-      .not('atendida_em', 'is', null)
-      .gte('atendida_em', desde)
+      .not('finalizado_em', 'is', null)
+      .gte('iniciado_em', desde)
+      .limit(5000)
       .then((r) => r.data || [], nada),
   ]);
   const membros = (memT || []).filter(
@@ -95,23 +86,34 @@ async function contatoBuscar() {
       m.user_id !== eu &&
       !dashTeste(m) &&
       !/teste@nexosperformanceesaude/i.test(m.email || '') &&
-      ehMeuAluno(m),
+      ehMeuAluno(m) &&
+      (ehMinhaCorrida(m) || ehMinhaForca(m)),
   );
   const porId = Object.fromEntries(membros.map((m) => [m.user_id, m]));
-  const ev = [
-    ...msgs.map((x) => ({ aluno_id: x.aluno_id, quando: Date.parse(x.criado_em), tipo: 'msg' })),
-    // o comentário do treino de corrida não guarda o autor: conta para quem treina a corrida do aluno
-    ...corrs
-      .filter((x) => ehMinhaCorrida(porId[x.aluno_id]))
-      .map((x) => ({ aluno_id: x.aluno_id, quando: Date.parse(x.comentario_treinador_em), tipo: 'corrida' })),
-    ...pass.map((x) => ({ aluno_id: x.aluno_id, quando: Date.parse(x.comentado_em), tipo: 'passada' })),
-    ...chams
-      .filter((x) => x.aluno_id && (x.treinador_id === eu || x.convidado_id === eu))
-      .map((x) => ({ aluno_id: x.aluno_id, quando: Date.parse(x.atendida_em), tipo: 'video' })),
-  ].filter((e) => porId[e.aluno_id]);
+  const ev = [],
+    pend = {};
+  corrs.forEach((x) => {
+    const m = porId[x.aluno_id];
+    if (!m) return;
+    const ms = (v) => (v ? Date.parse(v) || 0 : 0);
+    const quando = Math.max(ms(x.visto_em), ms(x.comentario_treinador_em));
+    // quem deu o Visto fica gravado; nos comentários antigos, sem autor, conta para quem treina a corrida
+    if (quando && (x.visto_por ? x.visto_por === eu : ehMinhaCorrida(m)))
+      ev.push({ aluno_id: x.aluno_id, quando, tipo: 'corrida' });
+    if (!x.visto_treinador && ehMinhaCorrida(m) && Date.parse(x.data) >= janela)
+      pend[x.aluno_id] = (pend[x.aluno_id] || 0) + 1;
+  });
+  sess.forEach((x) => {
+    const m = porId[x.aluno_id];
+    if (!m) return;
+    if (x.visto_em && (x.visto_por ? x.visto_por === eu : ehMinhaForca(m)))
+      ev.push({ aluno_id: x.aluno_id, quando: Date.parse(x.visto_em), tipo: 'forca' });
+    if (!x.visto_treinador && ehMinhaForca(m) && Date.parse(x.iniciado_em) >= janela)
+      pend[x.aluno_id] = (pend[x.aluno_id] || 0) + 1;
+  });
   const lista = contatoMontar(
     Date.now(),
-    membros.map((m) => ({ id: m.user_id, desde: Date.parse(m.criado_em) || Date.now() })),
+    membros.map((m) => ({ id: m.user_id, desde: Date.parse(m.criado_em) || Date.now(), pend: pend[m.user_id] || 0 })),
     ev,
   ).map((c) => ({ ...c, m: porId[c.id] }));
   S.cache.contato = { em: Date.now(), lista };
@@ -133,11 +135,11 @@ function contatoFaixaHTML(lista) {
   const atr = lista.filter((c) => c.nivel === 'atrasado').length,
     ate = lista.filter((c) => c.nivel === 'atencao').length;
   const txt = atr
-    ? `${atr} aluno${atr > 1 ? 's' : ''} há ${CONTATO_LIMITE} dias ou mais sem contato`
+    ? `${atr} aluno${atr > 1 ? 's' : ''} há ${CONTATO_LIMITE} dias ou mais sem feedback de treino`
     : ate
-      ? `${ate} aluno${ate > 1 ? 's' : ''} perto de ${CONTATO_LIMITE} dias sem contato`
-      : 'Contato em dia com todos os seus alunos';
-  return `<a class="ct-faixa ${atr ? 'atr' : ate ? 'ate' : 'ok'}" href="#/contato"><span class="ct-faixa-ic">${CONTATO_IC}</span><span class="grow"><b>Contato com os alunos</b><small>${txt}</small></span>${I.chev}</a>`;
+      ? `${ate} aluno${ate > 1 ? 's' : ''} perto de ${CONTATO_LIMITE} dias sem feedback`
+      : 'Feedback dos treinos em dia';
+  return `<a class="ct-faixa ${atr ? 'atr' : ate ? 'ate' : 'ok'}" href="#/contato"><span class="ct-faixa-ic">${CONTATO_IC}</span><span class="grow"><b>Feedback dos treinos</b><small>${txt}</small></span>${I.chev}</a>`;
 }
 
 async function staffContato() {
@@ -149,18 +151,18 @@ async function staffContato() {
   const linha = (c) => {
     const m = c.m;
     const quando = c.ultimo ? new Date(c.ultimo).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '';
-    return `<div class="ct-l ${c.nivel}"><a class="ct-al" href="#/aluno/${c.id}">${avAluno(m)}<span class="grow" style="min-width:0"><b class="ellip">${esc(m.nome)}</b><small>${esc(contatoFrase(c))}${quando ? ` · ${quando}` : ''}</small></span></a>
+    return `<div class="ct-l ${c.nivel}"><a class="ct-al" href="#/aluno/${c.id}">${avAluno(m)}<span class="grow" style="min-width:0"><b class="ellip">${esc(m.nome)}</b><small>${esc(contatoFrase(c)).replace(' · ', quando ? `, ${quando}<br>` : '<br>')}</small></span></a>
       <span class="ct-d"><b>${c.dias}</b><small>${c.dias === 1 ? 'dia' : 'dias'}</small></span>
-      <a class="btn sm ${c.nivel === 'ok' ? 'ghost' : ''}" href="#/mensagens/${c.id}">Mensagem</a></div>`;
+      <a class="btn sm ${c.nivel === 'ok' ? 'ghost' : ''}" href="#/aluno/${c.id}/historico">Ver treinos</a></div>`;
   };
   const desenhar = () => {
     const l = st.f === 'todos' ? lista : lista.filter((c) => c.nivel !== 'ok');
     $app.innerHTML = `<a class="back" href="#/mensagens">${I.back} Mensagens</a>
-      <h1 class="h1" style="margin-top:6px">Contato com os alunos</h1>
-      <p class="small muted" style="margin-top:4px">Dias desde a sua última mensagem, feedback de treino ou videochamada com cada aluno. Fica amarelo com ${CONTATO_ATENCAO} dias e vermelho com ${CONTATO_LIMITE}.</p>
+      <h1 class="h1" style="margin-top:6px">Feedback dos treinos</h1>
+      <p class="small muted" style="margin-top:4px">Dias desde o seu último Visto ou comentário num treino de cada aluno. Só fica amarelo (${CONTATO_ATENCAO} dias) ou vermelho (${CONTATO_LIMITE} dias) quem tem treino esperando a sua resposta.</p>
       <div class="ct-k"><div class="atr"><b>${n('atrasado')}</b><small>${CONTATO_LIMITE}+ dias</small></div><div class="ate"><b>${n('atencao')}</b><small>${CONTATO_ATENCAO} a ${CONTATO_LIMITE - 1} dias</small></div><div class="ok"><b>${n('ok')}</b><small>em dia</small></div></div>
-      <div class="seg ct-f"><button data-f="atrasado" class="${st.f !== 'todos' ? 'on' : ''}">Precisam de contato</button><button data-f="todos" class="${st.f === 'todos' ? 'on' : ''}">Todos (${lista.length})</button></div>
-      <div class="ct-lista">${l.length ? l.map(linha).join('') : `<div class="empty" style="margin-top:12px"><div class="h3">Tudo em dia</div><p class="small">Você falou com todos os seus alunos nos últimos ${CONTATO_ATENCAO} dias.</p></div>`}</div>`;
+      <div class="seg ct-f"><button data-f="atrasado" class="${st.f !== 'todos' ? 'on' : ''}">Precisam de feedback</button><button data-f="todos" class="${st.f === 'todos' ? 'on' : ''}">Todos (${lista.length})</button></div>
+      <div class="ct-lista">${l.length ? l.map(linha).join('') : `<div class="empty" style="margin-top:12px"><div class="h3">Tudo em dia</div><p class="small">Nenhum aluno com treino esperando há ${CONTATO_ATENCAO} dias ou mais.</p></div>`}</div>`;
     $app.querySelectorAll('[data-f]').forEach((b) =>
       b.addEventListener('click', () => {
         st.f = b.dataset.f;
