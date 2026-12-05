@@ -1627,7 +1627,8 @@ const CALOR_FRASE = {
 // aviso da noite anterior: só sai quando amanhã tem treino forte ou prova (lembra do sono) ou quando o calor na hora
 // em que o aluno costuma correr pede cuidado (moderado ou mais; atenção já conta em treino forte). Senão, nada.
 // prev: horas de amanhã [{ h, temp, w }] na hora local da cidade; cat: categoria do clima (categoriaCalor)
-function avisoVespera({ apelido, treino, prova, prev, cat, hora }) {
+// sexo: 'F' muda o "tranquilo" do texto da prova para "tranquila"
+function avisoVespera({ apelido, treino, prova, prev, cat, hora, sexo }) {
   // dia de alongamento não é treino de corrida: não gera aviso de véspera
   if (treino && treino.tipo === 'alongamento') treino = null;
   if (!treino && !prova) return null;
@@ -1653,13 +1654,21 @@ function avisoVespera({ apelido, treino, prova, prev, cat, hora }) {
     }
   }
   if (!forte && !calor) return null;
-  const qual = prova ? `Amanhã é dia de ${prova}.` : `Amanhã tem ${treino.titulo || 'treino'}.`;
+  // véspera de prova: texto aprovado pelo treinador (o sono das noites anteriores pesa mais que o da última)
+  if (prova) {
+    const tranq = String(sexo || '').toUpperCase() === 'F' ? 'tranquila' : 'tranquilo';
+    return {
+      title: `${apelido}, amanhã é dia de prova`,
+      body:
+        `Boa noite, ${apelido}. Amanhã é dia de ${prova}.${calor ? ' ' + calor : ''}` +
+        ' Se puder, deixe tudo separado hoje e procure dormir um pouco mais cedo.' +
+        ` Se o sono demorar a vir por causa da ansiedade, fique ${tranq}, o descanso das últimas noites é o que mais conta.` +
+        ' Boa prova, estamos torcendo por você.',
+    };
+  }
+  const qual = `Amanhã tem ${treino.titulo || 'treino'}.`;
   const sono = forte ? ' Tente dormir de 7 a 9 horas hoje, o sono é o que mais ajuda na recuperação.' : '';
-  const title = prova
-    ? `${apelido}, amanhã é dia de prova`
-    : forte
-      ? `${apelido}, amanhã tem treino forte`
-      : `${apelido}, atenção ao calor amanhã`;
+  const title = forte ? `${apelido}, amanhã tem treino forte` : `${apelido}, atenção ao calor amanhã`;
   return { title, body: `${qual}${calor ? ' ' + calor : ''}${sono}` };
 }
 /* vespera:puro:fim */

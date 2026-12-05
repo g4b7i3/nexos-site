@@ -46,6 +46,10 @@ ok(fa && /um pouco mais quente/.test(fa.body) && /7 a 9 horas/.test(fa.body), 'f
 
 const pr = avisoVespera({ ...base, treino: null, prova: 'Meia Maratona de São Luís', prev: prev(L[0] - 1) });
 ok(pr && /dia de prova/.test(pr.title) && /Meia Maratona/.test(pr.body), 'véspera de prova');
+ok(pr && /dormir um pouco mais cedo/.test(pr.body) && /fique tranquilo/.test(pr.body), 'prova lembra de dormir cedo');
+ok(pr && !/:/.test(pr.body) && !/°C/.test(pr.body), 'prova no tempo bom, sem dois-pontos e sem calor');
+const prf = avisoVespera({ ...base, sexo: 'F', treino: forte, prova: 'Corrida da Virada', prev: prev(L[1] + 0.5) });
+ok(prf && /fique tranquila/.test(prf.body) && /calor moderado/.test(prf.body), 'prova com calor, no feminino');
 
 const mh = avisoVespera({ ...base, hora: 7, treino: leve, prev: prev(L[2] + 0.5, { 5: L[0] - 1 }) });
 ok(
