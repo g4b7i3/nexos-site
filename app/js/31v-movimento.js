@@ -136,6 +136,17 @@ function mvKasr(jE, jD, tE, tD) {
   const dt = Math.abs(tE[0] - tD[0]);
   return dt > 1 ? Math.abs(jE[0] - jD[0]) / dt : null;
 }
+/** a coxa precisa aparecer para o ângulo do joelho visto de frente ter sentido: no fundo do agachamento ela aponta para a
+ *  câmera e encurta na imagem, e o ângulo cresce sem o joelho ter ido para dentro ou para fora. Coxa projetada menor que
+ *  metade da canela = não mede (o ângulo frontal é medido com a coxa visível, como em Munro et al., 2012). */
+function mvCoxaVisivel(q, j, t) {
+  const coxa = Math.hypot(q[0] - j[0], q[1] - j[1]),
+    canela = Math.hypot(j[0] - t[0], j[1] - t[1]);
+  return canela > 0 && coxa >= 0.5 * canela;
+}
+// além disso o valor é impossível para o teste (ponto trocado de perna, perna de trás medida no lugar da da frente)
+const MV_LIMITE = { valgo: 45, valgoE: 45, valgoD: 45, canela: 70, pelve: 25, troncoLat: 30 };
+const mvPlausivel = (k, v) => v == null || !isFinite(v) || !MV_LIMITE[k] || Math.abs(v) <= MV_LIMITE[k];
 /** fundos das repetições: picos da altura do quadril na imagem (y cresce para baixo), separados por 0,8 s */
 function mvFundos(ys, fps) {
   const v = ys.filter((y) => y != null);
@@ -186,21 +197,37 @@ function mvAnalisar(teste, fr, fps, lado) {
   const m = {};
   let momento = 0,
     reps = 0,
-    aviso = null;
+    aviso = null,
+    ladoMedido = lado || null;
   const meioX = (f) => {
     const a = mvPts(f, P.quadrilE, P.quadrilD);
     return a ? (a[0][0] + a[1][0]) / 2 : null;
   };
-  const frontal = (ids) => {
-    const vE = mvMedida(ids, (i) => {
-      const a = mvPts(fr[i], LE.q, LE.j, LE.t);
-      return a ? mvFppa(a[0], a[1], a[2], meioX(fr[i])) : null;
+  const fppa = (f, L) => {
+    const a = mvPts(f, L.q, L.j, L.t);
+    return a && mvCoxaVisivel(a[0], a[1], a[2]) ? mvFppa(a[0], a[1], a[2], meioX(f)) : null;
+  };
+  // em cada repetição, o quadro mais fundo em que as duas coxas ainda aparecem (até 0,6 s antes ou depois do fundo)
+  let trocouQuadro = false;
+  const mediveis = (ids) => {
+    const w = Math.max(2, Math.round(0.6 * fps));
+    const ok = (i) => fppa(fr[i], LE) != null && fppa(fr[i], LD) != null;
+    const out = [];
+    ids.forEach((b) => {
+      if (ok(b)) return out.push(b);
+      trocouQuadro = true;
+      let melhor = null;
+      for (let k = Math.max(0, b - w); k <= Math.min(fr.length - 1, b + w); k++)
+        if (ok(k) && ys[k] != null && (melhor == null || ys[k] > ys[melhor])) melhor = k;
+      if (melhor != null) out.push(melhor);
     });
-    const vD = mvMedida(ids, (i) => {
-      const a = mvPts(fr[i], LD.q, LD.j, LD.t);
-      return a ? mvFppa(a[0], a[1], a[2], meioX(fr[i])) : null;
-    });
-    const k = mvMedida(ids, (i) => {
+    return out;
+  };
+  const frontal = (ids0) => {
+    const ids = mediveis(ids0);
+    const vE = mvMedida(ids, (i) => fppa(fr[i], LE));
+    const vD = mvMedida(ids, (i) => fppa(fr[i], LD));
+    const k = mvMedida(ids.length ? ids : ids0, (i) => {
       const a = mvPts(fr[i], LE.j, LD.j, LE.t, LD.t);
       return a ? mvKasr(...a) : null;
     });
@@ -229,14 +256,17 @@ function mvAnalisar(teste, fr, fps, lado) {
     frontal(viz);
     momento = fundo;
   } else if (teste === 'unipodal') {
-    const S = PS_LADO[lado || 'E'],
-      O = PS_LADO[lado === 'D' ? 'E' : 'D'];
+    // de frente o app às vezes troca esquerda e direita: a perna de apoio é a do pé no chão (o mais baixo na imagem)
+    const yPe = (L) => psMediana(fr.map((f) => (psPt(f, PS_LADO[L].t, 0.35) || [0, null])[1]).filter((y) => y != null));
+    const yE = yPe('E'),
+      yD = yPe('D');
+    const ap = yE == null ? 'D' : yD == null ? 'E' : Math.abs(yE - yD) < 4 ? lado || 'E' : yE > yD ? 'E' : 'D';
+    ladoMedido = ap;
+    const S = PS_LADO[ap],
+      O = PS_LADO[ap === 'D' ? 'E' : 'D'];
     const ids = mvFundos(ys, fps);
     reps = ids.length;
-    const v = mvMedida(ids, (i) => {
-      const a = mvPts(fr[i], S.q, S.j, S.t);
-      return a ? mvFppa(a[0], a[1], a[2], meioX(fr[i])) : null;
-    });
+    const v = mvMedida(ids, (i) => fppa(fr[i], S));
     m.valgo = v.v;
     momento = v.i;
     // queda do quadril do lado da perna levantada (positivo = caiu)
@@ -294,8 +324,20 @@ function mvAnalisar(teste, fr, fps, lado) {
       return ang == null ? null : 180 - ang;
     }).v;
     m.ladoFilmado = L;
+    ladoMedido = L;
   } else if (teste === 'tornozelo') {
-    const S = PS_LADO[lado || 'E'];
+    // a perna medida é a da frente: canela de pé, com o joelho bem acima do tornozelo. A de trás (ajoelhada ou na ponta
+    // do pé) fica deitada ou inclinada para trás; o app às vezes troca as duas
+    const emPe = (L) =>
+      fr.filter((f) => {
+        const a = mvPts(f, PS_LADO[L].t, PS_LADO[L].j);
+        return a && a[0][1] - a[1][1] > 0.5 * Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]);
+      }).length;
+    const nE = emPe('E'),
+      nD = emPe('D');
+    const fr0 = nE === nD ? lado || 'E' : nE > nD ? 'E' : 'D';
+    ladoMedido = fr0;
+    const S = PS_LADO[fr0];
     const angs = fr.map((f) => {
       const a = mvPts(f, S.t, S.j);
       return a ? mvVert(a[0], a[1]) : null;
@@ -309,11 +351,19 @@ function mvAnalisar(teste, fr, fps, lado) {
     reps = 1;
     const n0 = Math.max(3, Math.round(fr.length * 0.12));
     const base = psMediana(fr.slice(0, n0).map((f) => (psPt(f, S.c, 0.35) || [0, null])[1]));
-    const perna = psPerna(fr, lado || 'E');
+    const perna = psPerna(fr, fr0);
     const c = psPt(fr[mi], S.c, 0.35);
     if (base != null && perna && c && ((base - c[1]) / perna) * 100 > 3)
       aviso = 'O calcanhar parece ter saído do chão no ponto mais à frente: a medida pode estar maior que a real.';
   }
+  if (trocouQuadro && ['agach_frente', 'salto'].includes(teste) && (m.valgoE != null || m.valgoD != null))
+    aviso =
+      'No fundo do agachamento a coxa fica de frente para a câmera e o ângulo do joelho visto de frente perde o sentido. O app mediu os joelhos no ponto mais baixo em que as coxas ainda aparecem.';
+  // valor impossível para o teste não vale
+  const fora = Object.keys(m).filter((k) => typeof m[k] === 'number' && !mvPlausivel(k, m[k]));
+  fora.forEach((k) => (m[k] = null));
+  if (fora.length)
+    aviso = `O app descartou ${fora.map((k) => MV_REF[k].nome.toLowerCase()).join(' e ')}: o valor saiu fora do possível para este teste (ponto em lugar errado). Confira os pontos ou grave de novo.`;
   // qualidade: quantos quadros têm os pontos principais
   const vis = fr.filter((f) => mvPts(f, P.quadrilE, P.quadrilD, LE.j, LD.j, LE.t, LD.t)).length / (fr.length || 1);
   if (!aviso && vis < 0.6)
@@ -321,7 +371,63 @@ function mvAnalisar(teste, fr, fps, lado) {
   if (!aviso && ['agach_frente', 'agach_lado', 'unipodal'].includes(teste) && reps < 2)
     aviso = 'O app achou só uma repetição. Com 3 a 5 repetições a medida fica mais confiável.';
   Object.keys(m).forEach((k) => typeof m[k] === 'number' && (m[k] = Math.round(m[k] * 100) / 100));
-  return { m, momento, reps, aviso, vis: Math.round(vis * 100) };
+  return { m, momento, reps, aviso, vis: Math.round(vis * 100), ladoMedido };
+}
+/** medidas de um quadro só, com os pontos conferidos pelo treinador. f: { p }, lado: perna medida ('E'|'D').
+ *  Devolve as medidas do teste refeitas naquele quadro (as que precisam do vídeo inteiro ficam como estavam). */
+function mvMedirQuadro(teste, f, ladoMedido, mAntes) {
+  const P = PS_P,
+    LE = PS_LADO.E,
+    LD = PS_LADO.D;
+  const m = { ...(mAntes || {}) };
+  const qs = mvPts(f, P.quadrilE, P.quadrilD);
+  const meio = qs ? (qs[0][0] + qs[1][0]) / 2 : null;
+  const fppa = (L) => {
+    const a = mvPts(f, L.q, L.j, L.t);
+    return a && meio != null && mvCoxaVisivel(a[0], a[1], a[2]) ? mvFppa(a[0], a[1], a[2], meio) : null;
+  };
+  if (teste === 'agach_frente' || teste === 'salto') {
+    m.valgoE = fppa(LE);
+    m.valgoD = fppa(LD);
+    const a = mvPts(f, LE.j, LD.j, LE.t, LD.t);
+    m.kasr = a ? mvKasr(...a) : null;
+    if (teste === 'agach_frente') {
+      const b = mvPts(f, LE.q, LD.q, LE.t, LD.t);
+      const larg = b ? Math.abs(b[0][0] - b[1][0]) : 0;
+      m.desvio = larg > 1 ? ((mvMeio(b[0], b[1])[0] - mvMeio(b[2], b[3])[0]) / larg) * 100 : null;
+    }
+  } else if (teste === 'unipodal') {
+    const S = PS_LADO[ladoMedido || 'E'],
+      O = PS_LADO[ladoMedido === 'D' ? 'E' : 'D'];
+    m.valgo = fppa(S);
+    const a = mvPts(f, S.q, O.q);
+    m.pelve = a ? (Math.atan2(a[1][1] - a[0][1], Math.abs(a[1][0] - a[0][0])) * 180) / Math.PI : null;
+    const b = mvPts(f, P.quadrilE, P.quadrilD, P.ombroE, P.ombroD);
+    m.troncoLat = b ? mvVert(mvMeio(b[0], b[1]), mvMeio(b[2], b[3])) : null;
+  } else if (teste === 'agach_lado') {
+    const S = PS_LADO[ladoMedido || m.ladoFilmado || 'E'];
+    const qj = mvPts(f, S.q, S.j);
+    m.profundidade = qj
+      ? (Math.atan2(qj[1][1] - qj[0][1], Math.abs(qj[1][0] - qj[0][0]) || 1e-6) * 180) / Math.PI
+      : null;
+    const qo = mvPts(f, S.q, S.o);
+    m.tronco = qo ? mvVert(qo[0], qo[1]) : null;
+    const tj = mvPts(f, S.t, S.j);
+    m.tibia = tj ? mvVert(tj[0], tj[1]) : null;
+    m.troncoTibia = m.tronco != null && m.tibia != null ? m.tronco - m.tibia : null;
+    const br = mvPts(f, S.q, S.o, S.pu);
+    const ang = br ? psAng(br[0], br[1], br[2]) : null;
+    m.bracos = ang == null ? null : 180 - ang;
+  } else if (teste === 'tornozelo') {
+    const S = PS_LADO[ladoMedido || 'E'];
+    const a = mvPts(f, S.t, S.j);
+    m.canela = a ? mvVert(a[0], a[1]) : null;
+  }
+  Object.keys(m).forEach((k) => {
+    if (typeof m[k] !== 'number') return;
+    m[k] = mvPlausivel(k, m[k]) ? Math.round(m[k] * 100) / 100 : null;
+  });
+  return m;
 }
 /* movimento:puro:fim */
 
@@ -364,7 +470,8 @@ const MV_IC =
 const MV_COR = { ok: '#22c55e', atencao: '#f59e0b', fora: '#ef4444', info: '#46d6ff' };
 
 /* ---------- quadro marcado com as linhas e os ângulos ---------- */
-async function mvDesenha(v, f, teste, an, lado) {
+/** quadro do vídeo: a foto limpa (sem nada por cima) e os pontos na escala dela, para guardar e conferir depois */
+async function mvQuadroLimpo(v, f) {
   await psBuscar(v, f.tv ?? f.t);
   const W = v.videoWidth,
     H = v.videoHeight;
@@ -373,11 +480,29 @@ async function mvDesenha(v, f, teste, an, lado) {
   const cv = document.createElement('canvas');
   cv.width = cw;
   cv.height = Math.round(H * sc);
+  cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+  const p = f.p ? f.p.map((q) => (q ? [q[0] * sc, q[1] * sc, q[2]] : q)) : null;
+  return { cv, p };
+}
+async function mvDesenha(v, f, teste, an, lado) {
+  const { cv: limpo, p } = await mvQuadroLimpo(v, f);
+  return { cv: mvDesenhaSobre(limpo, p, teste, an, lado), limpo, p };
+}
+/** desenha as linhas e os ângulos sobre a foto limpa. o.etiquetas = false: só as linhas, sem os textos */
+function mvDesenhaSobre(img, pts, teste, an, lado, o = {}) {
+  const cv = document.createElement('canvas');
+  cv.width = img.width;
+  cv.height = img.height;
   const ctx = cv.getContext('2d');
-  ctx.drawImage(v, 0, 0, cv.width, cv.height);
+  ctx.drawImage(img, 0, 0, cv.width, cv.height);
   ctx.fillStyle = 'rgba(4,10,24,.25)';
   ctx.fillRect(0, 0, cv.width, cv.height);
-  if (!f.p) return cv;
+  if (!pts) return cv;
+  const f = { p: pts },
+    sc = 1;
+  const etq = o.etiquetas === false ? () => {} : psEtiqueta;
+  // a perna medida (de apoio, ou a da frente no tornozelo) pode não ser a que o aluno escolheu: o app confere pelo vídeo
+  lado = an.ladoMedido || lado;
   psEsqueleto(ctx, f.p, sc, null);
   const pt = (i) => (f.p[i] ? [f.p[i][0] * sc, f.p[i][1] * sc] : null);
   const cor = (k) => MV_COR[mvNivel(teste, k, an.m[k])];
@@ -390,7 +515,7 @@ async function mvDesenha(v, f, teste, an, lado) {
     psLinha(ctx, q, t, 'rgba(255,255,255,.7)', 2, [8, 8]);
     psLinha(ctx, q, j, cor(k), 6);
     psLinha(ctx, j, t, cor(k), 6);
-    psEtiqueta(
+    etq(
       ctx,
       j[0] + (L === 'E' ? 14 : -200),
       j[1] - 20,
@@ -410,7 +535,7 @@ async function mvDesenha(v, f, teste, an, lado) {
     if (a && b && an.m.pelve != null) {
       psLinha(ctx, a, b, cor('pelve'), 6);
       psLinha(ctx, a, [b[0], a[1]], 'rgba(255,255,255,.7)', 2, [8, 8]);
-      psEtiqueta(
+      etq(
         ctx,
         Math.min(a[0], b[0]),
         Math.min(a[1], b[1]) - 60,
@@ -428,16 +553,16 @@ async function mvDesenha(v, f, teste, an, lado) {
     if (q && o) {
       psLinha(ctx, q, o, cor('troncoTibia'), 6);
       psLinha(ctx, q, [q[0], q[1] - 160], 'rgba(255,255,255,.7)', 2, [8, 8]);
-      psEtiqueta(ctx, o[0] + 16, o[1] - 10, `Tronco ${f1(an.m.tronco, 0)}°`, cor('troncoTibia'));
+      etq(ctx, o[0] + 16, o[1] - 10, `Tronco ${f1(an.m.tronco, 0)}°`, cor('troncoTibia'));
     }
     if (j && t) {
       psLinha(ctx, t, j, cor('troncoTibia'), 6);
       psLinha(ctx, t, [t[0], t[1] - 160], 'rgba(255,255,255,.7)', 2, [8, 8]);
-      psEtiqueta(ctx, t[0] + 16, t[1] - 70, `Canela ${f1(an.m.tibia, 0)}°`, cor('troncoTibia'));
+      etq(ctx, t[0] + 16, t[1] - 70, `Canela ${f1(an.m.tibia, 0)}°`, cor('troncoTibia'));
     }
     if (q && j) {
       psLinha(ctx, [j[0] - 120, j[1]], [j[0] + 120, j[1]], 'rgba(255,255,255,.7)', 2, [8, 8]);
-      psEtiqueta(
+      etq(
         ctx,
         j[0] - 100,
         j[1] + 18,
@@ -447,7 +572,7 @@ async function mvDesenha(v, f, teste, an, lado) {
     }
     if (o && pu && an.m.bracos != null) {
       psLinha(ctx, o, pu, cor('bracos'), 6);
-      psEtiqueta(ctx, pu[0] + 14, pu[1], `Braços ${f1(an.m.bracos, 0)}°`, cor('bracos'));
+      etq(ctx, pu[0] + 14, pu[1], `Braços ${f1(an.m.bracos, 0)}°`, cor('bracos'));
     }
   } else if (teste === 'tornozelo') {
     const S = PS_LADO[lado];
@@ -456,7 +581,7 @@ async function mvDesenha(v, f, teste, an, lado) {
     if (j && t) {
       psLinha(ctx, t, [t[0], t[1] - Math.hypot(j[0] - t[0], j[1] - t[1])], 'rgba(255,255,255,.75)', 3, [8, 8]);
       psLinha(ctx, t, j, cor('canela'), 7);
-      psEtiqueta(ctx, j[0] + 16, j[1] - 20, `Canela ${f1(an.m.canela, 0)}°`, cor('canela'));
+      etq(ctx, j[0] + 16, j[1] - 20, `Canela ${f1(an.m.canela, 0)}°`, cor('canela'));
     }
   }
   return cv;
@@ -471,7 +596,17 @@ async function mvListar(alunoId) {
     .eq('aluno_id', alunoId)
     .order('criado_em', { ascending: false })
     .limit(60);
-  return data || [];
+  return (data || []).map(mvSaneia);
+}
+// análises feitas antes da conferência das contas: valor impossível para o teste não aparece (e o relatório explica)
+function mvSaneia(x) {
+  const m = { ...(x.metricas || {}) };
+  const fora = Object.keys(m).filter((k) => typeof m[k] === 'number' && !mvPlausivel(k, m[k]));
+  if (!fora.length) return x;
+  fora.forEach((k) => (m[k] = null));
+  const q = x.qualidade || {};
+  const txt = `O app descartou ${fora.map((k) => MV_REF[k].nome.toLowerCase()).join(' e ')}: o valor saiu fora do possível para este teste (ponto em lugar errado, perna trocada ou coxa apontada para a câmera). Para medir, grave de novo.`;
+  return { ...x, metricas: m, descartadas: fora, qualidade: { ...q, aviso: q.aviso ? `${txt} ${q.aviso}` : txt } };
 }
 async function mvUrls(x) {
   const urls = {};
@@ -705,18 +840,27 @@ async function mvNova(alunoId, voltar, nomeAluno) {
       return;
     }
     barra(0.95);
-    const cv = await mvDesenha(v, res.fr[an.momento] || res.fr[0], st.teste, an, st.lado);
+    const { cv, limpo, p: pts } = await mvDesenha(v, res.fr[an.momento] || res.fr[0], st.teste, an, st.lado);
     barra(1);
     const blob = await mvBlob(cv);
+    const blobLimpo = await mvBlob(limpo);
     const legenda =
       st.teste === 'salto'
         ? 'Aterrissagem mais funda'
         : st.teste === 'tornozelo'
           ? 'Canela mais à frente com o calcanhar no chão'
           : 'Ponto mais baixo do agachamento';
-    resultado({ an, blob, src: cv.toDataURL('image/jpeg', 0.85), legenda });
+    resultado({
+      an,
+      blob,
+      src: cv.toDataURL('image/jpeg', 0.85),
+      legenda,
+      blobLimpo,
+      pts,
+      dims: [limpo.width, limpo.height],
+    });
   };
-  const resultado = ({ an, blob, src, legenda }) => {
+  const resultado = ({ an, blob, src, legenda, blobLimpo, pts, dims }) => {
     const x = {
       teste: st.teste,
       lado: MV_TESTES[st.teste].lado ? st.lado : null,
@@ -739,6 +883,12 @@ async function mvNova(alunoId, voltar, nomeAluno) {
         const path = `${S.org.id}/${alunoId}/movimento/${id}-0.jpg`;
         const up = await sb.storage.from('nx-fotos').upload(path, blob, { contentType: 'image/jpeg' });
         if (up.error) throw up.error;
+        // a foto sem marcação e os pontos ficam guardados para o treinador conferir, corrigir e ver sem as etiquetas
+        const pathLimpo = `${S.org.id}/${alunoId}/movimento/${id}-0-limpo.jpg`;
+        const ul = blobLimpo
+          ? await sb.storage.from('nx-fotos').upload(pathLimpo, blobLimpo, { contentType: 'image/jpeg' })
+          : { error: true };
+        const pontos = (pts || []).map((q) => (q ? q.map((n) => Math.round(n * 100) / 100) : null));
         const { error } = await sb.from('nx_movimento').insert({
           id,
           org_id: S.org.id,
@@ -746,8 +896,13 @@ async function mvNova(alunoId, voltar, nomeAluno) {
           teste: x.teste,
           lado: x.lado,
           metricas: an.m,
-          quadros: [{ path, legenda }],
-          qualidade: { reps: an.reps, vis: an.vis, aviso: an.aviso },
+          quadros: [ul.error ? { path, legenda } : { path, legenda, limpo: pathLimpo }],
+          qualidade: {
+            reps: an.reps,
+            vis: an.vis,
+            aviso: an.aviso,
+            ...(ul.error ? {} : { pontos, dims, lado_medido: an.ladoMedido || null }),
+          },
         });
         if (error) throw error;
         if (!S.staff) notificar('movimento_novo', id);
@@ -771,6 +926,7 @@ async function mvTreinador(box, m, sub) {
   const alunoId = m.user_id;
   const base = `#/aluno/${alunoId}/movimento`;
   if (sub === 'nova') return mvNova(alunoId, base, m.nome);
+  if (sub && sub.startsWith('conferir-')) return mvConferir(box, m, sub.slice(9), base);
   const lista = await mvListar(alunoId);
   if (!sub) {
     box.innerHTML = `<p class="small muted">Testes filmados com o celular: agachamento com bastão, agachamento em uma perna, salto e aterrissagem e mobilidade do tornozelo. O aluno faz em Mais › Avaliação do movimento, ou você filma aqui.</p>
@@ -784,12 +940,21 @@ async function mvTreinador(box, m, sub) {
   const sug = mvSugestao(x, m.nome);
   box.innerHTML = `<a class="back" href="${base}">${I.back} Avaliação do movimento</a><p class="eyebrow">${fmtDia(x.criado_em)}${x.qualidade && x.qualidade.reps ? ` · ${x.qualidade.reps} repetiç${x.qualidade.reps > 1 ? 'ões' : 'ão'}` : ''}</p><h2 class="h2">${esc(mvTitulo(x))}</h2>
     ${x.qualidade && x.qualidade.aviso ? `<div class="card" style="margin-top:10px;border-color:rgba(214,120,0,.35)"><p class="small">${esc(x.qualidade.aviso)}</p></div>` : ''}
+    ${(() => {
+      const q = x.qualidade || {};
+      const qd = (x.quadros || [])[0];
+      if (!qd || !qd.limpo || !q.pontos)
+        return '<p class="tiny dim" style="margin-top:10px">Esta avaliação é anterior à conferência de pontos: o quadro sem marcações não ficou guardado. As próximas já podem ser conferidas.</p>';
+      const c = q.conferido_em;
+      return `<a class="card tap sc-cf-cta${c ? ' feito' : ''}" href="${base}/conferir-${x.id}" style="margin-top:10px"><span class="sc-cf-ic">${c ? I.check : '✎'}</span><span class="grow"><b>${c ? 'Pontos conferidos' : 'Confira os pontos antes de enviar'}</b><small>${c ? `Em ${fmtDia(c)} às ${fmtHora(c)}. Toque para abrir de novo.` : 'Veja de perto onde o app marcou quadril, joelho e tornozelo e corrija o que estiver fora do lugar.'}</small></span><span class="ex-chev">${I.chev}</span></a>`;
+    })()}
     ${mvQuadrosHTML(x, urls)}${mvMedidasHTML(x, outro)}
     <div class="card" style="margin-top:14px"><span class="eyebrow">O que você viu</span>
       <textarea class="textarea" id="mv-com" rows="6" style="margin-top:8px" placeholder="O que o aluno deve saber e o que vai mudar no treino.">${esc(x.comentario || sug)}</textarea>
       <button class="btn block" id="mv-enviar" style="margin-top:10px">${x.enviado_em ? 'Reenviar ao aluno' : 'Enviar ao aluno'}</button>
       ${x.enviado_em ? `<p class="tiny dim" style="margin-top:6px">Enviado em ${fmtDia(x.enviado_em)} às ${fmtHora(x.enviado_em)}.</p>` : '<p class="tiny dim" style="margin-top:6px">O app sugeriu um texto a partir das medidas. Edite do seu jeito: o aluno só vê depois que você enviar.</p>'}
     </div>${MV_RODAPE}`;
+  mvRegistrarZoom(x, urls);
   document.getElementById('mv-enviar').onclick = async (e) => {
     const bt = e.currentTarget;
     bt.disabled = true;

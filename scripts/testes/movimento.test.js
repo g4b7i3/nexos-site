@@ -13,9 +13,9 @@ const corta = (s, a, b) => {
 const api = new Function(
   corta(ps, '/* passada:puro:inicio', '/* passada:puro:fim */') +
     corta(mv, '/* movimento:puro:inicio', '/* movimento:puro:fim */') +
-    ';return {mvFppa, mvKasr, mvFundos, mvNivel, mvAnalisar, PS_P};',
+    ';return {mvFppa, mvKasr, mvFundos, mvNivel, mvAnalisar, mvMedirQuadro, mvCoxaVisivel, PS_P};',
 )();
-const { mvFppa, mvKasr, mvFundos, mvNivel, mvAnalisar, PS_P } = api;
+const { mvFppa, mvKasr, mvFundos, mvNivel, mvAnalisar, mvMedirQuadro, mvCoxaVisivel, PS_P } = api;
 const erros = [];
 const ok = (c, m) => c || erros.push(m);
 const perto = (a, b, t = 1) => a != null && Math.abs(a - b) <= t;
@@ -75,6 +75,75 @@ const fr = [];
 for (let i = 0; i < 40; i++) fr.push(boneco(i < 10 ? 20 : i < 30 ? 20 + (i - 10) : 40));
 const an = mvAnalisar('tornozelo', fr, 30, 'E');
 ok(perto(an.m.canela, 40, 1), 'canela a 40°: ' + an.m.canela);
+// coxa apontada para a câmera (fundo do agachamento visto de frente): não mede o joelho
+ok(!mvCoxaVisivel([350, 560], [345, 590], [350, 700]), 'coxa encurtada não conta como visível');
+ok(mvCoxaVisivel([350, 300], [345, 450], [350, 600]), 'coxa inteira conta como visível');
+const vazio = () => Array.from({ length: 33 }, () => [0, 0, 0]);
+// agachamento de frente: desce até a coxa sumir; os joelhos só podem ser medidos onde a coxa aparece
+const agach = (prof) => {
+  const p = vazio();
+  const yq = 300 + prof * 170; // quadril desce até a altura do joelho: a coxa some na imagem
+  const yj = 470;
+  p[PS_P.quadrilE] = [380, yq, 1];
+  p[PS_P.quadrilD] = [320, yq, 1];
+  p[PS_P.joelhoE] = [392, yj, 1];
+  p[PS_P.joelhoD] = [308, yj, 1];
+  p[PS_P.tornE] = [380, 600, 1];
+  p[PS_P.tornD] = [320, 600, 1];
+  p[PS_P.ombroE] = [385, yq - 200, 1];
+  p[PS_P.ombroD] = [315, yq - 200, 1];
+  return { p };
+};
+const frA = [];
+for (let i = 0; i < 120; i++) frA.push(agach(Math.max(0, Math.sin((i / 40) * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5)));
+const anA = mvAnalisar('agach_frente', frA, 30, null);
+ok(
+  [anA.m.valgoE, anA.m.valgoD].every((v) => v == null || Math.abs(v) <= 45),
+  'agachamento fundo não dá joelho com mais de 45°: ' + anA.m.valgoE + ' / ' + anA.m.valgoD,
+);
+ok(anA.m.valgoE != null && anA.m.valgoE < 0, 'joelhos abertos medidos acima do fundo: ' + anA.m.valgoE);
+ok(/coxa fica de frente/.test(anA.aviso || ''), 'aviso de que mediu acima do fundo');
+// agachamento em uma perna com as pernas trocadas pelo app: a perna levantada (dobrada a 90°) vem com o nome da de apoio
+const uni = (prof) => {
+  const p = vazio();
+  const yq = 300 + prof * 60;
+  p[PS_P.quadrilE] = [380, yq, 1];
+  p[PS_P.quadrilD] = [320, yq, 1];
+  // apoio de verdade: a perna com o pé no chão (vem com o nome "D")
+  p[PS_P.joelhoD] = [315 + prof * 8, 450, 1];
+  p[PS_P.tornD] = [320, 600, 1];
+  // perna levantada (vem com o nome "E"): joelho à frente, pé no alto
+  p[PS_P.joelhoE] = [392, 420, 1];
+  p[PS_P.tornE] = [470, 470, 1];
+  p[PS_P.ombroE] = [385, yq - 200, 1];
+  p[PS_P.ombroD] = [315, yq - 200, 1];
+  return { p };
+};
+const frU = [];
+for (let i = 0; i < 120; i++) frU.push(uni(Math.max(0, Math.sin((i / 40) * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5)));
+const anU = mvAnalisar('unipodal', frU, 30, 'E');
+ok(anU.ladoMedido === 'D', 'perna de apoio achada pelo pé no chão: ' + anU.ladoMedido);
+ok(anU.m.valgo != null && Math.abs(anU.m.valgo) < 20, 'joelho da perna de apoio, não o da levantada: ' + anU.m.valgo);
+// tornozelo: perna de trás ajoelhada vem com o nome da da frente
+const torn = () => {
+  const p = boneco(35).p;
+  // perna "D" ajoelhada: canela deitada no chão
+  p[PS_P.joelhoD] = [250, 700, 1];
+  p[PS_P.tornD] = [100, 690, 1];
+  p[PS_P.quadrilD] = [260, 520, 1];
+  return { p };
+};
+const frT = Array.from({ length: 30 }, torn);
+const anT = mvAnalisar('tornozelo', frT, 30, 'D');
+ok(
+  anT.ladoMedido === 'E' && perto(anT.m.canela, 35, 1),
+  'mede a perna da frente: ' + anT.ladoMedido + ' ' + anT.m.canela,
+);
+// medida de um quadro conferido à mão
+const mq = mvMedirQuadro('tornozelo', boneco(30), 'E', { canela: 99 });
+ok(perto(mq.canela, 30, 0.5), 'quadro conferido refaz a canela: ' + mq.canela);
+const mq2 = mvMedirQuadro('agach_frente', agach(0.3), null, {});
+ok(mq2.valgoE != null && mq2.kasr != null && mq2.desvio != null, 'quadro conferido refaz joelhos, abertura e desvio');
 if (erros.length) {
   console.error('Avaliação do movimento: ' + erros.length + ' conta(s) errada(s):\n - ' + erros.join('\n - '));
   process.exit(1);

@@ -1453,7 +1453,9 @@ async function psQuadro(v, f, tipo, an) {
   return psDesenhaQuadro(v, 0, 0, v.videoWidth, v.videoHeight, f.p, tipo, an);
 }
 // src: vídeo ou imagem; (sx, sy, sw, sh): pedaço usado; p: pontos nas coordenadas desse pedaço
-function psDesenhaQuadro(src, sx, sy, sw, sh, p, tipo, an) {
+function psDesenhaQuadro(src, sx, sy, sw, sh, p, tipo, an, o = {}) {
+  // o.etiquetas = false: só as linhas e os pontos, sem os textos
+  const etq = o.etiquetas === false ? () => {} : psEtiqueta;
   const W = 720,
     sc = W / sw,
     H = Math.round(sh * sc);
@@ -1478,21 +1480,16 @@ function psDesenhaQuadro(src, sx, sy, sw, sh, p, tipo, an) {
       psLinha(ctx, j, [j[0], j[1] + L * 1.1], 'rgba(255,255,255,.8)', 3, [8, 8]);
       psLinha(ctx, j, [j[0] + (t[0] - j[0]) * 1.15, j[1] + (t[1] - j[1]) * 1.15], '#ffd166', 5);
       const ang = (Math.atan2(an.dir * (t[0] - j[0]), t[1] - j[1]) * 180) / Math.PI;
-      psEtiqueta(ctx, j[0] + 18, j[1] - 10, `Tíbia ${f1(ang, 0)}°`, '#ffd166');
+      etq(ctx, j[0] + 18, j[1] - 10, `Tíbia ${f1(ang, 0)}°`, '#ffd166');
       if (q && c) {
         const y = c[1] + 26;
         psLinha(ctx, [q[0], q[1]], [q[0], y], 'rgba(255,255,255,.8)', 2, [6, 6]);
         psLinha(ctx, [q[0], y], [c[0], y], '#46d6ff', 4);
         const cm = psCm(an.dir * (c[0] - q[0]), j && t ? psDist(q, j) + psDist(j, t) : an.perna * sc, an.altura);
         if (cm != null)
-          psEtiqueta(
-            ctx,
-            Math.min(q[0], c[0]),
-            y + 12,
-            cm >= 0 ? `Pé ${f1(cm, 0)} cm à frente` : `Pé ${f1(-cm, 0)} cm atrás`,
-          );
+          etq(ctx, Math.min(q[0], c[0]), y + 12, cm >= 0 ? `Pé ${f1(cm, 0)} cm à frente` : `Pé ${f1(-cm, 0)} cm atrás`);
       }
-      if (q && j && t) psEtiqueta(ctx, j[0] - 230, j[1] - 60, `Joelho ${f1(180 - psAng(q, j, t), 0)}°`);
+      if (q && j && t) etq(ctx, j[0] - 230, j[1] - 60, `Joelho ${f1(180 - psAng(q, j, t), 0)}°`);
     }
     if (tipo === 'balanco' && q && j) {
       // coxa na saída do pé: linha do quadril ao joelho contra a vertical
@@ -1500,20 +1497,14 @@ function psDesenhaQuadro(src, sx, sy, sw, sh, p, tipo, an) {
       psLinha(ctx, q, [q[0], q[1] + L * 1.15], 'rgba(255,255,255,.8)', 3, [8, 8]);
       psLinha(ctx, q, [q[0] + (j[0] - q[0]) * 1.15, q[1] + (j[1] - q[1]) * 1.15], '#ffd166', 5);
       const ang = -psAngVert(q, j, an.dir);
-      psEtiqueta(
+      etq(
         ctx,
         q[0] + an.dir * 24 - (an.dir < 0 ? 200 : 0),
         q[1] - 30,
         ang >= 0 ? `Coxa ${f1(ang, 0)}° atrás` : `Coxa ${f1(-ang, 0)}° à frente`,
         '#ffd166',
       );
-      if (t)
-        psEtiqueta(
-          ctx,
-          j[0] - an.dir * 40 - (an.dir > 0 ? 200 : 0),
-          j[1] + 20,
-          `Joelho ${f1(180 - psAng(q, j, t), 0)}°`,
-        );
+      if (t) etq(ctx, j[0] - an.dir * 40 - (an.dir > 0 ? 200 : 0), j[1] + 20, `Joelho ${f1(180 - psAng(q, j, t), 0)}°`);
     }
     if (tipo === 'apoio') {
       const oe = P(PS_P.ombroE),
@@ -1527,13 +1518,13 @@ function psDesenhaQuadro(src, sx, sy, sw, sh, p, tipo, an) {
         psLinha(ctx, qq, [qq[0], qq[1] - L * 1.15], 'rgba(255,255,255,.8)', 3, [8, 8]);
         psLinha(ctx, qq, [qq[0] + (oo[0] - qq[0]) * 1.15, qq[1] + (oo[1] - qq[1]) * 1.15], '#ffd166', 5);
         const ang = (Math.atan2(an.dir * (oo[0] - qq[0]), qq[1] - oo[1]) * 180) / Math.PI;
-        psEtiqueta(ctx, oo[0] + 20, oo[1] - 20, `Tronco ${f1(ang, 0)}°`, '#ffd166');
+        etq(ctx, oo[0] + 20, oo[1] - 20, `Tronco ${f1(ang, 0)}°`, '#ffd166');
       }
-      if (q && j && t) psEtiqueta(ctx, j[0] + 20, j[1] + 10, `Joelho ${f1(180 - psAng(q, j, t), 0)}°`);
+      if (q && j && t) etq(ctx, j[0] + 20, j[1] + 10, `Joelho ${f1(180 - psAng(q, j, t), 0)}°`);
       const om = P(s.o),
         co = P(s.co),
         pu = P(s.pu);
-      if (om && co && pu) psEtiqueta(ctx, co[0] - 220, co[1] - 10, `Cotovelo ${f1(psAng(om, co, pu), 0)}°`);
+      if (om && co && pu) etq(ctx, co[0] - 220, co[1] - 10, `Cotovelo ${f1(psAng(om, co, pu), 0)}°`);
     }
   } else {
     psEsqueleto(ctx, p, sc, null);
@@ -1548,13 +1539,13 @@ function psDesenhaQuadro(src, sx, sy, sw, sh, p, tipo, an) {
       psLinha(ctx, [q[0] - 40, q[1]], [qo[0] + (qo[0] - q[0]) * 0.3, q[1]], 'rgba(255,255,255,.8)', 3, [8, 8]);
       psLinha(ctx, q, qo, '#ffd166', 5);
       const queda = (Math.atan2(qo[1] - q[1], Math.abs(qo[0] - q[0])) * 180) / Math.PI;
-      psEtiqueta(ctx, (q[0] + qo[0]) / 2 - 90, Math.min(q[1], qo[1]) - 60, `Quadril ${f1(queda, 0)}°`, '#ffd166');
+      etq(ctx, (q[0] + qo[0]) / 2 - 90, Math.min(q[1], qo[1]) - 60, `Quadril ${f1(queda, 0)}°`, '#ffd166');
       const meio = (q[0] + qo[0]) / 2;
       psLinha(ctx, [meio, q[1]], [meio, H], 'rgba(70,214,255,.6)', 2, [6, 8]);
     }
     if (q && j && t) {
       psLinha(ctx, q, t, 'rgba(255,255,255,.6)', 2, [6, 6]);
-      psEtiqueta(ctx, j[0] + (j[0] < W / 2 ? -200 : 20), j[1] - 20, `Joelho ${f1(180 - psAng(q, j, t), 0)}°`);
+      etq(ctx, j[0] + (j[0] < W / 2 ? -200 : 20), j[1] - 20, `Joelho ${f1(180 - psAng(q, j, t), 0)}°`);
     }
   }
   return cv;
@@ -3882,6 +3873,7 @@ async function psTreinador(box, m, sub) {
     const reabrir = () => psTreinador(box, m, sub);
     box.innerHTML = `<a class="back" href="${base}">${I.back} Todas as análises</a>${psDetalheHTML(x, urls, ant, true, false, outras)}`;
     psLigarQuadros(box);
+    psRegistrarZoom(x, urls);
     cr3Ligar(box, x);
     psReplay(document.getElementById('ps-rp'), x.serie);
     box.querySelectorAll('.ps-conf-it').forEach((b) => (b.onclick = () => psConferir(box, x, +b.dataset.i, reabrir)));
