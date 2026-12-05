@@ -424,6 +424,7 @@ async function staffHoje() {
     );
   const cargasP = buscarCargas(null).catch(() => ({}));
   // scans corporais que ainda esperam a análise do treinador
+  const contatoP = contatoLista();
   const scanP = sb
     .from('nx_scan')
     .select('id,aluno_id,criado_em,pontuacao')
@@ -534,7 +535,16 @@ async function staffHoje() {
   avs.forEach((a) => {
     if (!ultAval[a.aluno_id]) ultAval[a.aluno_id] = a;
   });
-  const [pronts, cargas, cicH, satB, resgs, scans] = await Promise.all([prontP, cargasP, cicP, satP, resgP, scanP]);
+  const [pronts, cargas, cicH, satB, resgs, scans, contatos] = await Promise.all([
+    prontP,
+    cargasP,
+    cicP,
+    satP,
+    resgP,
+    scanP,
+    contatoP,
+  ]);
+  const contatoDe = Object.fromEntries((contatos || []).map((c) => [c.id, c]));
   const alertas = ativos
     .map((m) => {
       const id = m.user_id,
@@ -641,6 +651,18 @@ async function staffHoje() {
           t: `${msgs} mensage${msgs > 1 ? 'ns' : 'm'}`,
           cls: 'acc',
           ir: `#/aluno/${id}/conversa`,
+        });
+      // há muitos dias sem mensagem ou feedback seu: some sozinho quando você fala com o aluno
+      const ct = contatoDe[id];
+      if (ct && ct.nivel === 'atrasado')
+        l.push({
+          p: 3,
+          k: 'contato:' + (ct.ultimo || 'nunca'),
+          t: ct.nunca
+            ? `Sem contato seu desde que entrou (${ct.dias} dias)`
+            : `Sem mensagem ou feedback seu há ${ct.dias} dias`,
+          cls: 'warn',
+          ir: `#/mensagens/${id}`,
         });
       const inf = cobs.find((c) => c.aluno_id === id && c.status === 'informada');
       if (inf)

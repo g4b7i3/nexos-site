@@ -158,6 +158,12 @@ function buscaTelasEquipe() {
       'prontidao carga sono dor',
     ],
     [
+      '#/contato',
+      'Contato com os alunos',
+      'Dias sem mensagem ou feedback para cada aluno',
+      'contato feedback mensagem dias sem falar conversa acompanhamento',
+    ],
+    [
       '#/saude-atleta',
       'Saúde da Atleta',
       'Ciclo menstrual e desempenho das alunas',

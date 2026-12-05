@@ -64,6 +64,7 @@ async function staffMensagens(alunoId) {
       : `<div class="empty" style="margin-top:12px"><div class="h3">${conversas.length ? 'Nenhuma conversa aqui' : 'Nenhuma mensagem ainda'}</div><p class="small">${conversas.length ? 'Tente outra busca.' : 'Quando um aluno mandar mensagem, a conversa aparece aqui.'}</p></div>`;
   };
   const painelLista = `<div class="cv-top"><div><p class="eyebrow">Conversas</p><h1 class="h1" style="margin:2px 0 0">Mensagens</h1></div><button class="btn sm" id="cv-nova">${I.plus} Nova</button></div>
+    <div id="ct-faixa">${S.cache.contato ? contatoFaixaHTML(S.cache.contato.lista) : ''}</div>
     <div class="search" style="margin-top:12px">${I.search}<input class="input" id="cv-q" placeholder="Buscar aluno" value="${esc(st.q)}"></div>
     <div class="cv-lista" id="cv-lista">${listaHTML()}</div>`;
   const aluno = alunoId && porId[alunoId];
@@ -87,6 +88,11 @@ async function staffMensagens(alunoId) {
       it.querySelector('.cv-n')?.remove();
     }
   }
+  // faixa do contato com os alunos (dias sem mensagem ou feedback)
+  contatoLista().then((cl) => {
+    const fx = document.getElementById('ct-faixa');
+    if (fx && cl.length) fx.innerHTML = contatoFaixaHTML(cl);
+  });
   // a lista se atualiza sozinha (mensagens novas sobem para o topo)
   const atualizar = async () => {
     const lst = document.getElementById('cv-lista');

@@ -3518,7 +3518,7 @@ body.em-video{overflow:hidden}
 @keyframes ct-entra{from{opacity:0}to{opacity:1}}
 .ct-av .av::after,.ct-av .av::before{display:none}
 /* presença: online, ausente, offline */
-.pres{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.pres{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--mute)}
 .pres:empty{display:none}
 .pres i{width:8px;height:8px;border-radius:50%;background:#9aa6bd;flex:none}
 .pres-on{color:var(--ok)}.pres-on i{background:var(--ok);box-shadow:0 0 0 3px rgba(48,164,108,.18)}
@@ -5901,7 +5901,7 @@ body.mv-aberta{overflow:hidden}
 .hxa-lin b{font-family:var(--f-h)}
 /* Hyrox: simulado mandado para o relógio */
 .hxa-env{margin-top:10px;display:grid;gap:8px;font-size:.86rem}
-.hxa-env b{font-size:.78rem;color:var(--muted)}
+.hxa-env b{font-size:.78rem;color:var(--mute)}
 .hxa-env b.ok{color:var(--ok,#1f9d55)}
 .hxa-env b.erro{color:var(--warn,#c2410c)}
 
@@ -5910,12 +5910,12 @@ body.mv-aberta{overflow:hidden}
 .hxa-r-todos,.hxa-r-km{display:flex;align-items:center;gap:8px}
 .hxa-r-todos span,.hxa-r-km span{flex:1;font-size:.86rem}
 .hxa-r-todos input,.hxa-r-km input{width:76px;text-align:center}
-.hxa-r-todos em,.hxa-r-km em{font-style:normal;font-size:.76rem;color:var(--muted);width:24px}
+.hxa-r-todos em,.hxa-r-km em{font-style:normal;font-size:.76rem;color:var(--mute);width:24px}
 .hxa-r-todos{padding:6px 0 4px;font-weight:700}
 .hxa-r-lista{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:10px 0 6px;padding:0}
-.hxa-r-est{font-size:.78rem;color:var(--muted);padding-left:12px;border-left:2px solid color-mix(in srgb,#f5c518 55%,var(--line))}
+.hxa-r-est{font-size:.78rem;color:var(--mute);padding-left:12px;border-left:2px solid color-mix(in srgb,#f5c518 55%,var(--line))}
 .hxa-env-it{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;cursor:pointer;font-size:.86rem}
-.hxa-env-it small{display:block;font-size:.72rem;color:var(--muted)}
+.hxa-env-it small{display:block;font-size:.72rem;color:var(--mute)}
 /* faixa do Hyrox no Hoje, logo abaixo da Leitura do tempo: o mesmo respiro dos outros cartões */
 #hx-hoje:not(:empty){margin:0 0 14px}
 #hx-hoje:not(:empty):not(:first-child){margin-top:14px}
@@ -6093,3 +6093,21 @@ details.fase-sel>summary b{font-size:.9rem}
 details.fase-sel .fase-trocar{margin-left:auto;font-size:.8rem;font-weight:700;color:var(--acc)}
 details.fase-sel[open] .fase-trocar{opacity:.6}
 details.fase-sel[open]>summary{margin-bottom:4px}
+/* contato com os alunos */
+.ct-faixa{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--s1);color:inherit;text-decoration:none}
+.ct-faixa small{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.ct-faixa-ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--s2)}
+.ct-faixa-ic svg{width:20px;height:20px}
+.ct-faixa.atr{border-color:color-mix(in srgb,var(--err) 45%,var(--line))}.ct-faixa.atr .ct-faixa-ic{color:var(--err)}
+.ct-faixa.ate .ct-faixa-ic{color:var(--warn)}.ct-faixa.ok .ct-faixa-ic{color:var(--ok)}
+.ct-k{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 12px}
+.ct-k div{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--s1)}
+.ct-k b{display:block;font-size:26px;line-height:1.1}.ct-k small{font-size:12px;color:var(--mute)}
+.ct-k .atr b{color:var(--err)}.ct-k .ate b{color:var(--warn)}.ct-k .ok b{color:var(--ok)}
+.ct-f{margin-bottom:6px}
+.ct-l{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ct-al{display:flex;align-items:center;gap:10px;flex:1;min-width:0;color:inherit;text-decoration:none}
+.ct-al small{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+.ct-d{text-align:center;flex:none;min-width:38px}.ct-d b{display:block;font-size:20px;line-height:1}.ct-d small{font-size:11px;color:var(--mute)}
+.ct-l.atrasado .ct-d b{color:var(--err)}.ct-l.atencao .ct-d b{color:var(--warn)}.ct-l.ok .ct-d b{color:var(--ok)}
+.ct-l .btn{flex:none}
