@@ -992,6 +992,54 @@ function scAchouHTML(v, det) {
   return `<ul class="sc-achou">${it.map((t, i) => `<li style="animation-delay:${i * 0.18}s">${I.check}<span>${t}</span></li>`).join('')}</ul>`;
 }
 
+/** Só aceita a foto que dá para medir de verdade: corpo inteiro dentro do quadro, com folga na cabeça e nos pés, e
+ *  cada ponto usado nas medidas visto com segurança. Devolve o motivo (para a pessoa corrigir) ou null se a foto serve. */
+const SC_PARTES = [
+  [[7, 8], 'a cabeça'],
+  [[11, 12], 'os ombros'],
+  [[23, 24], 'o quadril'],
+  [[25, 26], 'os joelhos'],
+  [[27, 28], 'os tornozelos'],
+];
+function scValidaFoto(det, vista) {
+  if (!det || !det.p || !det.p.length)
+    return 'Não achei ninguém na foto. Fique de corpo inteiro na frente do celular, com boa luz.';
+  const { p } = det;
+  const w = det.w || 1,
+    h = det.h || 1;
+  const visto = (i, v = 0.5) => p[i] && (p[i][2] == null || p[i][2] >= v);
+  const frontal = vista === 'frente' || vista === 'costas';
+  // de lado, cada parte vale pelo lado mais perto da câmera (o de trás fica escondido)
+  const escolhe = (par) => {
+    if (frontal) return par;
+    const [a, b] = par;
+    return [(p[a] ? (p[a][2] ?? 1) : 0) >= (p[b] ? (p[b][2] ?? 1) : 0) ? a : b];
+  };
+  const faltam = SC_PARTES.filter(([par]) => escolhe(par).some((i) => !visto(i))).map(([, n]) => n);
+  // pontos chutados fora da foto: a foto cortou o corpo
+  const usados = SC_PARTES.flatMap(([par]) => escolhe(par));
+  const fora = (i) => !p[i] || p[i][0] < w * 0.01 || p[i][0] > w * 0.99 || p[i][1] < h * 0.01 || p[i][1] > h * 0.99;
+  const pes = frontal ? [29, 30] : escolhe([29, 30]);
+  const pesFora = pes.some((i) => !p[i] || p[i][1] > h * 0.995 || p[i][1] < 0);
+  const ys = usados.filter((i) => p[i]).map((i) => p[i][1]);
+  const orelhaY = Math.min(...escolhe([7, 8]).map((i) => (p[i] ? p[i][1] : Infinity)));
+  const ombroY = Math.min(...escolhe([11, 12]).map((i) => (p[i] ? p[i][1] : Infinity)));
+  // topo da cabeça estimado acima da orelha
+  const topo = isFinite(orelhaY) && isFinite(ombroY) ? orelhaY - 0.75 * Math.max(0, ombroY - orelhaY) : null;
+  if (pesFora || escolhe([27, 28]).some(fora))
+    return 'Os pés não aparecem inteiros na foto. Afaste o celular ou deixe ele mais baixo, com um espaço abaixo dos pés.';
+  if ((topo != null && topo < h * 0.005) || escolhe([7, 8]).some(fora))
+    return 'A cabeça ficou cortada no alto da foto. Afaste o celular, deixando um espaço acima da cabeça.';
+  if (usados.some(fora))
+    return 'Parte do corpo ficou fora da foto, na lateral. Fique no meio da foto, de corpo inteiro.';
+  if (faltam.length)
+    return `Não deu para ver com segurança ${faltam.join(', ').replace(/, ([^,]*)$/, ' e $1')}. Use roupa justa, braços um pouco afastados do corpo e boa luz, e tire de novo.`;
+  const alto = Math.max(...ys) - (topo != null ? topo : Math.min(...ys));
+  if (alto < h * 0.4)
+    return 'Você ficou longe demais e o corpo ficou pequeno na foto. Chegue o celular mais perto, até o corpo ocupar mais da metade da altura da foto, sem cortar a cabeça nem os pés.';
+  return null;
+}
+
 /* ---------- câmera com temporizador e nível ---------- */
 const SC_IC_X =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
@@ -1354,7 +1402,7 @@ function scRelatorioHTML(x, o = {}) {
   const urls = o.urls || {};
   const fotos = (x.fotos || []).filter((q) => urls[q.path] || q.src);
   return `<article class="sc-rel" id="sc-rel">
-    <header class="sc-rel-cab"><img src="/app/icons/simbolo.svg" alt=""><div><span>Nexos · Scan corporal</span><h2>${esc(o.nome || '')}</h2><p>${fmtDia(x.criado_em || new Date().toISOString())}${dados ? ' · ' + dados : ''}</p></div></header>
+    <header class="sc-rel-cab"><img src="/app/icons/simbolo.svg" alt=""><div><span>Nexos · Scan corporal</span><h2>${esc(o.nome || '')}</h2><p>${fmtDia(x.criado_em || new Date().toISOString())}${dados ? ' · ' + dados : ''}</p>${x.qualidade && x.qualidade.conferido_em ? '<p class="sc-conf-selo">Pontos conferidos pelo treinador</p>' : ''}</div></header>
     <section class="sc-rel-hero"><div class="sc-nota-l">${scAnel(p.total, 128)}<span>${p.gordura != null || p.musculo != null ? 'Nota do scan' : 'Nota da postura'}</span>${dif != null ? `<em style="color:${dif >= 0 ? '#22c55e' : '#f59e0b'}">${dif >= 0 ? '+' : ''}${dif} desde ${fmtDia(ant.criado_em)}</em>` : ''}</div>
       <div class="sc-nota-r">${barra('Frente e costas', p.frontal)}${barra('De lado', p.lateral)}${barra('Simetria dos joelhos', p.simetria)}${barra('Gordura', p.gordura)}${barra('Músculo', p.musculo)}</div></section>
     ${comp}
@@ -1585,13 +1633,13 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno, nascAluno) {
       const det = await scDetectar(cv);
       // tempo mínimo da varredura, para o aluno ver a análise acontecendo
       if (!scSemAnim()) await scEspera(Math.max(0, 1100 - (Date.now() - t0)));
-      const vis = det ? (v === 'frente' || v === 'costas' ? scFrontal(det, v).vis : scLateral(det).vis) : 0;
+      const erro = scValidaFoto(det, v);
       const laser = document.getElementById('sc-an-laser');
       if (laser) laser.remove();
-      if (vis < 0.6) {
-        document.getElementById('sc-an-st').textContent = 'Não achei o corpo inteiro';
+      if (erro) {
+        document.getElementById('sc-an-st').textContent = 'Esta foto não serve para medir';
         document.getElementById('sc-an-res').innerHTML =
-          `<div class="card" style="margin-top:12px;border-color:rgba(214,120,0,.35)"><p class="small">O app precisa ver o corpo inteiro, da cabeça aos pés, com roupa justa e boa luz. Tire esta foto de novo.</p></div><div id="sc-re"></div>`;
+          `<div class="card" style="margin-top:12px;border-color:rgba(214,120,0,.35)"><p class="small">${esc(erro)}</p><p class="tiny dim" style="margin-top:6px">Com a foto incompleta o app teria de adivinhar onde fica o corpo, e a medida sairia errada.</p></div><div id="sc-re"></div>`;
         captura(i, document.getElementById('sc-re'));
         return;
       }
@@ -1675,10 +1723,19 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno, nascAluno) {
         const path = `${S.org.id}/${alunoId}/scan/${id}-${q.vista}.jpg`;
         const up = await sb.storage.from('nx-fotos').upload(path, await scBlob(q.cv), { contentType: 'image/jpeg' });
         if (up.error) throw up.error;
-        fotos.push({ vista: q.vista, path });
+        // a foto sem marcação fica guardada para o treinador conferir e corrigir os pontos depois
+        const orig = `${S.org.id}/${alunoId}/scan/${id}-${q.vista}-orig.jpg`;
+        const uo = await sb.storage
+          .from('nx-fotos')
+          .upload(orig, await scBlob(st.cv[q.vista]), { contentType: 'image/jpeg' });
+        fotos.push(uo.error ? { vista: q.vista, path } : { vista: q.vista, path, orig });
       }
-      const pontos = {};
-      SC_FOTOS.forEach((v) => (pontos[v] = (st.fotos[v].p || []).map((p) => p.map((n) => Math.round(n * 100) / 100))));
+      const pontos = {},
+        dims = {};
+      SC_FOTOS.forEach((v) => {
+        pontos[v] = (st.fotos[v].p || []).map((p) => p.map((n) => Math.round(n * 100) / 100));
+        dims[v] = [st.cv[v].width, st.cv[v].height];
+      });
       const { error } = await sb.from('nx_scan').insert({
         id,
         org_id: S.org.id,
@@ -1686,7 +1743,7 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno, nascAluno) {
         metricas: an.m,
         pontuacao: notas,
         fotos,
-        qualidade: { avisos: an.avisos, cam: an.cam, por: an.por, pontos },
+        qualidade: { avisos: an.avisos, cam: an.cam, por: an.por, pontos, dims },
       });
       if (error) throw error;
       if (!S.staff) notificar('scan_novo', id);
@@ -1740,6 +1797,7 @@ async function scTreinador(box, m, sub) {
   const alunoId = m.user_id;
   const base = `#/aluno/${alunoId}/scan`;
   if (sub === 'nova') return scNova(alunoId, base, m.nome, m.sexo, m.nascimento);
+  if (sub && sub.startsWith('conferir-')) return scConferir(box, m, sub.slice(9), base);
   const lista = await scListar(alunoId);
   if (!sub) {
     box.innerHTML = `<p class="small muted">Quatro fotos de corpo inteiro (frente, lados e costas): o app mede a postura, estima gordura, massa magra, cintura e quadril e dá uma nota de 0 a 100. O aluno faz em Mais › Scan corporal, ou você tira aqui.</p>
@@ -1754,7 +1812,14 @@ async function scTreinador(box, m, sub) {
   const escolhidos = x.plano ? new Set(x.plano.map((g) => g.chave)) : new Set(achados);
   const prox = x.proximo_em || new Date(Date.now() + 28 * 864e5).toISOString().slice(0, 10);
   const av = (x.qualidade && x.qualidade.avisos) || [];
+  const conf = x.qualidade && x.qualidade.conferido_em;
+  const podeConf = (x.fotos || []).length === 4 && x.fotos.every((f) => f.orig);
   box.innerHTML = `<a class="back" href="${base}">${I.back} Scan corporal</a>
+    ${
+      podeConf
+        ? `<a class="card tap sc-cf-cta${conf ? ' feito' : ''}" href="${base}/conferir-${x.id}" style="margin-top:10px"><span class="sc-cf-ic">${conf ? I.check : '✎'}</span><span class="grow"><b>${conf ? 'Pontos conferidos' : 'Confira os pontos antes de enviar'}</b><small>${conf ? `Em ${fmtDia(conf)} às ${fmtHora(conf)}. Toque para abrir de novo.` : 'Veja de perto onde o app marcou ombro, quadril, joelho e tornozelo e corrija o que estiver fora do lugar.'}</small></span><span class="ex-chev">${I.chev}</span></a>`
+        : '<p class="tiny dim" style="margin-top:10px">Este scan é anterior à conferência de pontos: a foto original não ficou guardada. Os próximos já podem ser conferidos.</p>'
+    }
     ${av.length ? `<div class="card" style="margin-top:10px;border-color:rgba(214,120,0,.35)">${av.map((a) => `<p class="small">${esc(a)}</p>`).join('')}</div>` : ''}
     ${scRelatorioHTML(x, { ant, comp, urls, nome: m.nome, extra: scAnaliseHTML(x) })}
     <p class="sec-lbl" style="margin-top:22px">Sua análise para ${esc(firstName(m.nome || 'o aluno'))}</p>
@@ -1957,3 +2022,483 @@ document.addEventListener(
   },
   true,
 );
+
+/* ---------- conferir os pontos (só a equipe) ----------
+   O treinador abre a foto original de cada vista, aproxima e arrasta o ponto que o app marcou errado. As medidas mudam
+   na hora. Ao salvar, as fotos marcadas são refeitas, as medidas e a nota são trocadas e o scan fica como conferido. */
+const SC_EDIT = {
+  frontal: [
+    [7, 'Orelha'],
+    [8, 'Orelha'],
+    [11, 'Ombro'],
+    [12, 'Ombro'],
+    [23, 'Quadril'],
+    [24, 'Quadril'],
+    [25, 'Joelho'],
+    [26, 'Joelho'],
+    [27, 'Tornozelo'],
+    [28, 'Tornozelo'],
+  ],
+  // de lado vale um ponto por articulação (o app usa o meio dos dois lados): mexer nele leva os dois juntos
+  lateral: [
+    [[7, 8], 'Orelha'],
+    [[11, 12], 'Ombro'],
+    [[23, 24], 'Quadril (trocânter)'],
+    [[25, 26], 'Joelho'],
+    [[27, 28], 'Tornozelo (maléolo)'],
+  ],
+};
+const SC_VISTA_CURTA = { frente: 'Frente', costas: 'Costas', esq: 'Lado esq.', dir: 'Lado dir.' };
+async function scConferir(box, m, scanId, base) {
+  box.innerHTML = '<div class="skel" style="height:320px;margin-top:20px"></div>';
+  const { data: x } = await sb.from('nx_scan').select('*').eq('id', scanId).maybeSingle();
+  if (!x) return (box.innerHTML = '<p class="muted">Scan não encontrado.</p>');
+  const q0 = x.qualidade || {};
+  const temOrig = (x.fotos || []).length === 4 && x.fotos.every((f) => f.orig) && q0.pontos;
+  if (!temOrig) {
+    box.innerHTML = `<a class="back" href="${base}/${x.id}">${I.back} Scan</a><h1 class="h1" style="margin-top:6px">Conferir os pontos</h1>
+      <div class="card" style="margin-top:12px"><p class="small">Este scan foi feito antes de o app guardar a foto original, sem as marcações. Sem ela não dá para mexer nos pontos.</p><p class="small" style="margin-top:8px">Para conferir, faça um scan novo. Os próximos já ficam prontos para isso.</p></div>`;
+    return;
+  }
+  // fotos originais (baixadas pelo app: assim o desenho na tela pode virar foto de novo)
+  const cvs = {};
+  try {
+    await Promise.all(
+      x.fotos.map(async (f) => {
+        const { data, error } = await sb.storage.from('nx-fotos').download(f.orig);
+        if (error || !data) throw error || new Error('sem foto');
+        cvs[f.vista] = await scImagem(data);
+      }),
+    );
+  } catch (e) {
+    console.error(e);
+    box.innerHTML = `<a class="back" href="${base}/${x.id}">${I.back} Scan</a><p class="muted" style="margin-top:12px">Não foi possível abrir as fotos. Verifique a internet e tente de novo.</p>`;
+    return;
+  }
+  const dims = q0.dims || {};
+  const orig = {},
+    ed = {};
+  SC_FOTOS.forEach((v) => {
+    const [w, h] = dims[v] || [cvs[v].width, cvs[v].height];
+    // a foto baixada pode ter outro tamanho que a da análise: os pontos acompanham
+    const kx = cvs[v].width / w,
+      ky = cvs[v].height / h;
+    orig[v] = {
+      p: (q0.pontos[v] || []).map((q) => [q[0] * kx, q[1] * ky, q[2]]),
+      w: cvs[v].width,
+      h: cvs[v].height,
+    };
+    ed[v] = { p: orig[v].p.map((q) => q.slice()), w: orig[v].w, h: orig[v].h };
+  });
+  const mudou = (v) => ed[v].p.some((q, i) => q[0] !== orig[v].p[i][0] || q[1] !== orig[v].p[i][1]);
+  let vista = 'frente';
+  const frontal = () => vista === 'frente' || vista === 'costas';
+  box.innerHTML = `<a class="back" href="${base}/${x.id}">${I.back} Scan</a>
+    <h1 class="h1" style="margin-top:6px">Conferir os pontos</h1>
+    <p class="small muted" style="margin-top:4px">Aproxime a foto e arraste o ponto que o app marcou fora do lugar. As medidas mudam na hora. Nada muda para ${esc(firstName(m.nome || 'o aluno'))} até você salvar.</p>
+    <div class="seg sc-cf-abas" id="sc-cf-abas">${SC_FOTOS.map((v) => `<button type="button" data-v="${v}">${SC_VISTA_CURTA[v]}<i></i></button>`).join('')}</div>
+    <div class="sc-cf-palco" id="sc-cf-palco"><canvas id="sc-cf-cv"></canvas>
+      <div class="sc-cf-bts"><button type="button" data-z="-1" aria-label="Afastar">−</button><button type="button" data-z="0" id="sc-cf-z">1x</button><button type="button" data-z="1" aria-label="Aproximar">+</button></div></div>
+    <p class="tiny dim" style="margin-top:6px">Pinça ou + para aproximar · arraste o ponto · arraste a foto aproximada para mover · toque duplo para 2,5x</p>
+    <div class="card" style="margin-top:12px" id="sc-cf-med"></div>
+    <div class="card sc-cf-guia" style="margin-top:12px" id="sc-cf-guia"></div>
+    <button class="link-btn small" id="sc-cf-desf" style="margin-top:10px">Desfazer as mudanças desta foto</button>
+    <button class="btn block" id="sc-cf-salvar" style="margin-top:14px">Salvar a conferência</button>
+    <p class="tiny dim" style="margin-top:6px">Ao salvar, as fotos marcadas, as medidas e a nota do scan são refeitas com os seus pontos, para você e para o aluno.</p>`;
+  const palco = document.getElementById('sc-cf-palco'),
+    cv = document.getElementById('sc-cf-cv'),
+    ctx = cv.getContext('2d');
+  // vista atual: escala s sobre a foto inteira, deslocamento (ox, oy) em px da tela
+  let s = 1,
+    ox = 0,
+    oy = 0,
+    sel = null,
+    arrastando = null;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const medida = () => {
+    const img = cvs[vista];
+    const W = palco.clientWidth;
+    const H = Math.min(window.innerHeight * 0.66, (W * img.height) / img.width);
+    return { W, H, base: Math.min(W / img.width, H / img.height) };
+  };
+  const pegaveis = () =>
+    frontal()
+      ? SC_EDIT.frontal.map(([i, n]) => ({ ids: [i], nome: n, q: ed[vista].p[i] }))
+      : SC_EDIT.lateral.map(([ids, n]) => {
+          const ps = ids.map((i) => ed[vista].p[i]).filter((q) => q && (q[2] == null || q[2] >= 0.3));
+          const q =
+            ps.length === 2 ? [(ps[0][0] + ps[1][0]) / 2, (ps[0][1] + ps[1][1]) / 2] : ps[0] || ed[vista].p[ids[0]];
+          return { ids, nome: n, q };
+        });
+  const telaDe = (q, M) => [
+    ox + (M.W - cvs[vista].width * M.base * s) / 2 + q[0] * M.base * s,
+    oy + (M.H - cvs[vista].height * M.base * s) / 2 + q[1] * M.base * s,
+  ];
+  const fotoDe = (sx, sy, M) => [
+    (sx - ox - (M.W - cvs[vista].width * M.base * s) / 2) / (M.base * s),
+    (sy - oy - (M.H - cvs[vista].height * M.base * s) / 2) / (M.base * s),
+  ];
+  const limita = () => {
+    const M = medida();
+    s = Math.min(8, Math.max(1, s));
+    const mx = Math.max(0, (cvs[vista].width * M.base * s - M.W) / 2),
+      my = Math.max(0, (cvs[vista].height * M.base * s - M.H) / 2);
+    ox = Math.min(mx, Math.max(-mx, ox));
+    oy = Math.min(my, Math.max(-my, oy));
+    document.getElementById('sc-cf-z').textContent = s > 1.05 ? `${s.toFixed(1).replace('.', ',')}x` : '1x';
+  };
+  const LIGA = [
+    [7, 11],
+    [8, 12],
+    [11, 12],
+    [11, 23],
+    [12, 24],
+    [23, 24],
+    [23, 25],
+    [24, 26],
+    [25, 27],
+    [26, 28],
+  ];
+  const desenha = () => {
+    const M = medida();
+    cv.width = Math.round(M.W * dpr);
+    cv.height = Math.round(M.H * dpr);
+    cv.style.width = M.W + 'px';
+    cv.style.height = M.H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#05070d';
+    ctx.fillRect(0, 0, M.W, M.H);
+    const [x0, y0] = telaDe([0, 0], M);
+    const img = cvs[vista];
+    ctx.drawImage(img, x0, y0, img.width * M.base * s, img.height * M.base * s);
+    const ps = pegaveis();
+    // linha de prumo (de lado, do tornozelo; de frente, do meio dos tornozelos)
+    const t = frontal() ? scMeio(ed[vista].p[27], ed[vista].p[28]) : ps[4].q;
+    if (t) {
+      const [tx] = telaDe(t, M);
+      ctx.strokeStyle = 'rgba(56,189,248,.7)';
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(tx, 0);
+      ctx.lineTo(tx, M.H);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,.85)';
+    ctx.lineWidth = 2;
+    if (frontal())
+      LIGA.forEach(([a, b]) => {
+        const A = ed[vista].p[a],
+          B = ed[vista].p[b];
+        if (!A || !B) return;
+        const [ax, ay] = telaDe(A, M),
+          [bx, by] = telaDe(B, M);
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+      });
+    else {
+      ctx.beginPath();
+      ps.forEach((o, k) => {
+        const [px, py] = telaDe(o.q, M);
+        k ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      });
+      ctx.stroke();
+    }
+    ps.forEach((o) => {
+      if (!o.q) return;
+      const [px, py] = telaDe(o.q, M);
+      const on = sel === o.ids.join(',');
+      ctx.beginPath();
+      ctx.arc(px, py, on ? 11 : 8, 0, Math.PI * 2);
+      ctx.fillStyle = on ? '#fbbf24' : 'rgba(30,59,255,.9)';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px - 4, py);
+      ctx.lineTo(px + 4, py);
+      ctx.moveTo(px, py - 4);
+      ctx.lineTo(px, py + 4);
+      ctx.stroke();
+    });
+    // lupa enquanto arrasta: o dedo cobre o ponto
+    if (arrastando && arrastando.q) {
+      const o = ps.find((z) => z.ids.join(',') === arrastando.k);
+      if (o && o.q) {
+        const R = 62,
+          Z = Math.max(3, s * 2) * M.base;
+        const [px, py] = telaDe(o.q, M);
+        const cx = px < M.W / 2 ? M.W - R - 10 : R + 10,
+          cy = R + 10;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.fillStyle = '#000';
+        ctx.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+        ctx.drawImage(img, cx - o.q[0] * Z, cy - o.q[1] * Z, img.width * Z, img.height * Z);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - R, cy);
+        ctx.lineTo(cx + R, cy);
+        ctx.moveTo(cx, cy - R);
+        ctx.lineTo(cx, cy + R);
+        ctx.stroke();
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(cx, cy, R, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+    }
+  };
+  const medidas = () => {
+    const an = scAnalisar(ed);
+    const mm = an.m;
+    const linha = (k, v) =>
+      `<div class="sc-cf-l"><span>${SC_REF[k].nome}</span><b class="sc-${v == null ? '' : scNivel(k, v)}">${v == null ? '–' : esc(scFmt(k, v))}</b></div>`;
+    const por = an.por[vista] || {};
+    const corpo = x.metricas && x.metricas.corpo;
+    const notas = scNotas({ ...mm, corpo });
+    document.getElementById('sc-cf-med').innerHTML =
+      `<span class="eyebrow">${frontal() ? 'De frente e de costas (juntas)' : 'Nesta foto de lado'}</span>
+      <div style="margin-top:6px">${(frontal()
+        ? ['ombros', 'pelve', 'cabecaLat', 'desvio', 'joelhoE', 'joelhoD']
+        : ['cabecaFrente', 'tronco', 'quadrilFrente', 'joelhoLado']
+      )
+        .filter((k) => SC_REF[k])
+        .map((k) => linha(k, frontal() ? mm[k] : por[k] != null ? Math.round(por[k] * 10) / 10 : null))
+        .join('')}</div>
+      <p class="small" style="margin-top:8px">Nota do scan: <b>${notas.total ?? '–'}</b>${x.pontuacao && x.pontuacao.total != null && notas.total !== x.pontuacao.total ? ` <span class="dim">(era ${x.pontuacao.total})</span>` : ''}</p>
+      ${an.avisos.length ? an.avisos.map((a) => `<p class="tiny dim" style="margin-top:4px">${esc(a)}</p>`).join('') : ''}`;
+    document.querySelectorAll('#sc-cf-abas button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.v === vista);
+      b.classList.toggle('mexeu', mudou(b.dataset.v));
+    });
+  };
+  const guia = () => {
+    document.getElementById('sc-cf-guia').innerHTML = frontal()
+      ? `<span class="eyebrow">Onde fica cada ponto</span><p class="small" style="margin-top:6px"><b>Ombro:</b> no acrômio, a ponta óssea no alto do ombro. <b>Quadril:</b> o app marca o centro da articulação do quadril, uns dois dedos abaixo da crista ilíaca e um pouco para dentro; a altura dos dois lados é o que conta. <b>Joelho:</b> no meio da patela (de frente) ou da dobra (de costas). <b>Tornozelo:</b> no meio dos dois maléolos.</p>`
+      : `<span class="eyebrow">Onde fica cada ponto</span><p class="small" style="margin-top:6px"><b>Orelha:</b> no trago. <b>Ombro:</b> no acrômio. <b>Quadril:</b> no trocânter maior, a saliência na lateral do quadril. <b>Joelho:</b> no meio da lateral, na linha da articulação. <b>Tornozelo:</b> no maléolo lateral.</p>`;
+  };
+  const tudo = () => {
+    limita();
+    desenha();
+  };
+  const trocaVista = (v) => {
+    vista = v;
+    s = 1;
+    ox = oy = 0;
+    sel = null;
+    tudo();
+    medidas();
+    guia();
+  };
+  document.getElementById('sc-cf-abas').onclick = (e) => {
+    const b = e.target.closest('[data-v]');
+    if (b) trocaVista(b.dataset.v);
+  };
+  const zoomEm = (ns, sx, sy) => {
+    const M = medida();
+    const k = Math.min(8, Math.max(1, ns)) / s;
+    const cx = sx - M.W / 2,
+      cy = sy - M.H / 2;
+    ox = cx - (cx - ox) * k;
+    oy = cy - (cy - oy) * k;
+    s *= k;
+    tudo();
+  };
+  palco.querySelectorAll('[data-z]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const M = medida();
+        const z = +b.dataset.z;
+        if (!z) {
+          s = 1;
+          ox = oy = 0;
+          tudo();
+        } else zoomEm(s * (z > 0 ? 1.6 : 1 / 1.6), M.W / 2, M.H / 2);
+      }),
+  );
+  const dedos = new Map();
+  let pinca = null,
+    pan = null,
+    ultimo = 0;
+  const local = (e) => {
+    const r = cv.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  cv.addEventListener('pointerdown', (e) => {
+    cv.setPointerCapture(e.pointerId);
+    const [sx, sy] = local(e);
+    dedos.set(e.pointerId, [sx, sy]);
+    if (dedos.size === 2) {
+      const [a, b] = [...dedos.values()];
+      pinca = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s };
+      arrastando = null;
+      pan = null;
+      desenha();
+      return;
+    }
+    const M = medida();
+    // ponto mais perto do dedo (até 26 px)
+    let melhor = null;
+    pegaveis().forEach((o) => {
+      if (!o.q) return;
+      const [px, py] = telaDe(o.q, M);
+      const d = Math.hypot(px - sx, py - sy);
+      if (d < 26 && (!melhor || d < melhor.d)) melhor = { d, o };
+    });
+    if (melhor) {
+      const [px, py] = telaDe(melhor.o.q, M);
+      arrastando = { k: melhor.o.ids.join(','), ids: melhor.o.ids, dx: px - sx, dy: py - sy, q: melhor.o.q };
+      sel = arrastando.k;
+      desenha();
+      return;
+    }
+    const agora = Date.now();
+    if (agora - ultimo < 300) {
+      zoomEm(s > 1.05 ? 1 : 2.5, sx, sy);
+      ultimo = 0;
+      return;
+    }
+    ultimo = agora;
+    pan = { x0: sx - ox, y0: sy - oy };
+  });
+  let rq = 0;
+  cv.addEventListener('pointermove', (e) => {
+    if (!dedos.has(e.pointerId)) return;
+    const [sx, sy] = local(e);
+    dedos.set(e.pointerId, [sx, sy]);
+    if (pinca && dedos.size === 2) {
+      const [a, b] = [...dedos.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinca.d > 0) zoomEm((pinca.s * d) / pinca.d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      return;
+    }
+    if (arrastando) {
+      const M = medida();
+      const [fx, fy] = fotoDe(sx + arrastando.dx, sy + arrastando.dy, M);
+      const nx = Math.min(ed[vista].w, Math.max(0, fx)),
+        ny = Math.min(ed[vista].h, Math.max(0, fy));
+      // conferido pelo treinador: o ponto passa a valer com toda a confiança
+      arrastando.ids.forEach((i) => (ed[vista].p[i] = [nx, ny, 1]));
+      arrastando.q = [nx, ny];
+      if (!rq)
+        rq = requestAnimationFrame(() => {
+          rq = 0;
+          desenha();
+          medidas();
+        });
+      return;
+    }
+    if (pan && s > 1) {
+      ox = sx - pan.x0;
+      oy = sy - pan.y0;
+      tudo();
+    }
+  });
+  const solta = (e) => {
+    dedos.delete(e.pointerId);
+    if (dedos.size < 2) pinca = null;
+    if (!dedos.size) {
+      const tinha = !!arrastando;
+      arrastando = null;
+      pan = null;
+      if (tinha) {
+        desenha();
+        medidas();
+      }
+    }
+  };
+  cv.addEventListener('pointerup', solta);
+  cv.addEventListener('pointercancel', solta);
+  cv.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      const [sx, sy] = local(e);
+      zoomEm(s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), sx, sy);
+    },
+    { passive: false },
+  );
+  const redim = () => document.body.contains(cv) && tudo();
+  window.addEventListener('resize', redim);
+  document.getElementById('sc-cf-desf').onclick = () => {
+    ed[vista].p = orig[vista].p.map((q) => q.slice());
+    tudo();
+    medidas();
+  };
+  document.getElementById('sc-cf-salvar').onclick = async (e) => {
+    const bt = e.currentTarget;
+    bt.disabled = true;
+    bt.textContent = 'Salvando…';
+    try {
+      const an = scAnalisar(ed);
+      const corpo = x.metricas && x.metricas.corpo;
+      if (corpo) an.m.corpo = corpo;
+      // avisos da composição continuam; os da postura são refeitos com os pontos conferidos
+      const avisos = [...an.avisos, ...(q0.avisos || []).filter((a) => /cintura|composi/i.test(a))];
+      const notas = scNotas(an.m);
+      const ts = Date.now();
+      const fotos = [];
+      for (const f of x.fotos) {
+        const marcada = scDesenha(cvs[f.vista], ed[f.vista], f.vista, an);
+        const path = `${x.org_id}/${x.aluno_id}/scan/${x.id}-${f.vista}-c${ts}.jpg`;
+        const up = await sb.storage.from('nx-fotos').upload(path, await scBlob(marcada), { contentType: 'image/jpeg' });
+        if (up.error) throw up.error;
+        fotos.push({ ...f, path });
+      }
+      const pontos = {},
+        nd = {};
+      SC_FOTOS.forEach((v) => {
+        pontos[v] = ed[v].p.map((q) => q.map((n) => Math.round(n * 100) / 100));
+        nd[v] = [ed[v].w, ed[v].h];
+      });
+      const agora = new Date().toISOString();
+      const { error } = await sb
+        .from('nx_scan')
+        .update({
+          metricas: an.m,
+          pontuacao: notas,
+          fotos,
+          qualidade: {
+            ...q0,
+            avisos,
+            cam: an.cam,
+            por: an.por,
+            pontos,
+            dims: nd,
+            pontos_app: q0.pontos_app || q0.pontos,
+            conferido_em: agora,
+            conferido_por: S.user.id,
+          },
+        })
+        .eq('id', x.id);
+      if (error) throw error;
+      // as fotos marcadas antigas saem do armazenamento (as originais ficam)
+      const velhas = x.fotos.map((f) => f.path).filter((pth) => !fotos.some((f) => f.path === pth));
+      if (velhas.length)
+        sb.storage
+          .from('nx-fotos')
+          .remove(velhas)
+          .catch(() => {});
+      window.removeEventListener('resize', redim);
+      toast('Conferência salva. Fotos, medidas e nota refeitas.');
+      location.hash = `${base}/${x.id}`;
+    } catch (err) {
+      console.error(err);
+      if (typeof reportarErro === 'function') reportarErro(err, 'conferir scan');
+      bt.disabled = false;
+      bt.textContent = 'Salvar a conferência';
+      toast('Não foi possível salvar. Verifique a internet e tente de novo.', true);
+    }
+  };
+  trocaVista('frente');
+}
