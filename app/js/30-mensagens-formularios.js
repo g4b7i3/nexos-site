@@ -499,7 +499,7 @@ async function viewFicha(token) {
   // termo de adesão só no trimestral, semestral e anual pagos no Pix
   const comTermo = !!info.plano && termoExigido(info.plano.periodo, info.plano.forma);
   if (info.respondido) {
-    $app.innerHTML = `<div class="ficha-top"><img src="${LOGO.s()}" alt=""></div><div class="card center" style="margin-top:24px;padding:26px 18px">${estIc(I.okc, 'ok')}<div class="h2" style="margin-top:6px">Ficha já enviada</div><p class="small muted" style="margin-top:6px">Recebemos suas respostas. O seu treinador vai falar com você pelo WhatsApp.</p></div>`;
+    $app.innerHTML = `<div class="ficha-top"><img src="${LOGO.s()}" alt=""></div><div class="card center" style="margin-top:24px;padding:26px 18px">${estIc(I.okc, 'ok')}<div class="h2" style="margin-top:6px">Ficha já enviada</div><p class="small muted" style="margin-top:6px">Recebemos suas respostas. Para ver os seus treinos, entre no aplicativo com o e-mail e a senha que você criou na ficha.</p><a class="btn" href="/app/#/" style="margin-top:16px">Entrar no aplicativo ${I.arrow || ''}</a><p class="tiny dim" style="margin-top:12px">Se o treinador ainda não aprovou a sua entrada, o aplicativo avisa e libera assim que ele aprovar.</p></div>`;
     return;
   }
   const chips = (name, ops, tipo = 'checkbox') =>
