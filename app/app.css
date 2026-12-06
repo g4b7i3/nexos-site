@@ -6228,3 +6228,16 @@ canvas.fz-img{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:c
 .sl-m b { font-size: 16px; white-space: nowrap; }
 .sl-hist { display: flex; justify-content: space-between; padding: 8px 10px; border-radius: 10px; color: inherit; }
 .sl-hist.on { background: color-mix(in srgb, var(--acc) 14%, transparent); }
+
+.sl-plw { margin-top: 10px; }
+.sl-pl canvas { display: block; width: 100%; max-height: 64vh; object-fit: contain; border-radius: 14px; background: #000; }
+.sl-pl-ctl { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.sl-pl-ctl input { flex: 1; accent-color: var(--acc); }
+.sl-pl-vel { border: 1px solid var(--line2); background: none; color: inherit; border-radius: 999px; padding: 4px 10px; font-weight: 700; font-size: 13px; }
+.sl-cs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.sl-c { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.sl-c small { display: block; font-size: 11.5px; color: var(--mute); }
+.sl-c b { display: block; font-size: 17px; margin-top: 2px; }
+.sl-c i { display: block; font-style: normal; font-size: 11px; color: var(--dim); margin-top: 1px; }
+.sl-selo { font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: var(--acc); color: var(--on-acc); }
+.sl-um { scroll-margin-top: 70px; }

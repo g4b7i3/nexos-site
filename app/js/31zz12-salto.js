@@ -151,16 +151,27 @@ function slMedir(fr, s, L, fps) {
         break;
       }
     }
+  r.iBaixo = baixo;
   if (ini != null && ini < baixo) {
     r.tMov = tDec - fr[ini].t;
-    if (r.tMov > 0.3 && r.tMov < 2) r.rsimod = h / r.tMov;
-    else delete r.tMov;
+    if (r.tMov > 0.3 && r.tMov < 2) {
+      r.iIni = ini;
+      r.rsimod = h / r.tMov;
+      // fases como nas plataformas de força: descida (excêntrica) e subida (concêntrica) até sair do chão
+      r.tExc = fr[baixo].t - fr[ini].t;
+      r.tCon = tDec - fr[baixo].t;
+      // tempo de voo ÷ tempo de contração (FT:CT), a medida de "mola" usada pela Hawkin e pela VALD
+      r.ftct = voo / r.tMov;
+    } else delete r.tMov;
   }
   if (esc && emPe != null && qd[baixo] != null) {
     const prof = (qd[baixo] - emPe) * esc,
       hpo = qd[s.dec] != null ? (qd[baixo] - qd[s.dec]) * esc : null;
     if (prof > 0.08 && prof < 0.8) r.prof = prof;
-    if (hpo > 0.15 && hpo < 0.7) r.hpo = hpo;
+    if (hpo > 0.15 && hpo < 0.7) {
+      r.hpo = hpo;
+      if (r.tCon) r.vCon = hpo / r.tCon;
+    }
   }
   // joelhos no pouso (só de lado): pousar com o joelho dobrado aumenta o tempo de voo e a altura
   const p1 = fr[s.pouso].p;
@@ -186,6 +197,10 @@ function slResumo(medidas, kg) {
     v: melhor.v,
     margem: melhor.margem,
     tMov: melhor.tMov ?? null,
+    tExc: melhor.tExc ?? null,
+    tCon: melhor.tCon ?? null,
+    ftct: melhor.ftct ?? null,
+    vCon: melhor.vCon ?? null,
     rsimod: melhor.rsimod ?? null,
     prof: melhor.prof ?? null,
     hpo: melhor.hpo ?? null,
@@ -374,7 +389,8 @@ async function slProcessar(alunoId, file, fator, peso) {
   const fr = [];
   const imgs = new Map();
   let fpsReal = null,
-    Wv = null;
+    Wv = null,
+    Hv = null;
   const parte = 5;
   for (let ini = 0; ini < dur - 0.05; ini += parte) {
     const fim = Math.min(dur, ini + parte);
@@ -389,10 +405,9 @@ async function slProcessar(alunoId, file, fator, peso) {
           cv.height = Math.round((H * 240) / W);
           ctx.drawImage(v, 0, 0, cv.width, cv.height);
           if (p) {
-            ctx.fillStyle = '#5fd0ff';
-            [23, 24, 25, 26, 27, 28, 29, 30, 31, 32].forEach(
-              (k) => p[k] && ctx.fillRect((p[k][0] * 240) / W - 2, (p[k][1] * cv.height) / H - 2, 4, 4),
-            );
+            const pts = new Map();
+            SL_K.forEach((k) => slVis(p, k) && pts.set(k, [p[k][0] / W, p[k][1] / H]));
+            slDesenharCorpo(ctx, pts, cv.width, cv.height, '#46d6ff');
           }
         } catch {}
       },
@@ -401,6 +416,7 @@ async function slProcessar(alunoId, file, fator, peso) {
     if (!r || !r.fr) continue;
     fpsReal = r.fps;
     Wv = r.W;
+    Hv = r.H;
     const off = ini / fator;
     r.fr.forEach((f) => fr.push({ t: +(f.t + off).toFixed(5), tv: f.tv, p: f.p }));
     try {
@@ -420,6 +436,8 @@ async function slProcessar(alunoId, file, fator, peso) {
     fr,
     imgs,
     W: Wv,
+    H: Hv,
+    clips: {},
     L: det.L,
     fps: fpsReal || 30,
     fator,
@@ -489,6 +507,8 @@ async function slConferir() {
           (s, k) => `<div class="card sl-salto${s.usar ? '' : ' off'}" data-k="${k}">
           <div class="row between"><b>Salto ${k + 1}${meds[k] ? ` · ${f1s(meds[k].cm)} cm` : ''}</b><label class="small"><input type="checkbox" data-usar="${k}" ${s.usar ? 'checked' : ''}> usar</label></div>
           ${meds[k] ? `<p class="tiny dim">tempo de voo ${f1s(meds[k].voo * 1000, 0)} ms · margem ±${f1s(meds[k].margem)} cm${meds[k].joelhoPouso && meds[k].joelhoPouso < 150 ? ' · <b style="color:var(--warn)">pousou com o joelho dobrado</b>' : ''}</p>` : ''}
+          <div class="sl-plw" data-pl="${k}"><p class="tiny dim">Montando o vídeo do salto…</p></div>
+          <p class="tiny dim" style="margin-top:10px">Confira a decolagem e o pouso de perto</p>
           <div class="sl-par"><figure><canvas width="260" height="260" data-cv="dec-${k}"></canvas><figcaption>Decolagem<span class="sl-nav"><button class="icon-btn sm" data-q="dec" data-k="${k}" data-d="-1" aria-label="Quadro anterior">‹</button><button class="icon-btn sm" data-q="dec" data-k="${k}" data-d="1" aria-label="Próximo quadro">›</button></span></figcaption></figure>
           <figure><canvas width="260" height="260" data-cv="pouso-${k}"></canvas><figcaption>Pouso<span class="sl-nav"><button class="icon-btn sm" data-q="pouso" data-k="${k}" data-d="-1" aria-label="Quadro anterior">‹</button><button class="icon-btn sm" data-q="pouso" data-k="${k}" data-d="1" aria-label="Próximo quadro">›</button></span></figcaption></figure></div>
         </div>`,
@@ -501,6 +521,21 @@ async function slConferir() {
       desenhar($app.querySelector(`[data-cv="dec-${k}"]`), s.dec, s.chao);
       desenhar($app.querySelector(`[data-cv="pouso-${k}"]`), s.pouso, s.chao);
     }
+    // vídeo de cada salto com o esqueleto; o filme é montado uma vez e as fases seguem os ajustes
+    (async () => {
+      for (const [k, s] of st.saltos.entries()) {
+        if (!st.clips[k]) st.clips[k] = await slClipe(st, s, meds[k] || slMedir(st.fr, s, st.L, st.fps));
+        const el = $app.querySelector(`[data-pl="${k}"]`);
+        if (!el) return;
+        const m = meds[k] || slMedir(st.fr, s, st.L, st.fps);
+        slTocador(el, st.clips[k], {
+          faseDe: (i) => slFaseDe(i, s, m),
+          tDec: st.fr[s.dec].t,
+          voo: m.voo,
+          cm: m.cm,
+        });
+      }
+    })();
     $app.querySelectorAll('[data-q]').forEach(
       (b) =>
         (b.onclick = () => {
@@ -560,12 +595,34 @@ async function slSalvar(meds, res) {
       } catch {}
     }
     const r = (x, n = 3) => (x == null ? null : Math.round(x * 10 ** n) / 10 ** n);
+    let clip = null;
+    try {
+      const cl = st.clips[k] || (await slClipe(st, s, m));
+      const b = await new Promise((ok) => cl.img.toBlob(ok, 'image/jpeg', 0.72));
+      const path = `${S.org.id}/${st.alunoId}/salto/${id}-${k}-filme.jpg`;
+      const up = b ? await sb.storage.from('nx-fotos').upload(path, b, { contentType: 'image/jpeg' }) : { error: 1 };
+      if (!up.error)
+        clip = {
+          path,
+          fw: cl.fw,
+          fh: cl.fh,
+          cols: cl.cols,
+          fr: cl.fr.map((q) => ({ t: r(q.t, 4), f: slFaseDe(q.i, s, m), pts: q.pts })),
+        };
+    } catch (e) {
+      console.warn('filme do salto', e);
+    }
     saltos.push({
       cm: r(m.cm, 1),
       voo: r(m.voo, 4),
       v: r(m.v, 3),
       margem: r(m.margem, 1),
       tMov: r(m.tMov),
+      tExc: r(m.tExc),
+      tCon: r(m.tCon),
+      ftct: r(m.ftct),
+      vCon: r(m.vCon),
+      clip,
       rsimod: r(m.rsimod),
       prof: r(m.prof),
       hpo: r(m.hpo),
@@ -640,7 +697,18 @@ async function slResultado(id) {
     <div class="card sl-hero"><div class="sl-num">${f1s(Number(x.melhor_cm))}<small>cm</small></div><p class="small">melhor salto · margem ±${f1s(m.margem)} cm</p>
       ${mud ? `<p class="small" style="margin-top:6px">${mud.d >= 0 ? '+' : ''}${f1s(mud.d)} cm (${mud.pct >= 0 ? '+' : ''}${f1s(mud.pct, 0)}%) desde ${fmtDia(ant.criado_em)}. ${mud.real ? (mud.d > 0 ? 'Melhora real, maior que a variação normal do teste.' : 'Queda real, maior que a variação normal do teste.') : 'Dentro da variação normal do teste.'}</p>` : ''}
       <div class="sl-barras">${x.saltos.map((s, k) => `<button type="button" class="sl-b${s.cm === Number(x.melhor_cm) ? ' sl-top' : ''}" data-s="${k}" style="--hf:${((s.cm || 0) / maxH).toFixed(3)}"><i></i><span>${f1s(s.cm)}</span><small>${k + 1}º</small></button>`).join('')}</div>
-      <p class="tiny dim">Toque numa barra para ver a decolagem e o pouso daquele salto.</p></div>
+      <p class="tiny dim">Toque numa barra para ver o vídeo e os números daquele salto.</p></div>
+    <div class="stack" style="margin-top:12px">${x.saltos
+      .map(
+        (
+          sj,
+          k,
+        ) => `<div class="card sl-um" id="sl-um-${k}"><div class="row between"><b>Salto ${k + 1} · ${f1s(sj.cm)} cm</b>${sj.cm === Number(x.melhor_cm) ? '<span class="sl-selo">melhor</span>' : ''}</div>
+        ${sj.clip ? `<div class="sl-plw" data-pl="${k}"><p class="tiny dim">Carregando o vídeo…</p></div>` : ''}
+        ${slNumerosHTML(sj, Number(x.peso_kg))}
+        ${sj.fotos && (sj.fotos.dec || sj.fotos.pouso) ? `<button class="link-btn small" data-fotos="${k}" style="margin-top:6px">Fotos da decolagem e do pouso</button>` : ''}</div>`,
+      )
+      .join('')}</div>
     <div class="card" style="margin-top:12px"><span class="eyebrow">Salto</span>
       ${linha('Melhor salto', f1s(Number(x.melhor_cm)) + ' cm')}
       ${linha('Média dos saltos', f1s(Number(x.media_cm)) + ' cm')}
@@ -648,8 +716,12 @@ async function slResultado(id) {
       ${linha('Velocidade de decolagem', f1s(m.v, 2) + ' m/s')}
       ${m.cv != null ? linha('Consistência', f1s(m.cv, 1) + '%', 'quanto os saltos variaram entre si; abaixo de 5% é bom') : ''}
       ${m.prof ? linha('Profundidade do contramovimento', f1s(m.prof * 100, 0) + ' cm', 'quanto o quadril desceu antes de saltar') : ''}
-      ${m.tMov ? linha('Tempo até decolar', f1s(m.tMov * 1000, 0) + ' ms', 'do início da descida até sair do chão') : ''}
-      ${m.rsimod ? linha('RSI modificado', f1s(m.rsimod, 2), 'altura ÷ tempo até decolar: quanto mais alto e mais rápido, maior') : ''}
+      ${m.tExc ? linha('Descida (fase excêntrica)', f1s(m.tExc * 1000, 0) + ' ms', 'do começo da descida ao ponto mais baixo') : ''}
+      ${m.tCon ? linha('Impulsão (fase concêntrica)', f1s(m.tCon * 1000, 0) + ' ms', 'do ponto mais baixo até sair do chão') : ''}
+      ${m.tMov ? linha('Tempo até decolar', f1s(m.tMov * 1000, 0) + ' ms', 'descida e impulsão somadas (tempo de contração)') : ''}
+      ${m.rsimod ? linha('RSI modificado', f1s(m.rsimod, 2), 'altura ÷ tempo até decolar; quanto mais alto e mais rápido, maior') : ''}
+      ${m.ftct ? linha('Voo ÷ contração (FT:CT)', f1s(m.ftct, 2), 'tempo no ar ÷ tempo até decolar; mostra o aproveitamento da mola das pernas') : ''}
+      ${m.vCon ? linha('Velocidade média da impulsão', f1s(m.vCon, 2) + ' m/s', 'pelo vídeo, distância de impulsão ÷ tempo') : ''}
     </div>
     ${
       x.peso_kg
@@ -676,9 +748,35 @@ async function slResultado(id) {
             .join('')}</div></div>`
         : ''
     }
-    <p class="tiny dim" style="margin-top:12px">Altura pelo tempo de voo (g·t²/8), o método dos apps validados contra plataforma de força. A margem vem da câmera: errar um quadro na decolagem ou no pouso muda a altura nesse valor.</p>
+    <p class="tiny dim" style="margin-top:12px">Altura pelo tempo de voo (g·t²/8), o método dos apps validados contra plataforma de força. A margem vem da câmera, porque errar um quadro na decolagem ou no pouso muda a altura nesse valor.</p>
     ${S.staff ? '<button class="link-btn small" id="sl-apagar" style="margin-top:10px;color:var(--err)">Apagar este teste</button>' : ''}`;
-  $app.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => slVerSalto(x, Number(b.dataset.s))));
+  $app.querySelectorAll('[data-s]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const c = document.getElementById('sl-um-' + b.dataset.s);
+        if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }),
+  );
+  $app.querySelectorAll('[data-fotos]').forEach((b) => (b.onclick = () => slVerSalto(x, Number(b.dataset.fotos))));
+  // vídeos com o esqueleto
+  for (const [k, sj] of x.saltos.entries()) {
+    if (!sj.clip) continue;
+    (async () => {
+      const el = $app.querySelector(`[data-pl="${k}"]`);
+      try {
+        const { data } = await sb.storage.from('nx-fotos').createSignedUrl(sj.clip.path, 3600);
+        const img = await new Promise((ok, err) => {
+          const im = new Image();
+          im.onload = () => ok(im);
+          im.onerror = err;
+          im.src = data.signedUrl;
+        });
+        if (el && el.isConnected) slTocador(el, { ...sj.clip, img }, { voo: sj.voo, cm: sj.cm });
+      } catch {
+        if (el) el.innerHTML = '<p class="tiny dim">Não foi possível carregar o vídeo deste salto.</p>';
+      }
+    })();
+  }
   const ap = document.getElementById('sl-apagar');
   if (ap)
     ap.onclick = async () => {
@@ -702,4 +800,264 @@ async function slVerSalto(x, k) {
         .querySelectorAll('[data-z]')
         .forEach((im) => (im.onclick = () => fotoZoom({ src: im.dataset.z, legenda: im.alt }))),
   );
+}
+
+/* Vídeo do salto com o esqueleto por cima, como nos apps de análise: cada quadro guardado com os pontos do corpo,
+   a fase do movimento (parado, descida, impulsão, voo, pouso), o tempo no ar e a altura subindo ao vivo. */
+const SL_K = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
+const SL_OSSOS = [
+  [11, 12],
+  [11, 23],
+  [12, 24],
+  [23, 24],
+  [11, 13],
+  [13, 15],
+  [12, 14],
+  [14, 16],
+  [23, 25],
+  [25, 27],
+  [24, 26],
+  [26, 28],
+  [27, 29],
+  [29, 31],
+  [27, 31],
+  [28, 30],
+  [30, 32],
+  [28, 32],
+];
+const SL_FASES = [
+  ['Parado', '#9fb0d0'],
+  ['Descida', '#ffb347'],
+  ['Impulsão', '#46d6ff'],
+  ['No ar', '#3ddc97'],
+  ['Pouso', '#ff8a8a'],
+];
+function slFaseDe(i, s, m) {
+  if (i >= s.pouso) return 4;
+  if (i >= s.dec) return 3;
+  if (m && m.iBaixo != null && i >= m.iBaixo && m.iIni != null) return 2;
+  if (m && m.iIni != null && i >= m.iIni) return 1;
+  return 0;
+}
+function slDesenharCorpo(ctx, pts, w, h, cor) {
+  // pts: Map índice -> [x, y] de 0 a 1
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(2, w / 110);
+  ctx.strokeStyle = 'rgba(255,255,255,.92)';
+  ctx.shadowColor = 'rgba(0,0,0,.55)';
+  ctx.shadowBlur = 4;
+  ctx.beginPath();
+  SL_OSSOS.forEach(([a, b]) => {
+    const pa = pts.get(a),
+      pb = pts.get(b);
+    if (!pa || !pb) return;
+    ctx.moveTo(pa[0] * w, pa[1] * h);
+    ctx.lineTo(pb[0] * w, pb[1] * h);
+  });
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  pts.forEach((q, k) => {
+    if (k === 0) return;
+    ctx.fillStyle = [23, 24, 25, 26, 27, 28].includes(k) ? cor : '#fff';
+    ctx.beginPath();
+    ctx.arc(q[0] * w, q[1] * h, Math.max(2.5, w / 85), 0, 7);
+    ctx.fill();
+  });
+}
+// monta o filme do salto: uma imagem só (os quadros lado a lado) e a lista de pontos de cada quadro
+async function slClipe(st, s, m) {
+  const fr = st.fr;
+  const ehT = (i) => fr[i] && fr[i].t;
+  const t0 = (m && m.iIni != null ? ehT(m.iIni) : ehT(s.dec) - 1) - 0.35,
+    t1 = ehT(s.pouso) + 0.55;
+  let a = s.dec,
+    b = s.pouso;
+  while (a > 0 && fr[a - 1].t >= t0) a--;
+  while (b < fr.length - 1 && fr[b + 1].t <= t1) b++;
+  const passo = Math.max(1, Math.ceil((b - a + 1) / 80));
+  const idx = new Set();
+  for (let i = a; i <= b; i += passo) idx.add(i);
+  [s.dec, s.dec - 1, s.pouso, s.pouso - 1, m && m.iIni, m && m.iBaixo].forEach(
+    (i) => i != null && i >= a && i <= b && idx.add(i),
+  );
+  const lista = [...idx].sort((x, y) => x - y);
+  const fw = 300,
+    fh = Math.round((fw * (st.H || 1920)) / (st.W || 1080)),
+    cols = 8;
+  const cv = document.createElement('canvas');
+  cv.width = fw * cols;
+  cv.height = fh * Math.ceil(lista.length / cols);
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#111';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  for (const [n, i] of lista.entries()) {
+    try {
+      const bl = await st.imgs.get(+fr[i].tv.toFixed(4));
+      if (!bl) continue;
+      const bm = await createImageBitmap(bl);
+      ctx.drawImage(bm, (n % cols) * fw, Math.floor(n / cols) * fh, fw, fh);
+      bm.close && bm.close();
+    } catch {}
+  }
+  const W = st.W || 1,
+    H = st.H || 1;
+  return {
+    img: cv,
+    fw,
+    fh,
+    cols,
+    fr: lista.map((i) => {
+      const p = fr[i].p;
+      const pts = [];
+      SL_K.forEach((k) => {
+        if (slVis(p, k)) pts.push(k, +(p[k][0] / W).toFixed(4), +(p[k][1] / H).toFixed(4));
+      });
+      return { i, t: fr[i].t, pts };
+    }),
+  };
+}
+/* tocador: cl = {img, fw, fh, cols, fr:[{t, f, pts}]}; fase de cada quadro em f (salvo) ou pela função faseDe(i) */
+function slTocador(el, cl, info) {
+  el.innerHTML = `<div class="sl-pl"><canvas></canvas><div class="sl-pl-ctl"><button type="button" class="icon-btn sm" data-a="play" aria-label="Tocar ou pausar">❚❚</button><input type="range" min="0" max="${cl.fr.length - 1}" value="0" aria-label="Quadro"><button type="button" class="sl-pl-vel" data-a="vel">0,25x</button></div></div>`;
+  const cv = el.querySelector('canvas'),
+    ctx = cv.getContext('2d'),
+    rg = el.querySelector('input'),
+    bp = el.querySelector('[data-a="play"]'),
+    bv = el.querySelector('[data-a="vel"]');
+  const esc = 2;
+  cv.width = cl.fw * esc;
+  cv.height = cl.fh * esc;
+  const fase = (q) => (q.f != null ? q.f : info.faseDe ? info.faseDe(q.i) : 0);
+  const kDec = cl.fr.findIndex((q) => fase(q) >= 3);
+  const tDec = info.tDec != null ? info.tDec : kDec >= 0 ? cl.fr[kDec].t : null;
+  const quadrilY = (q) => {
+    const m = new Map();
+    for (let j = 0; j < q.pts.length; j += 3) m.set(q.pts[j], [q.pts[j + 1], q.pts[j + 2]]);
+    const h = [23, 24].filter((k) => m.has(k)).map((k) => m.get(k)[1]);
+    return { m, qy: h.length ? h.reduce((s, x) => s + x, 0) / h.length : null };
+  };
+  const yDec = kDec >= 0 ? quadrilY(cl.fr[kDec]).qy : null;
+  let k = 0,
+    tocando = true,
+    vel = 0.25,
+    ultimo = performance.now(),
+    tempo = cl.fr[0].t,
+    espera = 0;
+  const W = cv.width,
+    H = cv.height;
+  const desenhar = () => {
+    const q = cl.fr[k];
+    ctx.drawImage(cl.img, (k % cl.cols) * cl.fw, Math.floor(k / cl.cols) * cl.fh, cl.fw, cl.fh, 0, 0, W, H);
+    const f = fase(q);
+    const [nome, cor] = SL_FASES[f];
+    const { m, qy } = quadrilY(q);
+    // régua da altura: linha do quadril na decolagem e o quadril agora
+    if (f >= 3 && yDec != null && qy != null) {
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = 'rgba(61,220,151,.9)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, yDec * H);
+      ctx.lineTo(W, yDec * H);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    slDesenharCorpo(ctx, m, W, H, cor);
+    // etiquetas
+    const fs = Math.round(W / 17);
+    ctx.font = `800 ${fs}px Manrope, system-ui, sans-serif`;
+    const pill = (txt, x, y, bg, fg, dir) => {
+      const tw = ctx.measureText(txt).width + fs * 1.1;
+      const x0 = dir === 'd' ? x - tw : x;
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.roundRect(x0, y, tw, fs * 1.7, fs * 0.85);
+      ctx.fill();
+      ctx.fillStyle = fg;
+      ctx.fillText(txt, x0 + fs * 0.55, y + fs * 1.2);
+    };
+    pill(nome, fs * 0.6, fs * 0.6, cor, '#04122b');
+    if (f >= 3 && tDec != null) {
+      const dt = Math.max(0, f === 4 ? info.voo : q.t - tDec);
+      pill(`${(dt * 1000).toFixed(0)} ms`, W - fs * 0.6, fs * 0.6, 'rgba(4,18,43,.82)', '#fff', 'd');
+      // altura do centro de massa pela física do voo (a mesma conta do resultado)
+      const v0 = (SL_G * info.voo) / 2;
+      const z = f === 4 ? info.cm : Math.max(0, (v0 * dt - (SL_G * dt * dt) / 2) * 100);
+      ctx.font = `800 ${Math.round(fs * 2.1)}px Manrope, system-ui, sans-serif`;
+      const txt = `${z.toFixed(1).replace('.', ',')} cm`;
+      const tw = ctx.measureText(txt).width;
+      ctx.fillStyle = 'rgba(4,18,43,.82)';
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - tw / 2 - fs * 0.7, H - fs * 4.4, tw + fs * 1.4, fs * 3, fs);
+      ctx.fill();
+      ctx.fillStyle = f === 4 ? '#3ddc97' : '#fff';
+      ctx.fillText(txt, W / 2 - tw / 2, H - fs * 2.2);
+    }
+    rg.value = k;
+  };
+  const passo = (agora) => {
+    if (!el.isConnected) return;
+    const dt = Math.min(0.1, (agora - ultimo) / 1000);
+    ultimo = agora;
+    if (tocando) {
+      if (espera > 0) espera -= dt;
+      else {
+        tempo += dt * vel;
+        while (k < cl.fr.length - 1 && cl.fr[k + 1].t <= tempo) k++;
+        if (k >= cl.fr.length - 1) {
+          k = 0;
+          tempo = cl.fr[0].t;
+          espera = 0.8;
+        }
+        desenhar();
+      }
+    }
+    requestAnimationFrame(passo);
+  };
+  bp.onclick = () => {
+    tocando = !tocando;
+    bp.textContent = tocando ? '❚❚' : '▶';
+    tempo = cl.fr[k].t;
+  };
+  const vels = [0.1, 0.25, 1];
+  bv.onclick = () => {
+    vel = vels[(vels.indexOf(vel) + 1) % vels.length];
+    bv.textContent = String(vel).replace('.', ',') + 'x';
+  };
+  rg.oninput = () => {
+    tocando = false;
+    bp.textContent = '▶';
+    k = Number(rg.value);
+    tempo = cl.fr[k].t;
+    desenhar();
+  };
+  const ir = (n) => {
+    tocando = false;
+    bp.textContent = '▶';
+    k = n;
+    tempo = cl.fr[k].t;
+    desenhar();
+  };
+  desenhar();
+  requestAnimationFrame(passo);
+  return { ir, kDec };
+}
+// os números de um salto, no padrão dos sistemas profissionais
+function slNumerosHTML(m, kg) {
+  const c = (t, v, d) => (v ? `<div class="sl-c"><small>${t}</small><b>${v}</b>${d ? `<i>${d}</i>` : ''}</div>` : '');
+  const say = kg > 0 && m.cm ? slSayers(m.cm, kg) : null;
+  return `<div class="sl-cs">
+    ${c('Altura', f1s(m.cm) + ' cm', 'pelo tempo de voo')}
+    ${c('Tempo de voo', f1s(m.voo * 1000, 0) + ' ms')}
+    ${c('Velocidade de decolagem', f1s(m.v, 2) + ' m/s')}
+    ${m.tExc ? c('Descida', f1s(m.tExc * 1000, 0) + ' ms', 'fase excêntrica') : ''}
+    ${m.tCon ? c('Impulsão', f1s(m.tCon * 1000, 0) + ' ms', 'fase concêntrica') : ''}
+    ${m.tMov ? c('Tempo até decolar', f1s(m.tMov * 1000, 0) + ' ms', 'tempo de contração') : ''}
+    ${m.rsimod ? c('RSI modificado', f1s(m.rsimod, 2), 'altura ÷ tempo até decolar') : ''}
+    ${m.ftct ? c('Voo ÷ contração', f1s(m.ftct, 2), 'FT:CT') : ''}
+    ${m.prof ? c('Profundidade', f1s(m.prof * 100, 0) + ' cm', 'quanto o quadril desceu') : ''}
+    ${m.vCon ? c('Velocidade da impulsão', f1s(m.vCon, 2) + ' m/s', 'média da subida') : ''}
+    ${say ? c('Potência pico', f1s(say, 0) + ' W', f1s(say / kg, 1) + ' W/kg · Sayers') : ''}
+    ${m.joelhoPouso ? c('Joelho no pouso', f1s(m.joelhoPouso, 0) + '°', m.joelhoPouso < 150 ? 'dobrado, a altura sai maior' : 'pernas esticadas') : ''}
+  </div>`;
 }

@@ -83,6 +83,10 @@ for (const fps of [30, 60, 120, 240]) {
     ok(m.tMov && perto(m.tMov, 0.8, 0.06), `tempo até decolar ≈ 0,8 s (${fps}): ${m.tMov}`);
     ok(m.hpo && perto(m.hpo, 0.4, 0.05), `distância de impulsão ≈ 0,40 m (${fps}): ${m.hpo}`);
     ok(m.prof && perto(m.prof, 0.35, 0.05), `profundidade ≈ 0,35 m (${fps}): ${m.prof}`);
+    ok(m.tExc && perto(m.tExc, 0.5, 0.06), `descida ≈ 0,5 s (${fps}): ${m.tExc}`);
+    ok(m.tCon && perto(m.tCon, 0.3, 0.03), `subida ≈ 0,3 s (${fps}): ${m.tCon}`);
+    ok(m.ftct && perto(m.ftct, 0.5 / 0.8, 0.07), `FT:CT ≈ 0,63 (${fps}): ${m.ftct}`);
+    ok(m.vCon && perto(m.vCon, 0.4 / 0.3, 0.2), `velocidade média da subida ≈ 1,33 m/s (${fps}): ${m.vCon}`);
   }
 }
 // com ruído do detector (desvio de 1,5 px): erro de no máximo 2 quadros
