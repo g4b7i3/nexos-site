@@ -659,10 +659,6 @@ const SC_ED_LATERAL = [
   [[27, 28], 'Tornozelo (maléolo)'],
 ];
 const SC_VISTA_CURTA = { frente: 'Frente', costas: 'Costas', esq: 'Lado esq.', dir: 'Lado dir.' };
-const SC_GUIA_FRONTAL =
-  '<span class="eyebrow">Onde fica cada ponto</span><p class="small" style="margin-top:6px"><b>Ombro:</b> no acrômio, a ponta óssea no alto do ombro. <b>Quadril:</b> o app marca o centro da articulação do quadril, uns dois dedos abaixo da crista ilíaca e um pouco para dentro; o que conta é a altura dos dois lados. <b>Joelho:</b> no meio da patela (de frente) ou da dobra (de costas). <b>Tornozelo:</b> no meio dos maléolos.</p>';
-const SC_GUIA_LATERAL =
-  '<span class="eyebrow">Onde fica cada ponto</span><p class="small" style="margin-top:6px"><b>Orelha:</b> no trago. <b>Ombro:</b> no acrômio. <b>Quadril:</b> no trocânter maior, a saliência na lateral do quadril. <b>Joelho:</b> no meio da lateral, na linha da articulação. <b>Tornozelo:</b> no maléolo lateral.</p>';
 // pontos guardados (na escala da foto da análise) passados para a escala da foto baixada
 function scPontosDe(x, v, cv) {
   const q0 = x.qualidade || {};
@@ -727,7 +723,10 @@ async function scConferir(box, m, scanId, base) {
                 [meio(p, 25, 26), meio(p, 27, 28)],
               ],
         prumo: (p) => meio(p, 27, 28),
-        guia: frontal ? SC_GUIA_FRONTAL : SC_GUIA_LATERAL,
+        guia: anatCardHTML(
+          [v === 'frente' ? 'scanFrente' : v === 'costas' ? 'scanCostas' : 'scanLado'],
+          v === 'dir' ? 'D' : 'E',
+        ),
       };
     }),
     medidas: (ed, v) => {
@@ -868,11 +867,6 @@ function mvPegaveis(teste, ladoMedido) {
     [[S.c], 'Calcanhar'],
   ];
 }
-const MV_GUIA = {
-  frontal:
-    '<span class="eyebrow">Onde fica cada ponto</span><p class="small" style="margin-top:6px"><b>Quadril:</b> centro da articulação, um pouco abaixo e para dentro da crista ilíaca. <b>Joelho:</b> no meio da patela. <b>Tornozelo:</b> no meio dos maléolos. O ângulo do joelho visto de frente só vale com a coxa aparecendo inteira: se a coxa estiver apontada para a câmera, o app não mede.</p>',
-  lado: '<span class="eyebrow">Onde fica cada ponto</span><p class="small" style="margin-top:6px"><b>Ombro:</b> no acrômio. <b>Quadril:</b> no trocânter maior. <b>Joelho:</b> no meio da lateral, na linha da articulação. <b>Tornozelo:</b> no maléolo lateral. <b>Calcanhar:</b> no ponto mais de trás do calcanhar. <b>Punho:</b> no meio do punho.</p>',
-};
 async function mvConferir(box, m, movId, base) {
   box.innerHTML = '<div class="skel" style="height:320px;margin-top:20px"></div>';
   const { data: x0 } = await sb.from('nx_movimento').select('*').eq('id', movId).maybeSingle();
@@ -921,7 +915,13 @@ async function mvConferir(box, m, movId, base) {
         pegaveis: pegs.map(([ids, nome]) => ({ ids, nome })),
         linhas: liga,
         prumo: null,
-        guia: frontal ? MV_GUIA.frontal : MV_GUIA.lado,
+        guia: frontal
+          ? anatCardHTML(
+              ['mvFrente'],
+              lado,
+              'O ângulo do joelho visto de frente só vale com a coxa aparecendo inteira. Se a coxa estiver apontada para a câmera, o app não mede.',
+            )
+          : anatCardHTML(['mvLado'], lado),
       },
     ],
     medidas: (ed) => {

@@ -1822,6 +1822,7 @@ async function scTreinador(box, m, sub) {
         : '<p class="tiny dim" style="margin-top:10px">Este scan é anterior à conferência de pontos: a foto original não ficou guardada. Os próximos já podem ser conferidos.</p>'
     }
     ${av.length ? `<div class="card" style="margin-top:10px;border-color:rgba(214,120,0,.35)">${av.map((a) => `<p class="small">${esc(a)}</p>`).join('')}</div>` : ''}
+    ${anatSecaoHTML(['scanFrente', 'scanCostas', 'scanLado'], 'E')}
     ${scRelatorioHTML(x, { ant, comp, urls, nome: m.nome, extra: scAnaliseHTML(x) })}
     <p class="sec-lbl" style="margin-top:22px">Sua análise para ${esc(firstName(m.nome || 'o aluno'))}</p>
     <div class="card" style="margin-top:8px"><span class="eyebrow">Plano de exercícios</span>

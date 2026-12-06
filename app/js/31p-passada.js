@@ -3873,7 +3873,8 @@ async function psTreinador(box, m, sub) {
     const outras = lista.filter((y) => y.vista === x.vista && y.id !== x.id);
     const urls = await psUrls([x]);
     const reabrir = () => psTreinador(box, m, sub);
-    box.innerHTML = `<a class="back" href="${base}">${I.back} Todas as análises</a>${psDetalheHTML(x, urls, ant, true, false, outras)}`;
+    const ladoCam = (x.extra && x.extra.conferir && x.extra.conferir.an && x.extra.conferir.an.lado) || 'E';
+    box.innerHTML = `<a class="back" href="${base}">${I.back} Todas as análises</a>${anatSecaoHTML([x.vista === 'lado' ? 'psLado' : 'psTras'], ladoCam)}${psDetalheHTML(x, urls, ant, true, false, outras)}`;
     psLigarQuadros(box);
     psRegistrarZoom(x, urls);
     cr3Ligar(box, x);

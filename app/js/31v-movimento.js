@@ -948,6 +948,10 @@ async function mvTreinador(box, m, sub) {
       const c = q.conferido_em;
       return `<a class="card tap sc-cf-cta${c ? ' feito' : ''}" href="${base}/conferir-${x.id}" style="margin-top:10px"><span class="sc-cf-ic">${c ? I.check : '✎'}</span><span class="grow"><b>${c ? 'Pontos conferidos' : 'Confira os pontos antes de enviar'}</b><small>${c ? `Em ${fmtDia(c)} às ${fmtHora(c)}. Toque para abrir de novo.` : 'Veja de perto onde o app marcou quadril, joelho e tornozelo e corrija o que estiver fora do lugar.'}</small></span><span class="ex-chev">${I.chev}</span></a>`;
     })()}
+    ${anatSecaoHTML(
+      [['agach_frente', 'salto', 'unipodal'].includes(x.teste) ? 'mvFrente' : 'mvLado'],
+      (x.qualidade && x.qualidade.lado_medido) || x.lado || 'E',
+    )}
     ${mvQuadrosHTML(x, urls)}${mvMedidasHTML(x, outro)}
     <div class="card" style="margin-top:14px"><span class="eyebrow">O que você viu</span>
       <textarea class="textarea" id="mv-com" rows="6" style="margin-top:8px" placeholder="O que o aluno deve saber e o que vai mudar no treino.">${esc(x.comentario || sug)}</textarea>
