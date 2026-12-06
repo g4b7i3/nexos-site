@@ -26,7 +26,6 @@ async function contarNaoVistos() {
 async function staffAlunos() {
   loading();
   const st0 = S.cache.atl || (S.cache.atl = { off: 0, q: '', f: 'ativos', modo: 'corrida' });
-  if (!st0.modo) st0.modo = 'corrida';
   const ini = inicioSemana();
   ini.setDate(ini.getDate() + st0.off * 7);
   const dias = Array.from({ length: 7 }, (_, i) => {
@@ -142,6 +141,13 @@ async function staffAlunos() {
   const sel = S.cache.atlSel || (S.cache.atlSel = new Set());
   if (error) throw error;
   const membros = (membrosT || []).filter(ehMeuAluno); // cada treinador vê só os próprios alunos
+  // quantos alunos ativos do treinador em cada modalidade; a aba que abre primeiro é a que tem mais alunos dele
+  const forcaComigo = (m) => (m.treinador_forca_id ? m.treinador_forca_id === S.user.id : ehMeuResponsavel(m));
+  const nMod = {
+    corrida: membros.filter((m) => m.ativo && faz('corrida', m) && ehMinhaCorrida(m)).length,
+    forca: membros.filter((m) => m.ativo && faz('musculacao', m) && forcaComigo(m)).length,
+  };
+  if (!st0.modo) st0.modo = nMod.forca > nMod.corrida ? 'forca' : 'corrida';
   dockStaff();
   const ultAtiv = {};
   sess.forEach((x) => {
@@ -238,7 +244,7 @@ async function staffAlunos() {
       <div class="row" style="gap:6px"><button class="icon-btn sm" id="sem-a" aria-label="Semana anterior">${I.back}</button><button class="btn ghost sm" id="sem-h">${st0.off === 0 ? 'Esta semana' : st0.off === -1 ? 'Semana passada' : st0.off === 1 ? 'Próxima semana' : `${rot(de)} a ${rot(ate)}`}</button><button class="icon-btn sm" id="sem-p" aria-label="Próxima semana" style="transform:scaleX(-1)">${I.back}</button></div>
 
     </div>
-    <div class="subtabs mod-tabs" id="modo" style="margin-top:12px"><button type="button" data-m="corrida" class="${st0.modo === 'corrida' ? 'on' : ''}">${I.run} Corrida</button><button type="button" data-m="forca" class="${st0.modo === 'forca' ? 'on' : ''}">${I.lib} Força</button></div>
+    <div class="subtabs mod-tabs" id="modo" style="margin-top:12px"><button type="button" data-m="corrida" class="${st0.modo === 'corrida' ? 'on' : ''}">${I.run} Corrida (${nMod.corrida})</button><button type="button" data-m="forca" class="${st0.modo === 'forca' ? 'on' : ''}">${I.lib} Força (${nMod.forca})</button></div>
     <div class="search" style="margin-top:12px">${I.search}<input class="input" id="q" placeholder="Buscar atleta" value="${esc(st0.q)}"></div>
     <div class="sit-tiles" id="sit-tiles"></div>
     <div class="chips" id="filtros">${[
