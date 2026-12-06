@@ -2,6 +2,17 @@
    Parte 10 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 
+// exercício com barra livre (supino, agachamento, terra, remada...): a barra da academia pode ser pesada demais
+// para quem está começando. Barra fixa (de pendurar) não entra.
+const BARRA_AVISO =
+  'A barra olímpica pesa cerca de 20 kg sem anilhas. Se a barra disponível for pesada demais para você, use uma barra mais leve ou mais fina. Fazer o movimento bem feito vem antes da carga.';
+function ehBarraLivre(ex) {
+  const nome = String((ex && ex.nome) || ''),
+    eq = String((ex && ex.equipamento) || '');
+  if (/fixa/i.test(nome) || /^barra\b/i.test(nome)) return false;
+  return /^barra( w)?$/i.test(eq.trim()) || /\bbarra\b/i.test(nome);
+}
+
 /* ---------- Evolução > Atividades: feed de tudo o que o aluno fez (relógio, celular e força no app) ---------- */
 const ATV_FILTROS = [
   ['todas', 'Todas'],
@@ -869,6 +880,7 @@ async function viewExecucao(treinoId, preview) {
             ${x.tec && TECNICAS[x.tec] ? `<p class="ex-tec"><b>${TECNICAS[x.tec][0]}</b> ${TECNICAS[x.tec][1]}</p>` : ''}
             ${x.cad ? `<p class="tiny dim" style="margin-top:4px">Cadência ${esc(x.cad)}: segundos descendo, parado e subindo.</p>` : ''}
             ${it.observacao ? `<p class="ex-obs">${esc(it.observacao)}</p>` : ''}
+            ${ehBarraLivre(ex) ? `<p class="ex-obs ex-barra">${BARRA_AVISO}</p>` : ''}
             ${cargaHTML(it)}
             <div class="ex-more">${exDetalhe(ex)}</div>
             <button type="button" class="link-btn ex-how" data-how>Como fazer</button>
