@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261206092202';
+const NX_BUILD = 'v20261206154713';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -290,6 +290,8 @@ if (document.querySelector('base')) {
     else location.hash = h;
   });
 }
+// endereço do app do aluno (links que vão para alunos não podem sair com /treinador/)
+const appURL = () => location.origin + '/app/';
 const loginURL = () => {
   try {
     return new URL('.', document.baseURI).href;

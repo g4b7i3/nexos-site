@@ -578,7 +578,7 @@ async function enviarEmailNexos(body, btn) {
   }
 }
 function mostrarCredenciais(d, existente, aluno = true, tipo = 'acesso') {
-  const url = loginURL();
+  const url = aluno ? appURL() : location.origin + '/treinador/';
   const msg = existente
     ? `Olá, ${firstName(d.nome)}! Seu acesso ao app da Nexos foi liberado. Entre em ${url} com o e-mail ${d.email} e a senha que você já usa.`
     : `Olá, ${firstName(d.nome)}! Seu acesso ao app da Nexos está pronto\n\nAcesse: ${url}\nE-mail: ${d.email}\nSenha: ${d.senha}\n\nDepois de entrar, você pode trocar a senha no seu perfil.`;

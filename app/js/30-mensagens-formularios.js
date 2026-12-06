@@ -230,7 +230,7 @@ const FICHA_HIST = [
 ];
 const FICHA_TERMO =
   'Declaro que conheço os riscos próprios da prática de corrida, musculação e outros exercícios físicos, em treinos e em provas, como lesões musculares, articulares e ósseas, mal-estar, desidratação, problemas cardíacos, quedas e acidentes e, em casos extremos, morte súbita, e que pratico a atividade por livre escolha, assumindo esses riscos. Declaro que estou apto para a atividade física, que as informações desta ficha são verdadeiras e completas e que vou informar à Nexos Performance e Saúde qualquer mudança na minha saúde, apresentando atestado médico sempre que for recomendado ou solicitado. A Nexos, seus sócios e treinadores não se responsabilizam por lesões, doenças, acidentes ou morte decorrentes dos riscos próprios da atividade, de condições de saúde não informadas, do descumprimento das orientações, de treinos sem a supervisão presencial da Nexos, de provas organizadas por terceiros ou de qualquer outro fato fora do seu controle. Autorizo a Nexos a usar estes dados, inclusive os de saúde, somente para montar e acompanhar o meu treino, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).';
-const fichaLink = (tk) => loginURL() + '#/ficha/' + tk;
+const fichaLink = (tk) => appURL() + '#/ficha/' + tk;
 const telWa = (t) => {
   const d = String(t || '').replace(/\D/g, '');
   return d ? (d.length <= 11 ? '55' + d : d) : '';
@@ -817,7 +817,7 @@ async function viewFicha(token) {
       };
       const irLogin = (email, txt) =>
         tela(
-          `${estIc(I.caixa)}<div class="h3" style="margin-top:6px">Ficha enviada, ${esc(firstName(d.nome))}!</div><p class="small muted" style="margin:8px 0 14px">${txt}</p><a class="btn block" href="${esc(loginURL())}">Entrar no app</a><p class="tiny dim" style="margin-top:10px">Login: <b>${esc(email)}</b></p>`,
+          `${estIc(I.caixa)}<div class="h3" style="margin-top:6px">Ficha enviada, ${esc(firstName(d.nome))}!</div><p class="small muted" style="margin:8px 0 14px">${txt}</p><a class="btn block" href="${esc(appURL())}">Entrar no app</a><p class="tiny dim" style="margin-top:10px">Login: <b>${esc(email)}</b></p>`,
         );
       // cria a conta com a senha que o aluno escolheu e já entra no app (fica aguardando a aprovação do treinador)
       const criar = async () => {
