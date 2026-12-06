@@ -53,6 +53,15 @@ const ehParceria = (pl, valor) =>
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, ''),
   );
+// planos cadastrados até a entrada dos valores 2027 (06/12/2026): aparecem no financeiro como "plano antigo 2026".
+// Só o que o treinador vê; o nome gravado do plano e o texto das cobranças não mudam. Parceria não leva a marca.
+const PLANOS_2027_DESDE = Date.parse('2026-12-06T19:00:00-03:00');
+const planoAntigo2026 = (pl) =>
+  !!pl &&
+  !ehParceria(pl, pl.valor) &&
+  (Date.parse(pl.criado_em) || 0) > 0 &&
+  Date.parse(pl.criado_em) < PLANOS_2027_DESDE;
+const planoRotulo = (pl) => (pl ? pl.nome + (planoAntigo2026(pl) ? ' · plano antigo 2026' : '') : '');
 function statusCob(c) {
   if (c.forma === 'parceria') return { k: 'paga', l: 'Parceria', cls: 'ok' };
   if (c.status === 'paga') return { k: 'paga', l: 'Paga', cls: 'ok' };
@@ -453,7 +462,7 @@ async function staffFinanceiro() {
   const planoDaCob = (c) => {
     const id = c.plano_id || ((nome[c.aluno_id] || {}).financeiro || {}).plano_id;
     const pl = id && base.planos.find((p) => p.id === id);
-    return pl ? pl.nome : '';
+    return pl ? planoRotulo(pl) : '';
   };
   // o plano numa linha própria, acima do vencimento (os nomes dos planos são longos)
   const subCob = (c, txt) => {
@@ -627,7 +636,7 @@ function planoEmLote(semPlano, base) {
     `<div class="h2">Alunos sem plano</div><p class="small muted" style="margin:6px 0 10px">Marque os alunos, escolha o plano e salve. Para ajustar um aluno só, use a seta.</p>
     <div class="row between" style="margin-bottom:6px"><button type="button" class="btn ghost sm" id="lt-todos">Marcar todos</button><span class="small muted" id="lt-n">0 marcados</span></div>
     <div class="stack" id="lt-l">${semPlano.map((a) => `<div class="list-item lt-it" data-al="${a.user_id}"><label class="lt-chk"><input type="checkbox" value="${a.user_id}"><div class="av">${esc(initials(a.nome))}</div><b class="grow">${esc(a.nome)}</b></label><a class="icon-btn sm" href="#/aluno/${a.user_id}/dados" aria-label="Abrir dados de ${esc(a.nome)}">${I.chev}</a></div>`).join('')}</div>
-    <form id="lt-f" class="lt-form"><label class="field"><span>Plano</span><select class="input" name="plano" required><option value="">Escolha o plano</option>${ativos.map((p) => `<option value="${p.id}">${esc(p.nome)} · ${brl(p.valor)}</option>`).join('')}</select></label>
+    <form id="lt-f" class="lt-form"><label class="field"><span>Plano</span><select class="input" name="plano" required><option value="">Escolha o plano</option>${ativos.map((p) => `<option value="${p.id}">${esc(planoRotulo(p))} · ${brl(p.valor)}</option>`).join('')}</select></label>
       <div class="grid2"><label class="field"><span>Vence dia</span><input class="input" name="dia" data-mask="num" data-max="2" inputmode="numeric" value="10"></label><label class="field"><span>Início</span><input class="input" type="month" name="inicio" value="${esc(compDe())}"></label></div>
       <button class="btn block" id="lt-ok" disabled>Aplicar plano</button></form>`,
     (r) => bindLote(r, semPlano, base),
@@ -779,7 +788,7 @@ function ajustesFinanceiro(base) {
       ? base.planos
           .map(
             (p) =>
-              `<div class="list-item" data-pl="${p.id}"><div class="grow"><b>${esc(p.nome)}</b><div class="small muted">${brl(p.valor)} · ${(CICLOS.find((c) => c[0] === p.meses) || [, 'Mensal'])[1]}${p.ativo ? '' : ' · inativo'}</div></div>${I.chev}</div>`,
+              `<div class="list-item" data-pl="${p.id}"><div class="grow"><b>${esc(p.nome)}</b>${planoAntigo2026(p) ? '<span class="tag" style="margin-left:6px">plano antigo 2026</span>' : ''}<div class="small muted">${brl(p.valor)} · ${(CICLOS.find((c) => c[0] === p.meses) || [, 'Mensal'])[1]}${p.ativo ? '' : ' · inativo'}</div></div>${I.chev}</div>`,
           )
           .join('')
       : '<p class="small muted">Nenhum plano ainda.</p>';
@@ -1003,7 +1012,7 @@ async function planoDoAlunoHTML(m) {
             .filter((p) => p.ativo || p.id === fz.plano_id)
             .map(
               (p) =>
-                `<option value="${p.id}" ${fz.plano_id === p.id ? 'selected' : ''}>${esc(p.nome)} · ${brl(p.valor)}</option>`,
+                `<option value="${p.id}" ${fz.plano_id === p.id ? 'selected' : ''}>${esc(planoRotulo(p))} · ${brl(p.valor)}</option>`,
             )
             .join('')}</select></label>
       <div class="grid3"><label class="field"><span>Valor</span><input class="input" name="valor" data-mask="dec" data-int="5" inputmode="decimal" value="${fz.valor != null && fz.valor !== '' ? String(fz.valor).replace('.', ',') : ''}" placeholder="do plano"></label><label class="field"><span>Vence dia</span><input class="input" name="dia" data-mask="num" data-max="2" inputmode="numeric" value="${esc(fz.dia || 10)}"></label><label class="field"><span>Início</span><input class="input" type="month" name="inicio" value="${esc(fz.inicio || compDe())}"></label></div>
