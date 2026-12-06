@@ -162,7 +162,8 @@ async function viewCorpo3dRegiao(reg, lado, sel) {
     );
   let cena;
   try {
-    cena = await c3dCena(vp, reg, lado, dorK && C3D_DOR_ATRAS.includes(dorK));
+    // dor: estruturas em azul, igual ao cartão de dor do treino
+    cena = await c3dCena(vp, reg, lado, dorK && C3D_DOR_ATRAS.includes(dorK), dorK ? { cor: '#2f7bff' } : {});
   } catch (e) {
     console.error(e);
     vp.querySelector('#c3d-carga').innerHTML =
@@ -318,8 +319,8 @@ async function viewCorpo3dRegiao(reg, lado, sel) {
     const alvo = C3D_DOR[sel.slice(4)][1];
     cena.condicao(alvo);
     const conds = R.cond.filter((c) => c.alvo.some((n) => alvo.includes(n)));
-    painel.innerHTML = `<div class="card"><p class="eyebrow" style="color:var(--err)">Região da dor marcada</p><h3 class="c3d-tit">${alvo.map((n) => esc(c3dNome(n))).join(', ')}</h3>
-      <p class="small" style="margin-top:6px">As estruturas em vermelho ficam na região marcada no check-in. Isso não diz qual delas está doendo.${conds.length ? ' As condições abaixo são as mais comuns nessa região em quem corre.' : ''}</p></div>
+    painel.innerHTML = `<div class="card"><p class="eyebrow" style="color:#2f7bff">Região da dor marcada</p><h3 class="c3d-tit">${alvo.map((n) => esc(c3dNome(n))).join(', ')}</h3>
+      <p class="small" style="margin-top:6px">As estruturas em azul ficam na região onde a dor foi marcada. Isso não diz qual delas está doendo.${conds.length ? ' As condições abaixo são as mais comuns nessa região em quem corre.' : ''}</p></div>
       ${conds.length ? `<div class="stack" style="margin-top:10px">${conds.map((x) => `<button type="button" class="list-item" data-cond="${x.id}"><div class="grow"><b>${x.t}</b></div>${I.chev}</button>`).join('')}</div>` : ''}`;
     painel.querySelectorAll('[data-cond]').forEach(
       (b) =>
@@ -335,7 +336,8 @@ async function viewCorpo3dRegiao(reg, lado, sel) {
 }
 
 /* ---------- cena 3D ---------- */
-async function c3dCena(vp, reg, lado, atras = false) {
+// opc.cor: cor das estruturas da dor (vermelho por padrão; no treino com dor, azul)
+async function c3dCena(vp, reg, lado, atras = false, opc = {}) {
   const tem = (() => {
     try {
       const c = document.createElement('canvas');
@@ -348,7 +350,7 @@ async function c3dCena(vp, reg, lado, atras = false) {
   const [{ THREE, GLTFLoader, OrbitControls, MeshoptDecoder }, buf] = await Promise.all([c3dLib(), c3dModelo(reg)]);
   const cs = getComputedStyle(document.documentElement);
   const acc = new THREE.Color((cs.getPropertyValue('--acc') || '#46d6ff').trim() || '#46d6ff');
-  const vermelho = new THREE.Color('#e5484d');
+  const vermelho = new THREE.Color(opc.cor || '#e5484d');
   const W = () => vp.clientWidth,
     H = () => vp.clientHeight;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
