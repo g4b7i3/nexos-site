@@ -13,9 +13,9 @@ const corta = (s, a, b) => {
 const api = new Function(
   corta(ps, '/* passada:puro:inicio', '/* passada:puro:fim */') +
     corta(mv, '/* movimento:puro:inicio', '/* movimento:puro:fim */') +
-    ';return {mvFppa, mvKasr, mvFundos, mvNivel, mvAnalisar, mvMedirQuadro, mvCoxaVisivel, PS_P};',
+    ';return {mvFppa, mvKasr, mvFundos, mvNivel, mvAnalisar, mvMedirQuadro, mvCoxaVisivel, PS_P, mvTendencia, MV_REPS, mvResumoCorpo};',
 )();
-const { mvFppa, mvKasr, mvFundos, mvNivel, mvAnalisar, mvMedirQuadro, mvCoxaVisivel, PS_P } = api;
+const { mvFppa, mvKasr, mvFundos, mvNivel, mvAnalisar, mvMedirQuadro, mvCoxaVisivel, PS_P, mvTendencia, MV_REPS, mvResumoCorpo } = api;
 const erros = [];
 const ok = (c, m) => c || erros.push(m);
 const perto = (a, b, t = 1) => a != null && Math.abs(a - b) <= t;
@@ -103,27 +103,51 @@ ok(
 );
 ok(anA.m.valgoE != null && anA.m.valgoE < 0, 'joelhos abertos medidos acima do fundo: ' + anA.m.valgoE);
 ok(/coxa fica de frente/.test(anA.aviso || ''), 'aviso de que mediu acima do fundo');
-// agachamento em uma perna com as pernas trocadas pelo app: a perna levantada (dobrada a 90°) vem com o nome da de apoio
-const uni = (prof) => {
+// step down (chave "unipodal"): perna de apoio parada em cima do step de 15 cm; a outra desce até o chão.
+// O app troca os nomes: a perna de apoio de verdade vem como "D" e a que desce como "E"
+const step = (prof) => {
   const p = vazio();
   const yq = 300 + prof * 60;
   p[PS_P.quadrilE] = [380, yq, 1];
   p[PS_P.quadrilD] = [320, yq, 1];
-  // apoio de verdade: a perna com o pé no chão (vem com o nome "D")
   p[PS_P.joelhoD] = [315 + prof * 8, 450, 1];
-  p[PS_P.tornD] = [320, 600, 1];
-  // perna levantada (vem com o nome "E"): joelho à frente, pé no alto
-  p[PS_P.joelhoE] = [392, 420, 1];
-  p[PS_P.tornE] = [470, 470, 1];
+  p[PS_P.tornD] = [320, 600, 1]; // em cima do step, parado
+  p[PS_P.joelhoE] = [392, 450 + prof * 40, 1];
+  p[PS_P.tornE] = [400, 600 + prof * 90, 1]; // desce até o chão a cada repetição
   p[PS_P.ombroE] = [385, yq - 200, 1];
   p[PS_P.ombroD] = [315, yq - 200, 1];
   return { p };
 };
+const onda = (i, per) => Math.max(0, Math.sin((i / per) * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5);
 const frU = [];
-for (let i = 0; i < 120; i++) frU.push(uni(Math.max(0, Math.sin((i / 40) * Math.PI * 2 - Math.PI / 2) * 0.5 + 0.5)));
+for (let i = 0; i < 200; i++) frU.push(step(onda(i, 40)));
 const anU = mvAnalisar('unipodal', frU, 30, 'E');
-ok(anU.ladoMedido === 'D', 'perna de apoio achada pelo pé no chão: ' + anU.ladoMedido);
-ok(anU.m.valgo != null && Math.abs(anU.m.valgo) < 20, 'joelho da perna de apoio, não o da levantada: ' + anU.m.valgo);
+ok(anU.ladoMedido === 'D', 'step down: perna de apoio é a do pé parado no step: ' + anU.ladoMedido);
+ok(anU.m.valgo != null && Math.abs(anU.m.valgo) < 20, 'joelho da perna de apoio, não o da que desce: ' + anU.m.valgo);
+ok(anU.reps === 5 && !anU.aviso, 'step down com 5 repetições, sem aviso: ' + anU.reps + ' ' + anU.aviso);
+ok(anU.m.serie && anU.m.serie.valgo && anU.m.serie.valgo.length === 5, 'guarda o joelho de cada uma das 5 repetições');
+// menos de 5 repetições: avisa que o protocolo pede 5
+const frU3 = [];
+for (let i = 0; i < 120; i++) frU3.push(step(onda(i, 40)));
+const anU3 = mvAnalisar('unipodal', frU3, 30, 'E');
+ok(anU3.reps === 3 && /no mínimo 5/.test(anU3.aviso || ''), 'aviso com 3 repetições: ' + anU3.aviso);
+ok(MV_REPS === 5, 'protocolo de 5 repetições');
+// salto: 5 saltos, cada um com 2 aterrissagens (queda do caixote e volta do salto) = 5 repetições, não 10
+const frS = [];
+for (let s = 0; s < 5; s++) {
+  for (let i = 0; i < 30; i++) frS.push(agach(0.05)); // em cima do caixote
+  for (let i = 0; i < 30; i++) frS.push(agach(i < 15 ? onda(i, 30) * 0.5 : onda(i - 15, 30) * 0.4)); // 2 aterrissagens em 1 s
+  for (let i = 0; i < 45; i++) frS.push(agach(0.05)); // volta para o caixote
+}
+const anS = mvAnalisar('salto', frS, 30, null);
+ok(anS.reps === 5, 'salto: 5 saltos contados como 5: ' + anS.reps);
+// tendência das repetições
+ok(mvTendencia('valgo', [5, 6, 8, 11, 12]).k === 'piora', 'joelho entrando mais no fim = piora');
+ok(mvTendencia('valgo', [12, 11, 8, 6, 5]).k === 'melhora', 'joelho entrando menos no fim = melhora');
+ok(mvTendencia('valgo', [6, 7, 6, 7, 6]).k === 'constante', 'joelho estável = constante');
+ok(mvTendencia('valgo', [4, 14, 5, 13, 6]).k === 'varia', 'joelho indo e voltando = varia');
+ok(mvTendencia('canela', [40, 39, 37, 35, 34]).k === 'piora', 'canela (maior é melhor) caindo = piora');
+ok(mvTendencia('valgo', [5, 6]) === null, 'com menos de 3 repetições não lê tendência');
 // tornozelo: perna de trás ajoelhada vem com o nome da da frente
 const torn = () => {
   const p = boneco(35).p;
@@ -144,6 +168,21 @@ const mq = mvMedirQuadro('tornozelo', boneco(30), 'E', { canela: 99 });
 ok(perto(mq.canela, 30, 0.5), 'quadro conferido refaz a canela: ' + mq.canela);
 const mq2 = mvMedirQuadro('agach_frente', agach(0.3), null, {});
 ok(mq2.valgoE != null && mq2.kasr != null && mq2.desvio != null, 'quadro conferido refaz joelhos, abertura e desvio');
+// resultado final: junta os testes, separa qualidades e limitações, acha diferença entre as pernas e o que falta
+const res = mvResumoCorpo([
+  { teste: 'tornozelo', lado: 'E', metricas: { canela: 41 } },
+  { teste: 'tornozelo', lado: 'D', metricas: { canela: 31 } },
+  { teste: 'tornozelo', lado: 'D', metricas: { canela: 45 } }, // mais antigo: não conta
+  { teste: 'unipodal', lado: 'E', metricas: { valgo: 4, pelve: 2, troncoLat: 3, serie: { valgo: [3, 4, 6, 9, 11] } } },
+  { teste: 'agach_frente', lado: null, metricas: { valgoE: 3, valgoD: 17, kasr: 0.9, desvio: 4 } },
+]);
+ok(res.feitos === 4 && res.faltam.length === 4, 'feitos 4 de 8: ' + res.feitos + ' / faltam ' + res.faltam.length);
+ok(res.qualidades.some((q) => q.k === 'canela' && q.lado === 'E'), 'tornozelo esquerdo é qualidade');
+ok(res.limitacoes.some((q) => q.k === 'canela' && q.lado === 'D' && q.v === 31), 'tornozelo direito (o mais recente, 31°) é limitação');
+ok(res.limitacoes.some((q) => q.k === 'valgoD' && /no agachamento/.test(q.txt)), 'joelho direito para dentro no agachamento');
+ok(res.diferencas.some((d) => d.k === 'canela' && d.dif === 10 && d.pior === 'D'), 'diferença de 10° no tornozelo, pior na direita');
+ok(res.cansaco.some((c) => c.k === 'valgo'), 'joelho do step down piora com o cansaço');
+ok(mvResumoCorpo([]).feitos === 0, 'sem testes, sem resultado');
 if (erros.length) {
   console.error('Avaliação do movimento: ' + erros.length + ' conta(s) errada(s):\n - ' + erros.join('\n - '));
   process.exit(1);

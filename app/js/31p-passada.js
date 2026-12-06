@@ -1253,11 +1253,12 @@ const psBuscar = (v, t) =>
   });
 // passa o vídeo quadro a quadro e guarda os pontos do corpo (em pixels do vídeo)
 // fator: vídeo em câmera lenta salvo para tocar devagar (4 = gravado a 120 e tocando a 30). t = tempo real, tv = tempo no vídeo
-async function psProcessar(v, ini, fim, prog, fator = 1) {
+// fpsMax: teto de quadros por segundo da análise (os testes de movimento usam 30: 5 repetições cabem sem cortar)
+async function psProcessar(v, ini, fim, prog, fator = 1, fpsMax = 120) {
   const motor = await psMotor();
   const fpsV = await psFpsVideo(v);
   // vídeo de 120 quadros tocando em tempo real: usa até 120 por segundo, num trecho mais curto
-  const fpsUso = fator > 1 ? Math.min(60, fpsV) : Math.min(120, fpsV);
+  const fpsUso = Math.min(fpsMax, fator > 1 ? Math.min(60, fpsV) : Math.min(120, fpsV));
   if (fator === 1 && fpsUso > 60) fim = Math.min(fim, ini + 5);
   const fps = fpsUso * fator;
   const passo = 1 / fpsUso;

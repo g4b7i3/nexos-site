@@ -1,21 +1,40 @@
 /* Nexos App · Avaliação do movimento por vídeo (arquivo 31v-movimento)
-   Testes de movimento filmados com o celular: agachamento com bastão (de frente e de lado), agachamento em uma perna,
-   salto e aterrissagem e mobilidade do tornozelo. Usa o mesmo motor da análise biomecânica da corrida (MediaPipe Pose,
+   Testes de movimento filmados com o celular, no protocolo da Nexos (5 repetições em cada): mobilidade de tornozelo
+   com o pé a 12 cm da parede, agachamento com bastão acima da cabeça (de frente e dos dois lados), step down num step de
+   15 cm e salto com aterrissagem. Usa o mesmo motor da análise biomecânica da corrida (MediaPipe Pose,
    no próprio aparelho; o vídeo não sai do celular): acha o momento certo (o fundo do agachamento, a aterrissagem, o
    joelho mais à frente), mede os ângulos e marca os quadros com as linhas e os números.
    Referências: Munro, Herrington e Carolan (2012) e Herrington (2014) para o ângulo do joelho no plano frontal em vídeo 2D;
-   Mizner et al. (2012) para a razão de afastamento joelho/tornozelo; Crossley et al. (2011) para o agachamento em uma perna;
+   Mizner et al. (2012) para a razão de afastamento joelho/tornozelo; Crossley et al. (2011) e Rabin e Kozol (2010) para o step down (joelho, quadril e tronco em apoio de uma perna);
    Bennell et al. (1998) e Hoch e McKeon (2011) para o teste do joelho na parede; Cook et al. (2006) e a avaliação de
    agachamento com bastão (NASM) para as compensações do agachamento. */
 
 /* movimento:puro:inicio (contas sem tela: testadas em scripts/testes/movimento.test.js) */
+// protocolo da Nexos: nesta ordem, sempre com no mínimo 5 repetições (MV_REPS)
+const MV_REPS = 5;
 const MV_TESTES = {
+  tornozelo: {
+    nome: 'Mobilidade de tornozelo (direito e esquerdo)',
+    curto: 'Mobilidade de tornozelo',
+    vista: 'lado',
+    lado: true,
+    dur: 22,
+    resumo: 'Pé a 12 cm da parede: quanto o joelho avança sobre o pé com o calcanhar no chão',
+    dicas: [
+      'Marque no chão 12 cm da parede (uma régua ou fita métrica ajuda). Ponha a ponta do pé de teste nessa marca.',
+      'A outra perna fica atrás, como num passo. Mãos na parede para se equilibrar.',
+      'Leve o joelho da frente em direção à parede sem tirar o calcanhar do chão, e volte. Faça 5 repetições.',
+      'Câmera parada, baixa (no chão ou num banco), de lado, a uns 2 metros, pegando o joelho e o tornozelo da perna de teste.',
+      'Grave uma perna de cada vez: escolha aqui qual é a perna da frente. Depois grave a outra.',
+      'Bermuda: o app precisa ver o joelho e o tornozelo.',
+    ],
+  },
   agach_frente: {
-    nome: 'Agachamento com bastão · de frente',
+    nome: 'Agachamento com bastão acima da cabeça · de frente',
     curto: 'Agachamento com bastão (frente)',
     vista: 'frente',
     lado: false,
-    dur: 14,
+    dur: 20,
     resumo: 'Joelho para dentro, abertura dos joelhos e quadril indo para um lado',
     dicas: [
       'Câmera parada (tripé ou apoiada) na altura do quadril, de frente para você, a uns 3 metros.',
@@ -26,63 +45,51 @@ const MV_TESTES = {
     ],
   },
   agach_lado: {
-    nome: 'Agachamento com bastão · de lado',
+    nome: 'Agachamento com bastão acima da cabeça · de lado (direito e esquerdo)',
     curto: 'Agachamento com bastão (lado)',
     vista: 'lado',
-    lado: false,
-    dur: 14,
-    resumo: 'Profundidade, tronco, calcanhar e braços',
+    lado: true,
+    dur: 20,
+    resumo: 'Profundidade, tronco, calcanhar e braços, filmado pelos dois lados',
     dicas: [
       'Câmera parada (tripé ou apoiada) na altura do quadril, de lado para você, a uns 3 metros.',
       'Corpo inteiro na imagem, dos pés às mãos com o bastão acima da cabeça.',
       'Pés na largura do quadril. Braços estendidos segurando o bastão acima da cabeça.',
       'Faça 5 agachamentos devagar, descendo o máximo que conseguir.',
+      'Grave os dois lados: escolha aqui qual lado está virado para a câmera. Depois vire e grave o outro.',
       'Roupa justa: o app precisa ver o joelho, o quadril e o ombro.',
     ],
   },
+  // a chave continua "unipodal" (é o nome guardado no banco); o teste é o step down
   unipodal: {
-    nome: 'Agachamento em uma perna',
-    curto: 'Agachamento em uma perna',
+    nome: 'Step down (direito e esquerdo)',
+    curto: 'Step down',
     vista: 'frente',
     lado: true,
-    dur: 14,
-    resumo: 'Joelho para dentro, queda do quadril e tronco, perna por perna',
+    dur: 25,
+    resumo: 'Num step de 15 cm, descer até o outro pé encostar no chão: joelho, quadril e tronco, perna por perna',
     dicas: [
-      'Câmera parada na altura do quadril, de frente para você, a uns 3 metros.',
-      'Fique numa perna só, com a outra levantada à frente. Mãos na cintura.',
-      'Faça 5 agachamentos devagar, descendo até uns 60° de joelho (meio agachamento), e suba.',
-      'Grave uma perna de cada vez: escolha aqui qual é a de apoio.',
+      'Suba num step (degrau) de 15 cm com uma perna só, perto da borda. A outra perna fica para fora do step, solta.',
+      'Mãos na cintura. Dobre o joelho de apoio e desça devagar até o pé de fora encostar de leve no chão, sem apoiar o peso. Suba de novo.',
+      'Faça 5 repetições seguidas, no seu ritmo, sem tirar a mão da cintura.',
+      'Câmera parada na altura do quadril, de frente para você, a uns 3 metros, pegando do step até a cabeça.',
+      'Grave uma perna de cada vez: escolha aqui qual é a perna de apoio (a que fica em cima do step).',
       'Bermuda ou legging: o app precisa ver o joelho.',
     ],
   },
   salto: {
-    nome: 'Salto e aterrissagem',
-    curto: 'Salto e aterrissagem',
+    nome: 'Salto com aterrissagem',
+    curto: 'Salto com aterrissagem',
     vista: 'frente',
     lado: false,
-    dur: 6,
+    dur: 35,
     resumo: 'Joelho para dentro ao cair do salto, o momento de mais risco de lesão',
     dicas: [
-      'Câmera parada na altura do quadril, de frente para você, a uns 3 metros.',
-      'Suba num degrau ou caixote de uns 30 cm, com os pés na largura do quadril.',
-      'Deixe o corpo cair do degrau (sem pular para cima), aterrisse com os dois pés e salte o mais alto que puder.',
-      'Faça 2 ou 3 vezes no mesmo vídeo, com descanso entre elas. O app escolhe a aterrissagem mais funda.',
+      'Câmera parada na altura do quadril, de frente para você, a uns 3 metros, pegando o corpo todo.',
+      'Suba num caixote ou degrau de uns 30 cm, com os pés na largura do quadril.',
+      'Deixe o corpo cair do caixote (sem pular para cima), aterrisse com os dois pés e salte o mais alto que puder.',
+      'Faça 5 saltos no mesmo vídeo, voltando para o caixote entre um e outro.',
       'Só faça se estiver sem dor nos joelhos e tornozelos.',
-    ],
-  },
-  tornozelo: {
-    nome: 'Mobilidade do tornozelo',
-    curto: 'Mobilidade do tornozelo',
-    vista: 'lado',
-    lado: true,
-    dur: 12,
-    resumo: 'Quanto a canela avança sobre o pé com o calcanhar no chão (teste do joelho na parede)',
-    dicas: [
-      'Câmera parada no chão ou baixa, de lado para você, a uns 2 metros.',
-      'De frente para uma parede, pé de teste à frente, a um palmo da parede. A outra perna atrás, como num passo.',
-      'Leve o joelho da frente até a parede sem tirar o calcanhar do chão. Se encostar fácil, afaste o pé e repita.',
-      'Fique uns 2 segundos na posição mais à frente que conseguir com o calcanhar no chão.',
-      'Grave uma perna de cada vez: escolha aqui qual é a perna da frente.',
     ],
   },
 };
@@ -178,10 +185,10 @@ const mvPts = (f, ...ns) => {
 // mediana de uma medida nos quadros escolhidos e o quadro que melhor representa (mais perto da mediana)
 function mvMedida(ids, fn) {
   const vs = ids.map((i) => ({ i, v: fn(i) })).filter((x) => x.v != null && isFinite(x.v));
-  if (!vs.length) return { v: null, i: ids[0] };
+  if (!vs.length) return { v: null, i: ids[0], vs: [] };
   const m = psMediana(vs.map((x) => x.v));
   const rep = vs.reduce((a, x) => (Math.abs(x.v - m) < Math.abs(a.v - m) ? x : a));
-  return { v: m, i: rep.i };
+  return { v: m, i: rep.i, vs: vs.map((x) => x.v) };
 }
 /** analisa os quadros de um teste. fr: [{ p: [[x, y, vis]...] }], fps, lado ('E'|'D' nos testes de uma perna).
  *  Devolve { m: medidas, momento: índice do quadro marcado, reps, aviso } */
@@ -195,6 +202,13 @@ function mvAnalisar(teste, fr, fps, lado) {
   });
   const ys = psSuavizar(yQuadril);
   const m = {};
+  // análise dinâmica: o valor de cada repetição, em ordem (mostra se piora com o cansaço ou se varia muito)
+  const serie = {};
+  const med = (k, ids, fn) => {
+    const r = mvMedida(ids, fn);
+    serie[k] = r.vs;
+    return r;
+  };
   let momento = 0,
     reps = 0,
     aviso = null,
@@ -225,9 +239,9 @@ function mvAnalisar(teste, fr, fps, lado) {
   };
   const frontal = (ids0) => {
     const ids = mediveis(ids0);
-    const vE = mvMedida(ids, (i) => fppa(fr[i], LE));
-    const vD = mvMedida(ids, (i) => fppa(fr[i], LD));
-    const k = mvMedida(ids.length ? ids : ids0, (i) => {
+    const vE = med('valgoE', ids, (i) => fppa(fr[i], LE));
+    const vD = med('valgoD', ids, (i) => fppa(fr[i], LD));
+    const k = med('kasr', ids.length ? ids : ids0, (i) => {
       const a = mvPts(fr[i], LE.j, LD.j, LE.t, LD.t);
       return a ? mvKasr(...a) : null;
     });
@@ -241,41 +255,53 @@ function mvAnalisar(teste, fr, fps, lado) {
     const ids = mvFundos(ys, fps);
     reps = ids.length;
     frontal(ids);
-    m.desvio = mvMedida(ids, (i) => {
+    m.desvio = med('desvio', ids, (i) => {
       const a = mvPts(fr[i], LE.q, LD.q, LE.t, LD.t);
       if (!a) return null;
       const larg = Math.abs(a[0][0] - a[1][0]);
       return larg > 1 ? ((mvMeio(a[0], a[1])[0] - mvMeio(a[2], a[3])[0]) / larg) * 100 : null;
     }).v;
   } else if (teste === 'salto') {
-    // aterrissagem mais funda: o ponto mais baixo do quadril no vídeo
+    // cada aterrissagem: o ponto mais baixo do quadril depois de cair do caixote. Mede todas (5 saltos) e usa a mediana.
+    // Cada salto tem até 2 aterrissagens (a queda do caixote e a volta do salto): as que ficam a menos de 1,8 s uma da
+    // outra contam como o mesmo salto
     const ids = mvFundos(ys, fps);
-    const fundo = ids.reduce((a, i) => (ys[i] > ys[a] ? i : a), ids[0]);
-    const viz = [fundo - 1, fundo, fundo + 1].filter((i) => i >= 0 && i < fr.length);
-    reps = ids.length;
-    frontal(viz);
-    momento = fundo;
+    reps = ids.filter((i, k) => !k || i - ids[k - 1] > 1.8 * fps).length;
+    frontal(ids);
   } else if (teste === 'unipodal') {
-    // de frente o app às vezes troca esquerda e direita: a perna de apoio é a do pé no chão (o mais baixo na imagem)
-    const yPe = (L) => psMediana(fr.map((f) => (psPt(f, PS_LADO[L].t, 0.35) || [0, null])[1]).filter((y) => y != null));
-    const yE = yPe('E'),
-      yD = yPe('D');
-    const ap = yE == null ? 'D' : yD == null ? 'E' : Math.abs(yE - yD) < 4 ? lado || 'E' : yE > yD ? 'E' : 'D';
+    // step down: de frente o app às vezes troca esquerda e direita. A perna de apoio é a do pé que fica parado em cima
+    // do step; o outro pé sobe e desce até o chão a cada repetição
+    const mov = (L) => {
+      const ys = fr.map((f) => (psPt(f, PS_LADO[L].t, 0.35) || [0, null])[1]).filter((y) => y != null);
+      return ys.length > 5 ? psPercentil(ys, 0.9) - psPercentil(ys, 0.1) : null;
+    };
+    const mE = mov('E'),
+      mD = mov('D');
+    const ap =
+      mE == null
+        ? 'D'
+        : mD == null
+          ? 'E'
+          : Math.abs(mE - mD) < 0.2 * Math.max(mE, mD)
+            ? lado || 'E'
+            : mE < mD
+              ? 'E'
+              : 'D';
     ladoMedido = ap;
     const S = PS_LADO[ap],
       O = PS_LADO[ap === 'D' ? 'E' : 'D'];
     const ids = mvFundos(ys, fps);
     reps = ids.length;
-    const v = mvMedida(ids, (i) => fppa(fr[i], S));
+    const v = med('valgo', ids, (i) => fppa(fr[i], S));
     m.valgo = v.v;
     momento = v.i;
     // queda do quadril do lado da perna levantada (positivo = caiu)
-    m.pelve = mvMedida(ids, (i) => {
+    m.pelve = med('pelve', ids, (i) => {
       const a = mvPts(fr[i], S.q, O.q);
       if (!a) return null;
       return (Math.atan2(a[1][1] - a[0][1], Math.abs(a[1][0] - a[0][0])) * 180) / Math.PI;
     }).v;
-    m.troncoLat = mvMedida(ids, (i) => {
+    m.troncoLat = med('troncoLat', ids, (i) => {
       const a = mvPts(fr[i], P.quadrilE, P.quadrilD, P.ombroE, P.ombroD);
       return a ? mvVert(mvMeio(a[0], a[1]), mvMeio(a[2], a[3])) : null;
     }).v;
@@ -286,7 +312,7 @@ function mvAnalisar(teste, fr, fps, lado) {
     const ids = mvFundos(ysL, fps);
     reps = ids.length;
     // coxa em relação à linha paralela ao chão: positivo = quadril acima do joelho
-    const prof = mvMedida(ids, (i) => {
+    const prof = med('profundidade', ids, (i) => {
       const a = mvPts(fr[i], S.q, S.j);
       return a ? (Math.atan2(a[1][1] - a[0][1], Math.abs(a[1][0] - a[0][0]) || 1e-6) * 180) / Math.PI : null;
     });
@@ -301,6 +327,10 @@ function mvAnalisar(teste, fr, fps, lado) {
       return a ? mvVert(a[0], a[1]) : null;
     }).v;
     m.troncoTibia = m.tronco != null && m.tibia != null ? m.tronco - m.tibia : null;
+    med('troncoTibia', ids, (i) => {
+      const a = mvPts(fr[i], S.q, S.o, S.t, S.j);
+      return a ? mvVert(a[0], a[1]) - mvVert(a[2], a[3]) : null;
+    });
     // calcanhar: quanto subiu em relação ao início (em pé), em % do comprimento da perna
     const n0 = Math.max(3, Math.round(fr.length * 0.12));
     const base = psMediana(fr.slice(0, n0).map((f) => (psPt(f, S.c, 0.35) || [0, null])[1]));
@@ -318,7 +348,7 @@ function mvAnalisar(teste, fr, fps, lado) {
           )
         : null;
     // braços: o quanto a linha ombro-punho sai do prolongamento do tronco (0 = alinhados acima da cabeça)
-    m.bracos = mvMedida(ids, (i) => {
+    m.bracos = med('bracos', ids, (i) => {
       const a = mvPts(fr[i], S.q, S.o, S.pu);
       const ang = a ? psAng(a[0], a[1], a[2]) : null;
       return ang == null ? null : 180 - ang;
@@ -348,7 +378,9 @@ function mvAnalisar(teste, fr, fps, lado) {
     sv.forEach((v, i) => v != null && Math.abs(v - alvo) < Math.abs((sv[mi] ?? 1e9) - alvo) && (mi = i));
     m.canela = alvo;
     momento = mi;
-    reps = 1;
+    const picos = sv.some((x) => x != null) ? mvFundos(sv, fps) : [];
+    reps = picos.length;
+    serie.canela = picos.map((i) => sv[i]).filter((x) => x != null);
     const n0 = Math.max(3, Math.round(fr.length * 0.12));
     const base = psMediana(fr.slice(0, n0).map((f) => (psPt(f, S.c, 0.35) || [0, null])[1]));
     const perna = psPerna(fr, fr0);
@@ -368,9 +400,16 @@ function mvAnalisar(teste, fr, fps, lado) {
   const vis = fr.filter((f) => mvPts(f, P.quadrilE, P.quadrilD, LE.j, LD.j, LE.t, LD.t)).length / (fr.length || 1);
   if (!aviso && vis < 0.6)
     aviso = 'Em parte do vídeo o app não achou o corpo inteiro. Para medir melhor, filme com o corpo todo na imagem.';
-  if (!aviso && ['agach_frente', 'agach_lado', 'unipodal'].includes(teste) && reps < 2)
-    aviso = 'O app achou só uma repetição. Com 3 a 5 repetições a medida fica mais confiável.';
+  if (!aviso && reps < MV_REPS)
+    aviso = `O app achou ${reps} ${reps === 1 ? 'repetição' : 'repetições'}. O teste pede no mínimo ${MV_REPS}: com menos, a medida fica menos confiável. Se possível, grave de novo com ${MV_REPS} repetições.`;
   Object.keys(m).forEach((k) => typeof m[k] === 'number' && (m[k] = Math.round(m[k] * 100) / 100));
+  // série só das medidas do teste, com 2 ou mais repetições, sem valores impossíveis
+  const sr = {};
+  (MV_ORDEM[teste] || []).forEach((k) => {
+    const v = (serie[k] || []).filter((x) => x != null && isFinite(x) && mvPlausivel(k, x));
+    if (v.length >= 2) sr[k] = v.map((x) => Math.round(x * 10) / 10);
+  });
+  if (Object.keys(sr).length) m.serie = sr;
   return { m, momento, reps, aviso, vis: Math.round(vis * 100), ladoMedido };
 }
 /** medidas de um quadro só, com os pontos conferidos pelo treinador. f: { p }, lado: perna medida ('E'|'D').
@@ -428,6 +467,124 @@ function mvMedirQuadro(teste, f, ladoMedido, mAntes) {
     m[k] = mvPlausivel(k, m[k]) ? Math.round(m[k] * 100) / 100 : null;
   });
   return m;
+}
+// análise dinâmica: o que a série das repetições mostra. dif: mudança que já conta (na unidade da medida)
+const MV_DIF = {
+  valgo: 4,
+  valgoE: 4,
+  valgoD: 4,
+  kasr: 0.1,
+  desvio: 5,
+  profundidade: 8,
+  troncoTibia: 5,
+  calcanhar: 2,
+  bracos: 6,
+  pelve: 2,
+  troncoLat: 2,
+  canela: 3,
+};
+/** série de uma medida (em ordem) → { k: 'piora' | 'melhora' | 'varia' | 'constante', txt } (null com menos de 3) */
+function mvTendencia(k, serie) {
+  const v = (serie || []).filter((x) => x != null && isFinite(x));
+  const d = MV_DIF[k];
+  if (v.length < 3 || !d) return null;
+  const n = Math.min(2, Math.floor(v.length / 2));
+  const media = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  // sinal: + quando maior é pior (joelho para dentro, queda do quadril...); nas de "maior é melhor", o contrário
+  const pior = MV_REF[k] && MV_REF[k].inv ? -1 : 1;
+  const mud = (media(v.slice(-n)) - media(v.slice(0, n))) * pior;
+  const amp = Math.max(...v) - Math.min(...v);
+  if (k !== 'profundidade' && mud >= d)
+    return { k: 'piora', txt: 'Piorou nas últimas repetições: o controle se perde com o cansaço.' };
+  if (k !== 'profundidade' && mud <= -d)
+    return { k: 'melhora', txt: 'Melhorou ao longo das repetições: o corpo foi se ajustando ao movimento.' };
+  if (amp >= 2 * d)
+    return { k: 'varia', txt: 'Variou bastante entre as repetições: o movimento ainda não é consistente.' };
+  return { k: 'constante', txt: 'Constante nas repetições: o padrão se repete do mesmo jeito.' };
+}
+// resultado final: o último vídeo de cada teste e lado vira um retrato de como o corpo se movimenta
+const MV_PROTOCOLO = [
+  ['tornozelo', 'E'],
+  ['tornozelo', 'D'],
+  ['agach_frente', null],
+  ['agach_lado', 'E'],
+  ['agach_lado', 'D'],
+  ['unipodal', 'E'],
+  ['unipodal', 'D'],
+  ['salto', null],
+];
+// frase de qualidade (ok) e de limitação (atenção ou fora) de cada medida; {l} = lado, {v} = valor
+const MV_FRASE = {
+  canela: ['Boa mobilidade do tornozelo {l}', 'Tornozelo {l} com pouca mobilidade: a canela avança pouco sobre o pé'],
+  valgo: ['Joelho {l} alinhado com o pé no step down', 'Joelho {l} vai para dentro no step down'],
+  valgoE: ['Joelho esquerdo alinhado com o pé {t}', 'Joelho esquerdo vai para dentro {t}'],
+  valgoD: ['Joelho direito alinhado com o pé {t}', 'Joelho direito vai para dentro {t}'],
+  kasr: ['Joelhos alinhados com os pés {t}', 'Joelhos se aproximam um do outro {t}'],
+  desvio: ['Quadril centrado no agachamento', 'Quadril vai para um lado no agachamento'],
+  troncoTibia: ['Tronco e canela equilibrados no agachamento', 'Tronco vai muito à frente no agachamento'],
+  calcanhar: ['Calcanhar firme no chão no agachamento', 'Calcanhar sai do chão no agachamento'],
+  bracos: [
+    'Braços se mantêm acima da cabeça',
+    'Braços caem para a frente: ombro e coluna torácica com pouca mobilidade',
+  ],
+  pelve: ['Quadril estável no step down, apoio {l}', 'Quadril cai no step down com apoio {l}: glúteo médio pede força'],
+  troncoLat: ['Tronco firme no step down, apoio {l}', 'Tronco inclina para o lado no step down com apoio {l}'],
+};
+const MV_ONDE = { agach_frente: 'no agachamento', salto: 'na aterrissagem do salto' };
+// diferença entre os lados que já merece atenção
+const MV_ASSIM = { canela: 5, valgo: 6, pelve: 3, troncoLat: 3 };
+/** itens: [{ teste, lado, metricas }] (o mais recente primeiro). Devolve qualidades, limitações, diferenças entre os
+ *  lados, o que piora com o cansaço e os testes que faltam no protocolo */
+function mvResumoCorpo(itens) {
+  const ult = {};
+  (itens || []).forEach((x) => {
+    const k = x.teste + '|' + (x.lado || '');
+    if (!ult[k]) ult[k] = x;
+  });
+  const out = { qualidades: [], limitacoes: [], diferencas: [], cansaco: [], faltam: [], feitos: 0 };
+  const ladoTxt = (L, fem) =>
+    L === 'E' ? (fem ? 'esquerda' : 'esquerdo') : L === 'D' ? (fem ? 'direita' : 'direito') : '';
+  const r1 = (v) => Math.round(v * 10) / 10;
+  MV_PROTOCOLO.forEach(([t, L]) => {
+    const x = ult[t + '|' + (L || '')];
+    if (!x) return out.faltam.push({ teste: t, lado: L });
+    out.feitos++;
+    const m = x.metricas || {};
+    (MV_ORDEM[t] || []).forEach((k) => {
+      const v = m[k];
+      if (v == null || !isFinite(v) || !MV_FRASE[k]) return;
+      const n = mvNivel(t, k, v);
+      if (n === 'info') return;
+      const txt = (n === 'ok' ? MV_FRASE[k][0] : MV_FRASE[k][1])
+        .replace('{l}', ladoTxt(L))
+        .replace('{t}', MV_ONDE[t] || '');
+      (n === 'ok' ? out.qualidades : out.limitacoes).push({ teste: t, lado: L, k, v: r1(v), nivel: n, txt });
+      const tend = m.serie && m.serie[k] ? mvTendencia(k, m.serie[k]) : null;
+      if (tend && tend.k === 'piora') out.cansaco.push({ teste: t, lado: L, k, txt });
+    });
+  });
+  // diferença entre as pernas (tornozelo e step down)
+  ['tornozelo', 'unipodal'].forEach((t) => {
+    const e = ult[t + '|E'],
+      d = ult[t + '|D'];
+    if (!e || !d) return;
+    Object.keys(MV_ASSIM).forEach((k) => {
+      const a = (e.metricas || {})[k],
+        b = (d.metricas || {})[k];
+      if (a == null || b == null || !(MV_ORDEM[t] || []).includes(k)) return;
+      const dif = Math.abs(a - b);
+      if (dif < MV_ASSIM[k]) return;
+      const pior = MV_REF[k].inv ? (a < b ? 'E' : 'D') : a > b ? 'E' : 'D';
+      out.diferencas.push({
+        teste: t,
+        k,
+        dif: r1(dif),
+        pior,
+        txt: `${MV_REF[k].nome}: diferença de ${r1(dif)}${MV_REF[k].un} entre as pernas, pior na ${ladoTxt(pior, true)}`,
+      });
+    });
+  });
+  return out;
 }
 /* movimento:puro:fim */
 
@@ -618,8 +775,19 @@ async function mvUrls(x) {
   );
   return urls;
 }
+// texto da escolha de lado e do título de cada teste de um lado só
+const MV_LADO_TXT = {
+  tornozelo: { E: 'Perna da frente: esquerda', D: 'Perna da frente: direita', t: 'perna' },
+  agach_lado: { E: 'Lado esquerdo para a câmera', D: 'Lado direito para a câmera', t: 'lado' },
+  unipodal: { E: 'Apoio na esquerda', D: 'Apoio na direita', t: 'perna' },
+};
 const mvTitulo = (x) =>
-  MV_TESTES[x.teste].curto + (x.lado ? ` · perna ${x.lado === 'E' ? 'esquerda' : 'direita'}` : '');
+  MV_TESTES[x.teste].curto +
+  (x.lado
+    ? (MV_LADO_TXT[x.teste] || {}).t === 'lado'
+      ? ` · lado ${x.lado === 'E' ? 'esquerdo' : 'direito'}`
+      : ` · perna ${x.lado === 'E' ? 'esquerda' : 'direita'}`
+    : '');
 function mvMedidasHTML(x, outro) {
   return `<div class="stack" style="margin-top:8px">${(MV_ORDEM[x.teste] || [])
     .filter((k) => x.metricas[k] != null)
@@ -630,9 +798,21 @@ function mvMedidasHTML(x, outro) {
           ? `<p class="tiny dim" style="margin-top:4px">Outra perna (${fmtDia(outro.criado_em)}): ${mvFmt(k, outro.metricas[k])}${Math.abs(outro.metricas[k] - x.metricas[k]) > 5 ? ' · diferença de ' + f1(Math.abs(outro.metricas[k] - x.metricas[k]), 0) + '°' : ''}</p>`
           : '';
       return `<div class="card mv-med"><div class="row between" style="gap:8px"><b>${MV_REF[k].nome}</b><span class="mv-niv ${n}">${MV_NIVEL_TXT[n]}</span></div>
-        <div class="mv-val">${mvFmt(k, x.metricas[k])}</div><p class="small muted">${MV_EXPLICA[k]}</p>${cmp}</div>`;
+        <div class="mv-val">${mvFmt(k, x.metricas[k])}</div>${mvSerieHTML(k, x)}<p class="small muted">${MV_EXPLICA[k]}</p>${cmp}</div>`;
     })
     .join('')}</div>`;
+}
+// repetição a repetição: cada valor com a cor da faixa e a leitura da série
+function mvSerieHTML(k, x) {
+  const v = x.metricas.serie && x.metricas.serie[k];
+  if (!v || v.length < 2) return '';
+  const t = mvTendencia(k, v);
+  return `<div class="mv-serie"><span class="tiny dim">Repetição a repetição</span><div class="mv-serie-v">${v
+    .map(
+      (y, i) =>
+        `<span class="mv-rep ${mvNivel(x.teste, k, y)}" title="Repetição ${i + 1}"><small>${i + 1}ª</small>${esc(mvFmt(k, y).split(' ')[0])}</span>`,
+    )
+    .join('')}</div>${t ? `<p class="small mv-tend ${t.k}">${t.txt}</p>` : ''}</div>`;
 }
 function mvQuadrosHTML(x, urls) {
   return (x.quadros || [])
@@ -677,9 +857,46 @@ async function viewMovimento(sub) {
     <p class="muted" style="margin-top:6px">Filme o teste com o celular e mande para o seu treinador. O app mede os ângulos no próprio aparelho, e o resultado chega aqui com a análise dele.</p>
     <div class="stack" style="margin-top:14px">
       ${fC ? `<a class="list-item" href="#/passada" style="color:inherit"><span class="ativ-ic">${PS_IC}</span><div class="grow"><b>Análise biomecânica da corrida</b><div class="small muted">Passada, joelho, tronco e quadril correndo</div></div>${I.chev}</a>` : ''}
-      <a class="list-item" href="#/movimento/nova" style="color:inherit"><span class="ativ-ic">${MV_IC}</span><div class="grow"><b>Testes de movimento</b><div class="small muted">Agachamento com bastão, agachamento em uma perna, salto e aterrissagem e mobilidade do tornozelo</div></div>${I.chev}</a>
+      <a class="list-item" href="#/movimento/nova" style="color:inherit"><span class="ativ-ic">${MV_IC}</span><div class="grow"><b>Testes de movimento</b><div class="small muted">Mobilidade de tornozelo, agachamento com bastão, step down e salto com aterrissagem</div></div>${I.chev}</a>
     </div>
-    ${mvListaHTML(lista, '#/movimento/')}`;
+    ${mvResumoHTML(lista, true)}${mvListaHTML(lista, '#/movimento/')}`;
+}
+// resultado final do protocolo: qualidades e limitações do jeito de se movimentar, juntando todos os testes
+function mvResumoHTML(lista, aluno) {
+  const itens = aluno ? lista.filter((x) => x.enviado_em) : lista;
+  const r = mvResumoCorpo(itens);
+  if (!r.feitos) return '';
+  const nomeT = (t, L) =>
+    MV_TESTES[t].curto +
+    (L
+      ? (MV_LADO_TXT[t] || {}).t === 'lado'
+        ? L === 'E'
+          ? ' · lado esquerdo'
+          : ' · lado direito'
+        : L === 'E'
+          ? ' · esquerda'
+          : ' · direita'
+      : '');
+  const lista2 = (arr, cls) =>
+    `<ul class="mv-res-l ${cls}">${arr.map((x) => `<li>${esc(x.txt)}${x.k && x.v != null ? ` <small>(${esc(mvFmt(x.k, x.v))})</small>` : ''}</li>`).join('')}</ul>`;
+  const total = MV_PROTOCOLO.length;
+  return `<div class="card mv-res" style="margin-top:16px"><span class="eyebrow">Resultado final</span>
+    <div class="h2" style="margin-top:2px">${aluno ? 'Como o seu corpo se movimenta' : 'Como o corpo do aluno se movimenta'}</div>
+    <p class="small muted" style="margin-top:4px">Juntando o último vídeo de cada teste: ${r.feitos} de ${total} vídeos do protocolo${r.feitos < total ? '. Com todos, o retrato fica completo.' : '.'}</p>
+    ${r.qualidades.length ? `<p class="mv-res-t ok">Qualidades</p>${lista2(r.qualidades, 'ok')}` : ''}
+    ${r.limitacoes.length ? `<p class="mv-res-t lim">Limitações</p>${lista2(r.limitacoes, 'lim')}` : ''}
+    ${
+      r.diferencas.length
+        ? `<p class="mv-res-t lim">Diferença entre os lados</p>${lista2(
+            r.diferencas.map((d) => ({ txt: d.txt })),
+            'lim',
+          )}`
+        : ''
+    }
+    ${r.cansaco.length ? `<p class="mv-res-t lim">Piora com o cansaço</p><ul class="mv-res-l lim">${r.cansaco.map((c) => `<li>${esc(MV_REF[c.k].nome)}, ${esc(nomeT(c.teste, c.lado).toLowerCase())}: piorou nas últimas repetições</li>`).join('')}</ul>` : ''}
+    ${r.faltam.length ? `<p class="mv-res-t">Falta gravar</p><ul class="mv-res-l">${r.faltam.map((f) => `<li>${esc(nomeT(f.teste, f.lado))}</li>`).join('')}</ul>` : ''}
+    <p class="tiny dim" style="margin-top:10px">${aluno ? 'Medidas aproximadas, feitas pelo celular. O seu treinador usa este retrato para escolher os exercícios do seu treino.' : 'Medidas aproximadas, feitas pelo celular. Use este retrato para escolher os exercícios de força e mobilidade do aluno.'}</p>
+  </div>`;
 }
 function mvListaHTML(lista, base) {
   if (!lista.length) return '';
@@ -715,7 +932,7 @@ async function mvNova(alunoId, voltar, nomeAluno) {
             `<button type="button" class="list-item" data-t="${k}" style="width:100%;text-align:left"><span class="ativ-ic">${MV_IC}</span><div class="grow"><b>${t.nome}</b><div class="small muted">${t.resumo}</div></div>${I.chev}</button>`,
         )
         .join('')}</div>
-      <p class="small muted" style="margin-top:12px">No agachamento com bastão, faça os dois vídeos, de frente e de lado. Nos testes de uma perna, grave as duas pernas, uma de cada vez, para comparar.</p>`;
+      <p class="small muted" style="margin-top:12px">Faça na ordem da lista, com no mínimo 5 repetições em cada vídeo. No agachamento com bastão, grave de frente e dos dois lados. No tornozelo e no step down, grave as duas pernas, uma de cada vez, para comparar.</p>`;
     $app.querySelectorAll('[data-t]').forEach(
       (b) =>
         (b.onclick = () => {
@@ -728,8 +945,10 @@ async function mvNova(alunoId, voltar, nomeAluno) {
   const passo2 = () => {
     const t = MV_TESTES[st.teste];
     $app.innerHTML = `${topo}<h1 class="h1">${t.nome}</h1>
+      ${typeof mvtHTML === 'function' ? `<p class="sec-lbl" style="margin-top:12px">Como fazer</p>${mvtHTML(st.teste)}` : ''}
+      <p class="sec-lbl" style="margin-top:14px">Passo a passo</p>
       <ol class="ps-dicas">${t.dicas.map((d) => `<li>${esc(d)}</li>`).join('')}</ol>
-      ${t.lado ? `<div class="seg" id="mv-lado" style="margin-top:14px;grid-template-columns:1fr 1fr"><button type="button" data-l="E" class="${st.lado === 'E' ? 'on' : ''}">${st.teste === 'tornozelo' ? 'Perna da frente: esquerda' : 'Apoio na esquerda'}</button><button type="button" data-l="D" class="${st.lado === 'D' ? 'on' : ''}">${st.teste === 'tornozelo' ? 'Perna da frente: direita' : 'Apoio na direita'}</button></div>` : ''}
+      ${t.lado ? `<div class="seg" id="mv-lado" style="margin-top:14px;grid-template-columns:1fr 1fr"><button type="button" data-l="E" class="${st.lado === 'E' ? 'on' : ''}">${MV_LADO_TXT[st.teste].E}</button><button type="button" data-l="D" class="${st.lado === 'D' ? 'on' : ''}">${MV_LADO_TXT[st.teste].D}</button></div>` : ''}
       <input type="file" accept="video/*" capture="environment" id="mv-gravar" hidden><input type="file" accept="video/*" id="mv-escolher" hidden>
       <p class="sec-lbl" style="margin-top:16px">Como quer mandar o vídeo?</p>
       <div class="ps-envio">
@@ -738,6 +957,9 @@ async function mvNova(alunoId, voltar, nomeAluno) {
       </div>
       <p class="small muted" style="margin-top:12px">O vídeo não sai do celular. Só as medidas e os quadros marcados vão para o treinador.</p>
       <button class="link-btn small" id="mv-voltar" style="margin-top:10px">Escolher outro teste</button>`;
+    const tut = $app.querySelector('.mvt');
+    if (tut && t.lado) tut.dataset.lado = st.lado;
+    if (tut && typeof mvtMontar === 'function') mvtMontar(tut);
     const sg = document.getElementById('mv-lado');
     if (sg)
       sg.onclick = (e) => {
@@ -745,6 +967,7 @@ async function mvNova(alunoId, voltar, nomeAluno) {
         if (!b) return;
         st.lado = b.dataset.l;
         sg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+        if (tut) tut.dataset.lado = st.lado;
       };
     ['gravar', 'escolher'].forEach((k) => {
       const inp = document.getElementById('mv-' + k);
@@ -821,10 +1044,17 @@ async function mvNova(alunoId, voltar, nomeAluno) {
     try {
       await psMotor((f) => barra(f * 0.25));
       document.getElementById('mv-et').textContent = 'Encontrando os pontos do corpo, quadro a quadro.';
-      res = await psProcessar(v, st.ini, st.fim, (p, q, W, H) => {
-        barra(0.25 + p * 0.67);
-        psDesenhaVivo(vivo, v, q, W, H);
-      });
+      res = await psProcessar(
+        v,
+        st.ini,
+        st.fim,
+        (p, q, W, H) => {
+          barra(0.25 + p * 0.67);
+          psDesenhaVivo(vivo, v, q, W, H);
+        },
+        1,
+        30,
+      );
     } catch (e) {
       console.error(e);
       if (typeof reportarErro === 'function') reportarErro(e, 'avaliação do movimento');
@@ -929,8 +1159,8 @@ async function mvTreinador(box, m, sub) {
   if (sub && sub.startsWith('conferir-')) return mvConferir(box, m, sub.slice(9), base);
   const lista = await mvListar(alunoId);
   if (!sub) {
-    box.innerHTML = `<p class="small muted">Testes filmados com o celular: agachamento com bastão, agachamento em uma perna, salto e aterrissagem e mobilidade do tornozelo. O aluno faz em Mais › Avaliação do movimento, ou você filma aqui.</p>
-      <a class="btn block" href="${base}/nova" style="margin-top:12px">${I.cam} Novo teste</a>${mvListaHTML(lista, base + '/')}`;
+    box.innerHTML = `<p class="small muted">Testes filmados com o celular, 5 repetições em cada: mobilidade de tornozelo (pé a 12 cm da parede), agachamento com bastão acima da cabeça (de frente e dos dois lados), step down (step de 15 cm) e salto com aterrissagem. O aluno faz em Mais › Avaliação do movimento, ou você filma aqui.</p>
+      <a class="btn block" href="${base}/nova" style="margin-top:12px">${I.cam} Novo teste</a>${mvResumoHTML(lista, false)}${mvListaHTML(lista, base + '/')}`;
     return;
   }
   const x = lista.find((y) => y.id === sub);
