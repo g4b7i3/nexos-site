@@ -1637,6 +1637,8 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno, nascAluno) {
       const erro = scValidaFoto(det, v);
       const laser = document.getElementById('sc-an-laser');
       if (laser) laser.remove();
+      // a pessoa pode ter saído da tela durante a análise
+      if (!document.getElementById('sc-an-st')) return;
       if (erro) {
         document.getElementById('sc-an-st').textContent = 'Esta foto não serve para medir';
         document.getElementById('sc-an-res').innerHTML =

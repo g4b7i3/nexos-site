@@ -515,7 +515,12 @@ async function veEnviarUm(it, existente, passo, video) {
   const ini = c ? c.ini : 0;
   const fim = c ? c.fim : dur;
   const pesado = !!c || !ehMp4 || !(dur > 0) || (arq.size * 8) / dur > 2000000;
-  if (pesado && fim > ini && fim - ini <= 300) {
+  // no iPhone a conversão no celular falha muito: o vídeo vai como está e o servidor deixa leve e faz a capa.
+  // Com corte, o celular ainda tenta cortar; se não der, o trecho vai marcado (#t=início,fim) e o servidor corta.
+  const ios =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && 'ontouchend' in document);
+  let trecho = '';
+  if (pesado && fim > ini && fim - ini <= 300 && (!ios || c)) {
     try {
       let leve = null;
       // se o celular saiu da tela no meio, a gravação fica com buraco: espera voltar e refaz
@@ -536,25 +541,26 @@ async function veEnviarUm(it, existente, passo, video) {
       else if (c) throw new Error('corte');
     } catch (e) {
       console.error(e);
-      if (typeof reportarErro === 'function')
+      // o vídeo segue como está; com corte, o servidor corta o trecho escolhido
+      if (c) trecho = `#t=${ini.toFixed(2)},${fim.toFixed(2)}`;
+      else if (!ios && typeof reportarErro === 'function')
         reportarErro(e, 'conversão de vídeo de exercício (' + navigator.userAgent + ')');
-      if (c) {
-        const er = new Error('corte');
-        er.aviso = 'Não deu para cortar este vídeo neste celular. Toque nele, escolha Vídeo inteiro e envie de novo.';
-        throw er;
-      }
     }
   }
-  if (arq.size > 50 * 1048576) {
+  if (arq.size > 200 * 1048576) {
     const e = new Error('grande');
-    e.aviso =
-      'O vídeo passa de 50 MB mesmo depois de ficar leve. Corte o vídeo no celular (deixe só o trecho do exercício) e escolha de novo.';
+    e.aviso = 'O vídeo passa de 200 MB. Corte o vídeo no celular (deixe só o trecho do exercício) e escolha de novo.';
     throw e;
   }
   const base = arq === it.file ? 0 : 0.85;
   const url = await enviarMidiaEx(arq, (p) => passo(`Enviando… ${Math.round(p * 100)}%`, base + p * (0.98 - base)));
   passo('Salvando…');
-  const d = { video_url: url, com_audio: false, capa_url: await veCapaNoEnvio(arq, it) };
+  // vídeo que vai como está (iPhone) fica sem capa: a capa do iPhone sai lisa, e o servidor faz a certa
+  const d = {
+    video_url: url + trecho,
+    com_audio: false,
+    capa_url: ios && arq === it.file ? null : await veCapaNoEnvio(arq, it),
+  };
   let r;
   if (existente) {
     // o vídeo novo substitui a foto da biblioteca externa (as próprias ficam guardadas no storage)

@@ -68,6 +68,7 @@ jobs:
               return o, v
           lista = fn({'acao': 'listar'})
           base, nomes = lista['base'], lista['nomes']
+          cortes = lista.get('cortes') or {}
           falhas = set(open('falhas.txt').read().split()) if os.path.exists('falhas.txt') else set()
           nomes = [x for x in nomes if x not in falhas]
           print(len(nomes), 'vídeos', flush=True)
@@ -80,6 +81,13 @@ jobs:
               try:
                   urllib.request.urlretrieve(base + nome, src)
                   antes = os.path.getsize(src)
+                  # trecho que o celular não conseguiu cortar: corta aqui e recomprime só o trecho
+                  if nome in cortes:
+                      ini, fim_ = (float(x) for x in cortes[nome].split(','))
+                      tr = src + '.trecho.mp4'
+                      subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', f'{ini:.2f}', '-to', f'{fim_:.2f}', '-i', src,
+                          '-map', '0:v:0', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-an', tr], check=True)
+                      os.replace(tr, src)
                   o, v = probe(src)
                   if not v or not antes: raise Exception('sem vídeo')
                   w, h = int(v.get('width') or 0), int(v.get('height') or 0)
