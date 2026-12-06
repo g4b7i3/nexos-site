@@ -461,7 +461,7 @@ body.com-troca .footer{padding-bottom:96px}
     <span class="ei-top"><span class="esc-av"><img src="/img/treinadores/gabriel-avatar-nexos.jpg" alt="" width="52" height="52"><img src="/img/treinadores/orlando-avatar-nexos.jpg" alt="" width="52" height="52"></span><small>PARA QUEM VAI CORRER UMA PROVA HYROX</small></span>
     <h3>Hyrox</h3>
     <span class="ei-sub">Corrida, força e as 8 estações preparadas para a sua prova, com os dois treinadores e uma seção própria no aplicativo.</span>
-    <span class="ei-pe"><span class="de"><b>R$ 400</b>/mês</span><span class="vai">Ver plano →</span></span>
+    <span class="ei-pe"><span class="de"><b>R$ 400</b>/mês <span class="ei-an">plano mensal</span></span><span class="vai">Ver plano →</span></span>
   </button>
   <div class="pl-trust reveal">
     <div class="tr-i"><span class="tr-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><span><b>A partir de R$ 162/mês</b><small>no plano anual</small></span></div>
@@ -956,9 +956,9 @@ body.com-troca .footer{padding-bottom:96px}
     ];
     var h = G.map(function (g) { return '<p class="sh-g">' + g[0] + '</p><ul>' + g[1].map(function (t) { return '<li><i class="s"></i>' + t + '</li>'; }).join('') + '</ul>'; }).join('');
     $('#sh-corpo').innerHTML = '<span class="pl-nm">Hyrox</span><h2 id="sh-t">Tudo sobre o plano</h2><p class="pl-ds">Para quem vai correr uma prova Hyrox. Corrida com o treinador Gabriel, força e estações com o treinador Orlando, tudo pensado para o dia da prova.</p>' +
-      '<div class="pl-pr"><small>R$</small><b>400</b><i>/mês</i></div>' +
+      '<div class="pl-pr"><small>R$</small><b>400</b><i>/mês</i></div><p class="pl-de">Plano mensal, sem fidelidade</p>' +
       '<div class="sh-sec hx-sh"><b>Tudo que está incluído</b>' + h + '<p class="hx-nota">Os tempos automáticos dos simulados dependem de um relógio Garmin. Com outros relógios ou sem relógio, você registra os tempos no aplicativo.</p></div>';
-    var msg = 'Olá! Quero saber mais sobre o plano Hyrox da Nexos (R$ 400/mês).';
+    var msg = 'Olá! Quero saber mais sobre o plano Hyrox da Nexos (R$ 400/mês, plano mensal).';
     $('#sh-pe').innerHTML = '<span>Hyrox<b style="white-space:nowrap">R$ 400/mês</b></span><a class="btn" target="_blank" rel="noopener" href="https://wa.me/' + WHATS + '?text=' + encodeURIComponent(msg) + '">Quero este plano</a>';
     abrirFolha();
   }

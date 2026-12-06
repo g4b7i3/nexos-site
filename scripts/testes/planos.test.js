@@ -30,4 +30,18 @@ T.PLANOS_NEXOS_2027.forEach((p) => {
   );
   ok(p.avista < p.pix[3] * 12, p.nome + ': à vista abaixo do anual');
 });
+// ida e volta: cada plano, período e forma de pagamento é reconhecido de novo na tabela certa
+const T2 = new Function(
+  `${m[1]}; return { PLANOS_TODOS, PERIODOS_PLANO, formasDoPeriodo, precoPlanoNexos, planoDaTabela };`,
+)();
+T2.PLANOS_TODOS.forEach((pl) =>
+  T2.PERIODOS_PLANO.forEach((per) =>
+    T2.formasDoPeriodo(per).forEach((f) => {
+      const pr = T2.precoPlanoNexos(pl.k, per, f);
+      const volta = T2.planoDaTabela(pl.nome, per, f, pr.mensal);
+      ok(volta && volta.k === pl.k, `${pl.k} ${per} ${f} reconhecido como ${volta && volta.k}`);
+    }),
+  ),
+);
+ok(!T.planoDaTabela('Corrida Evolução', 12, 'avista', 187.92).ano, 'Evolução antigo à vista (2.255) não vira 2027');
 console.log('planos ok');

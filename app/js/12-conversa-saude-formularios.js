@@ -1360,7 +1360,7 @@ function planoDaTabela(nome, per, forma, valor) {
     v = +valor || 0;
   const bate = (p) =>
     forma === 'avista'
-      ? Math.abs(p.avista - v) < 1 || Math.abs(p.avista / 12 - v) < 1
+      ? p.avista === v || Math.round((p.avista / 12) * 100) / 100 === Math.round(v * 100) / 100
       : i >= 0 && (p[forma] ? [p[forma][i]] : [p.pix[i], p.cartao[i], p.parc[i]]).includes(v);
   return cands.find((p) => p.ano === 2027 && bate(p)) || cands.find((p) => !p.ano) || null;
 }
