@@ -2095,7 +2095,7 @@ label.btn.carregando{opacity:.6;pointer-events:none}
 .fdia-h{min-width:0}
 
 /* ===== força: fase da semana, PSR e métricas ===== */
-.fase-card{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:18px;border:1px solid color-mix(in srgb,var(--fc) 40%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--fc) 14%,transparent),transparent 70%),var(--card);margin-top:10px}
+.fase-card{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:18px;border:1px solid color-mix(in srgb,var(--fc) 40%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--fc) 14%,transparent),transparent 70%),var(--s1);margin-top:10px}
 .fase-card b{display:block;font-family:var(--f-h);font-size:1.12rem;line-height:1.2;color:var(--ink)}
 .fase-c{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--fc);color:#fff;font-family:var(--f-h);font-weight:800;font-size:1.15rem;flex:none;box-shadow:0 8px 20px -8px var(--fc)}
 .fase-meta{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
@@ -2104,11 +2104,11 @@ label.btn.carregando{opacity:.6;pointer-events:none}
 .fase-prev b{color:var(--fc)}
 .fase-sel{margin:10px 0 4px;display:flex;flex-direction:column;gap:8px}
 .fase-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.fase-chips button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);text-align:left;color:var(--ink);transition:border-color .2s,background .2s}
+.fase-chips button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--s1);text-align:left;color:var(--ink);transition:border-color .2s,background .2s}
 .fase-chips button b{font-size:.86rem;line-height:1.2}
 .fase-chips button small{font-size:.72rem;color:var(--mute)}
 .fase-chips button:hover{border-color:color-mix(in srgb,var(--fc) 60%,transparent)}
-.fase-chips button.on{border-color:var(--fc);background:color-mix(in srgb,var(--fc) 14%,var(--card))}
+.fase-chips button.on{border-color:var(--fc);background:color-mix(in srgb,var(--fc) 14%,var(--s1))}
 .fase-chips button.on b{color:var(--fc)}
 @media (max-width:640px){.fase-chips{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .mf-card{margin-top:14px}
@@ -2140,7 +2140,7 @@ label.btn.carregando{opacity:.6;pointer-events:none}
 .fase-card .tiny b,.fase-card .small b{display:inline;font-size:inherit;font-family:inherit;color:inherit}
 
 /* ===== pagamento online ===== */
-.pag-op{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--card);text-align:left;color:var(--ink)}
+.pag-op{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--s1);text-align:left;color:var(--ink)}
 .pag-op b{display:block}
 .pag-op small{display:block;color:var(--mute);font-size:.8rem;margin-top:2px}
 .pag-op:hover{border-color:var(--acc)}
@@ -6086,7 +6086,7 @@ body.mv-aberta{overflow:hidden}
 .sv .center{text-align:center}
 .vc-conv .btn{white-space:nowrap}
 /* fase da semana recolhida: uma linha, abre ao tocar em Trocar */
-details.fase-sel{gap:0;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}
+details.fase-sel{gap:0;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--s1)}
 details.fase-sel>summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer}
 details.fase-sel>summary::-webkit-details-marker{display:none}
 details.fase-sel>summary b{font-size:.9rem}
@@ -6184,3 +6184,19 @@ canvas.fz-img{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:c
 .anat-det summary::after { content: 'Ver'; position: absolute; right: 16px; top: 16px; font-size: 12px; font-weight: 700; color: var(--acc, #1f5bff); }
 .anat-det[open] summary::after { content: 'Fechar'; }
 .anat-det { position: relative; }
+
+/* Perfis dos alunos (só o dono) */
+.pf-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+.pf-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 10px 12px; border-radius: 16px; background: var(--s1); border: 1px solid var(--line); color: inherit; text-align: center; overflow: hidden; }
+.pf-card .pf-capa { display: block; width: calc(100% + 20px); height: 64px; background: linear-gradient(135deg, var(--acc), #0b2352) center/cover; }
+.pf-card .pf-foto { margin-top: -30px; border-radius: 50%; box-shadow: 0 0 0 3px var(--s1); }
+.pf-card b { max-width: 100%; font-size: 14px; }
+.pf-topo { padding: 0; overflow: hidden; margin-top: 10px; }
+.pf-capa-g { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 1; border: 0; background: linear-gradient(135deg, var(--acc), #0b2352) center/cover; cursor: zoom-in; }
+.pf-id { display: flex; align-items: center; gap: 12px; padding: 0 16px; margin-top: -34px; }
+.pf-foto-g { border: 0; background: none; padding: 0; border-radius: 50%; box-shadow: 0 0 0 4px var(--s1); cursor: zoom-in; }
+.pf-id .grow { padding-top: 34px; }
+.pf-acoes { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 16px 16px; }
+.pf-hoje { position: relative; border: 1px dashed var(--line); border-radius: 18px; padding: 12px; margin-top: 8px; pointer-events: none; user-select: none; }
+.pf-hoje .top { display: none; }
+.pf-hoje .fab-reg { display: none; }

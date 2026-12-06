@@ -800,6 +800,8 @@ function dicasDayOff(diasProva, n) {
 /* dayoff:puro:fim */
 
 async function alunoHoje() {
+  // S.espiar: o dono está vendo a Hoje de um aluno pelos Perfis; não abre avisos nem mexe no relógio
+  const espiando = !!S.espiar;
   loading();
   const hoje = isoDia(new Date());
   // tudo o que a tela precisa sai junto numa leva só (antes eram três idas e voltas ao servidor)
@@ -1313,7 +1315,7 @@ async function alunoHoje() {
       (localStorage.getItem('nx-pop-' + semNota.id) || sessionStorage.getItem('nx-pop-' + semNota.id))
     );
   } catch {}
-  if (semNota && !jaAvisou)
+  if (semNota && !jaAvisou && !espiando)
     setTimeout(() => {
       if (location.hash && location.hash !== '#/') return;
       try {
@@ -1371,7 +1373,7 @@ async function alunoHoje() {
           };
       })
       .catch(() => {});
-  if (fC && planoSem.length)
+  if (fC && planoSem.length && !espiando)
     sb.from('nx_integracoes')
       .select('provedor,escopo')
       .eq('user_id', S.user.id)
