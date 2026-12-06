@@ -39,7 +39,11 @@ jobs:
           nomes = json.load(urllib.request.urlopen(r))['nomes']
           falhas = set(open('falhas.txt').read().split()) if os.path.exists('falhas.txt') else set()
           n = len([x for x in nomes if x not in falhas])
-          print(n, 'vídeos para converter')
+          r = urllib.request.Request('https://gbcshtmesawpokuwiaxb.supabase.co/functions/v1/nx-videos-leves',
+              data=b'{"acao":"capas"}', method='POST', headers={'Authorization': 'Bearer ' + t, 'Content-Type': 'application/json'})
+          c = len([x for x in json.load(urllib.request.urlopen(r))['faltam'] if 'capa:' + x['id'] not in falhas])
+          print(n, 'vídeos para converter,', c, 'capas para fazer')
+          n += c
           open(os.environ['GITHUB_OUTPUT'], 'a').write(f'n={n}\n')
       - if: steps.novo.outputs.n != '0'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null && ffmpeg -version | head -1
@@ -131,3 +135,50 @@ jobs:
           print(res)
           open('falhas.txt', 'w').write('\n'.join(sorted(falhas)))
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f: f.write(res + '\n\n' + '\n'.join(linhas))
+      - name: Capas
+        if: steps.novo.outputs.n != '0'
+        shell: python3 {0}
+        run: |
+          # capa de quem está sem ou com capa lisa (o iPhone às vezes não desenha o quadro do vídeo no envio)
+          import json, os, subprocess, urllib.request, random, string
+          FN = 'https://gbcshtmesawpokuwiaxb.supabase.co/functions/v1/nx-videos-leves'
+          def token():
+              r = urllib.request.Request(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'] + '&audience=nx-videos-leves',
+                  headers={'Authorization': 'bearer ' + os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+              return json.load(urllib.request.urlopen(r))['value']
+          def fn(d):
+              r = urllib.request.Request(FN, data=json.dumps(d).encode(), method='POST',
+                  headers={'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json'})
+              return json.load(urllib.request.urlopen(r, timeout=120))
+          falhas = set(open('falhas.txt').read().split()) if os.path.exists('falhas.txt') else set()
+          r = fn({'acao': 'capas'})
+          base, faltam = r['base'], [x for x in r['faltam'] if 'capa:' + x['id'] not in falhas]
+          ok = 0
+          for x in faltam:
+              src, jpg = '/tmp/capa-src', '/tmp/capa.jpg'
+              try:
+                  urllib.request.urlretrieve(base + x['video'], src)
+                  dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', src],
+                      capture_output=True, text=True).stdout.strip() or 0) or 1
+                  # um quadro do meio do movimento; thumbnail escolhe o mais representativo entre os vizinhos
+                  subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', f'{dur * 0.4:.2f}', '-i', src, '-vf',
+                      'thumbnail=20,scale=480:-2,format=yuvj420p', '-frames:v', '1', '-q:v', '4', jpg], check=True)
+                  if os.path.getsize(jpg) < 6000: raise Exception('quadro liso')
+                  nome = x['video'].split('/')[0] + '/capa-' + ''.join(random.choices(string.ascii_lowercase + string.digits, k=12)) + '.jpg'
+                  up = fn({'acao': 'upload', 'nome': nome})['url']
+                  with open(jpg, 'rb') as f:
+                      urllib.request.urlopen(urllib.request.Request(up, data=f.read(), method='PUT', headers={
+                          'Content-Type': 'image/jpeg', 'cache-control': 'max-age=31536000', 'x-upsert': 'true'}), timeout=120).read()
+                  t = fn({'acao': 'capa', 'id': x['id'], 'capa': nome})
+                  ok += 1
+                  print('capa', x['id'], os.path.getsize(jpg), 'bytes, trocados', t.get('trocados'), flush=True)
+              except Exception as e:
+                  falhas.add('capa:' + x['id'])
+                  print('FALHA capa', x['id'], e, flush=True)
+              finally:
+                  for p in (src, jpg):
+                      if os.path.exists(p): os.remove(p)
+          open('falhas.txt', 'w').write('\n'.join(sorted(falhas)))
+          res = f'capas feitas {ok} de {len(faltam)}'
+          print(res)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f: f.write('\n\n' + res)

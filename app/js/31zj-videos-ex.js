@@ -186,6 +186,15 @@ async function exvCapaDoLocal(local) {
   let soma = 0;
   for (let i = 0; i < px.length; i += 400) soma += px[i] + px[i + 1] + px[i + 2];
   if (soma / (px.length / 400) / 3 < 10) return null;
+  // quadro de uma cor só (o iPhone às vezes entrega o quadro vazio): também não vira capa
+  let mn = 255,
+    mx = 0;
+  for (let i = 0; i < px.length; i += 400) {
+    const l = (px[i] + px[i + 1] + px[i + 2]) / 3;
+    if (l < mn) mn = l;
+    if (l > mx) mx = l;
+  }
+  if (mx - mn < 12) return null;
   return await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.8));
 }
 

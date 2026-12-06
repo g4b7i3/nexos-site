@@ -604,7 +604,8 @@ async function veCapaNoEnvio(arq, it) {
       }
     }
     if (!jpg && it.dig && it.dig.capa) jpg = await (await fetch(it.dig.capa)).blob();
-    if (!jpg) return null;
+    // capa minúscula é imagem lisa: fica sem, e a conversão automática faz a capa a partir do vídeo
+    if (!jpg || jpg.size < 6000) return null;
     const path = `${S.org.id}/capa-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.jpg`;
     const up = await sb.storage
       .from('nx-exvideos')
