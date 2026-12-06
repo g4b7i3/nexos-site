@@ -443,6 +443,13 @@ function telaMeses() {
    corrida (Essencial e Evolução) é do Gabriel, força é do Orlando e o Integral é dividido na proporção do serviço
    (corrida R$ 220 x força R$ 190: 53,66% e 46,34%). A taxa do Mercado Pago sai antes da divisão. */
 const PLANOS_REC = {
+  // valores 2027 (quem entra a partir de dez/2026); os antigos ficam logo abaixo, para os alunos que já pagam por eles.
+  // O 2027 grava com o código do plano antigo (base): a divisão é a mesma e o banco aceita só esses códigos.
+  corrida_essencial_2027: { base: 'corrida_essencial', nome: 'Corrida Essencial · 2027', tipo: 'corrida', pix: { mensal: 200, trimestral: 192, semestral: 184, anual: 175 }, cartao: { mensal: 209, trimestral: 200, semestral: 192, anual: 183 }, parc: { trimestral: 211, semestral: 215, anual: 222 }, avista: 1990 },
+  corrida_evolucao_2027: { base: 'corrida_evolucao', nome: 'Corrida Evolução · 2027', tipo: 'corrida', pix: { mensal: 230, trimestral: 220, semestral: 210, anual: 199 }, cartao: { mensal: 240, trimestral: 230, semestral: 219, anual: 208 }, parc: { trimestral: 241, semestral: 245, anual: 253 }, avista: 2265 },
+  integral_2027: { base: 'integral', nome: 'Integral (Corrida + Força) · 2027', tipo: 'integral', pix: { mensal: 399, trimestral: 385, semestral: 370, anual: 355 }, cartao: { mensal: 417, trimestral: 402, semestral: 386, anual: 370 }, parc: { trimestral: 422, semestral: 431, anual: 451 }, avista: 4045 },
+  forca_online_2027: { base: 'forca_online', nome: 'Força 100% Online · 2027', tipo: 'forca', pix: { mensal: 210, trimestral: 202, semestral: 194, anual: 185 }, cartao: { mensal: 219, trimestral: 211, semestral: 202, anual: 193 }, parc: { trimestral: 222, semestral: 226, anual: 235 }, avista: 2105 },
+  forca_presencial_2027: { base: 'forca_presencial', nome: 'Força Online com Avaliação Presencial · 2027', tipo: 'forca', pix: { mensal: 250, trimestral: 240, semestral: 230, anual: 220 }, cartao: { mensal: 261, trimestral: 251, semestral: 240, anual: 230 }, parc: { trimestral: 263, semestral: 268, anual: 280 }, avista: 2505 },
   corrida_essencial: { nome: 'Corrida Essencial', tipo: 'corrida', pix: { mensal: 180, trimestral: 175, semestral: 169, anual: 162 }, cartao: { mensal: 188, trimestral: 183, semestral: 177, anual: 169 }, parc: { trimestral: 192, semestral: 197, anual: 206 }, avista: 1845 },
   corrida_evolucao: { nome: 'Corrida Evolução', tipo: 'corrida', pix: { mensal: 220, trimestral: 214, semestral: 207, anual: 198 }, cartao: { mensal: 230, trimestral: 223, semestral: 216, anual: 207 }, parc: { trimestral: 235, semestral: 241, anual: 252 }, avista: 2255 },
   integral: { nome: 'Integral (Corrida + Força)', tipo: 'integral', pix: { mensal: 389, trimestral: 377, semestral: 366, anual: 350 }, cartao: { mensal: 406, trimestral: 393, semestral: 382, anual: 365 }, parc: { trimestral: 413, semestral: 426, anual: 445 }, avista: 3990 },
@@ -482,7 +489,7 @@ function telaAssessoria() {
     <p class="tiny dim" style="margin-top:10px">Taxas do Mercado Pago usadas na conta: Pix 0,99%; cartão 3,99% (recebimento em 30 dias); cartão parcelado 3,99% + a taxa do número de parcelas. A divisão fica gravada em cada pagamento, então mudar os preços depois não altera o que já foi lançado.</p>`;
 }
 function formRecebimento() {
-  let plano = 'corrida_essencial', periodo = 'mensal', forma = 'pix', n = 3;
+  let plano = 'corrida_essencial_2027', periodo = 'mensal', forma = 'pix', n = 3;
   $dlg.innerHTML = `<p class="eyebrow">Pagamento de aluno</p><h2 style="margin:4px 0 16px">Lançar pagamento</h2>
     <form id="fr">
       <label class="f"><span>Aluno</span><input class="in" name="aluno" required maxlength="80" placeholder="Nome do aluno"></label>
@@ -540,7 +547,7 @@ function formRecebimento() {
     e.preventDefault();
     const bt = f.querySelector('button:not([type])'); bt.disabled = true;
     const { data, error } = await sb.rpc('nx_emp_recebimento', {
-      p_senha: senha, p_aluno: f.aluno.value, p_plano: plano, p_periodo: periodo, p_forma: forma === 'pix_avista' ? 'pix' : forma,
+      p_senha: senha, p_aluno: f.aluno.value, p_plano: PLANOS_REC[plano].base || plano, p_periodo: periodo, p_forma: forma === 'pix_avista' ? 'pix' : forma,
       p_parcelas: forma === 'parcelado' ? n : 1, p_valor: numDe(f.valor.value), p_recebido_em: f.data.value || null,
       p_obs: f.obs.value, p_pct_gabriel: plano === 'outro' ? numDe(f.pct.value) : null,
     });
@@ -581,7 +588,7 @@ const FASES_EMP = [
 ];
 const faseDaReceita = (v) => FASES_EMP.find((f) => v <= f.ate) || FASES_EMP[2];
 const impostoPct = () => { try { return +(localStorage.getItem('nx-emp-imposto') || 0); } catch { return 0; } };
-let divCalc = { valor: 180, plano: 'corrida_essencial', forma: 'pix', n: 3, fase: 'auto' };
+let divCalc = { valor: 200, plano: 'corrida_essencial_2027', forma: 'pix', n: 3, fase: 'auto' };
 function dividir(valor, plano, forma, n, fasePct) {
   const tx = cent(valor * taxaDe(forma, n)), imp = cent((valor - tx) * impostoPct() / 100);
   const liq = cent(valor - tx - imp), emp = cent((liq * fasePct) / 100), resto = cent(liq - emp);
@@ -645,7 +652,7 @@ function telaDivisao() {
       <label class="f"><span>Imposto do CNPJ sobre o líquido (%)</span><input class="in" id="dc-imp" inputmode="decimal" value="${String(impostoPct()).replace('.', ',')}" style="max-width:140px"><small class="tiny dim" style="display:block;margin-top:4px">Depende do enquadramento do CNPJ. Confirme com o contador. Fica gravado neste aparelho.</small></label>
       <div class="card" id="dc-res" style="background:var(--s1)"></div></div>
     <div class="card" style="margin-top:12px"><h2>Exemplos (no Pix)</h2><p class="small muted" style="margin:4px 0 10px">Quanto fica para a empresa em cada fase e o que sobra para o treinador.</p>
-      ${linhaEx('Corrida Essencial · R$ 180', 180, 'corrida_essencial', 'pix', 1)}${linhaEx('Corrida Evolução · R$ 220', 220, 'corrida_evolucao', 'pix', 1)}${linhaEx('Força Online · R$ 190', 190, 'forca_online', 'pix', 1)}${linhaEx('Força com Avaliação · R$ 220', 220, 'forca_presencial', 'pix', 1)}${linhaEx('Integral · R$ 389', 389, 'integral', 'pix', 1)}</div>
+      ${linhaEx('Corrida Essencial · R$ 200', 200, 'corrida_essencial_2027', 'pix', 1)}${linhaEx('Corrida Evolução · R$ 230', 230, 'corrida_evolucao_2027', 'pix', 1)}${linhaEx('Força Online · R$ 210', 210, 'forca_online_2027', 'pix', 1)}${linhaEx('Força com Avaliação · R$ 250', 250, 'forca_presencial_2027', 'pix', 1)}${linhaEx('Integral · R$ 399', 399, 'integral_2027', 'pix', 1)}</div>
     <div class="card" style="margin-top:12px"><h2>Como funciona</h2><ol class="small" style="margin:8px 0 0;padding-left:18px;line-height:1.6">
       <li>Do valor pago sai primeiro a <b>taxa do Mercado Pago</b> (Pix 0,99%, cartão 3,99%, parcelado 3,99% mais a taxa das parcelas) e o <b>imposto</b>, se houver.</li>
       <li>Do líquido, a <b>empresa</b> fica com a porcentagem da fase do mês.</li>
