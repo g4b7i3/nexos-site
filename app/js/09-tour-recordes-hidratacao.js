@@ -1497,7 +1497,7 @@ function sessaoCard(s, nome) {
         ${minutosSessao(s) && s.esforco != null ? `<span class="tag">${cargaSessao(s.esforco, minutosSessao(s))} UA</span>` : ''}
         ${FASES_F[s.fase] ? `<span class="tag" style="color:${FASES_F[s.fase].cor}">${FASES_F[s.fase].n}</span>` : ''}
         ${s.total_itens ? `<span class="tag">${s.itens_feitos.length}/${s.total_itens} exercícios</span>` : ''}
-        ${s.dor ? `<span class="tag warn">Dor${s.dor_local ? ': ' + esc(s.dor_local) : ''}</span>` : ''}
+        ${s.dor ? (typeof dor3dTagHTML === 'function' ? dor3dTagHTML(s.dor_local, s.aluno_id) : `<span class="tag warn">Dor${s.dor_local ? ': ' + esc(s.dor_local) : ''}</span>`) : ''}
         ${corpoTags(s)}
         <span class="tag">${quando(s.iniciado_em)} · ${fmtHora(s.iniciado_em)}</span>
       </div>

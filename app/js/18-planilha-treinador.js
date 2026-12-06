@@ -853,7 +853,7 @@ async function montarFeito(r, feitoBase, plano) {
     sb.from('nx_corridas').select('*').eq('id', feitoBase.id).maybeSingle(),
     sb
       .from('nx_membros')
-      .select('nome,corrida,nascimento')
+      .select('nome,corrida,nascimento,sexo')
       .eq('org_id', S.org.id)
       .eq('user_id', feitoBase.aluno_id || plano.aluno_id)
       .maybeSingle(),
@@ -881,7 +881,7 @@ async function montarFeito(r, feitoBase, plano) {
       ${c.rpe != null ? `<div class="metric"><span>Esforço</span><b>${c.rpe}<small>/10</small></b><em>${rpeTxt(c.rpe)}</em></div>` : ''}
     </div>
     ${nexosIntHTML(nexosInteligencia(c, { plano, perfil: perfilCorrida(al || {}), hist: hist90 }))}
-    ${c.dor ? `<div class="card" style="margin-top:10px;border-color:rgba(214,120,0,.35)"><span class="eyebrow" style="color:var(--warn)">Relatou dor${c.dor_local ? ': ' + esc(c.dor_local) : ''}</span></div>` : ''}
+    ${c.dor ? dor3dCardHTML(c.dor_local, (al || {}).sexo, 'equipe') : ''}
     ${corpoTags(c) ? `<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${corpoTags(c)}</div>` : ''}
     ${c.comentario ? `<div class="card" style="margin-top:10px"><span class="eyebrow">Como foi, nas palavras do aluno</span><p style="margin-top:6px">“${esc(c.comentario)}”</p></div>` : ''}
     ${c.comentario_treinador ? `<div class="card coment-tr" data-reac="corrida:${c.id}" style="margin-top:10px"><span class="eyebrow">${I.feed} Seu comentário</span><p style="margin-top:6px;white-space:pre-line">${esc(c.comentario_treinador)}</p></div>` : ''}
