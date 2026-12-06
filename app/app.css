@@ -6200,3 +6200,31 @@ canvas.fz-img{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:c
 .pf-hoje { position: relative; border: 1px dashed var(--line); border-radius: 18px; padding: 12px; margin-top: 8px; pointer-events: none; user-select: none; }
 .pf-hoje .top { display: none; }
 .pf-hoje .fab-reg { display: none; }
+
+/* Salto vertical (CMJ) */
+.sl-passos { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 14px; line-height: 1.45; }
+.sl-prev { display: block; width: 100%; max-width: 240px; margin: 10px auto; border-radius: 12px; background: #000; }
+.sl-salto.off { opacity: 0.5; }
+.sl-par { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.sl-par figure { margin: 0; }
+.sl-par canvas, .sl-par img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: #111; }
+.sl-par img { cursor: zoom-in; }
+.sl-par figcaption { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; font-weight: 700; margin-top: 6px; }
+.sl-nav { display: flex; gap: 6px; }
+.sl-nav .icon-btn { font-size: 20px; line-height: 1; }
+.sl-num { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; margin-top: 6px; }
+.sl-num small { font-size: 22px; font-weight: 700; margin-left: 4px; opacity: 0.7; }
+.sl-hero { margin-top: 12px; }
+.sl-barras { display: flex; align-items: flex-end; gap: 10px; height: 150px; margin: 18px 0 6px; }
+.sl-b { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border: 0; background: none; padding: 0; cursor: pointer; color: inherit; }
+.sl-b i { display: block; width: 100%; height: calc(100px * var(--hf)); min-height: 6px; border-radius: 10px 10px 4px 4px; background: color-mix(in srgb, var(--acc) 45%, transparent); }
+.sl-b.sl-top i { background: var(--acc); }
+.sl-b span { font-weight: 800; font-size: 14px; order: -1; }
+.sl-b small { font-size: 11px; opacity: 0.7; }
+.sl-m { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sl-m:last-child { border-bottom: 0; }
+.sl-m span { font-size: 14px; }
+.sl-m small { display: block; font-size: 12px; color: var(--mute); }
+.sl-m b { font-size: 16px; white-space: nowrap; }
+.sl-hist { display: flex; justify-content: space-between; padding: 8px 10px; border-radius: 10px; color: inherit; }
+.sl-hist.on { background: color-mix(in srgb, var(--acc) 14%, transparent); }
