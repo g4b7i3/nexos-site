@@ -295,8 +295,11 @@ async function slEscolherAluno() {
       r.querySelectorAll('[data-id]').forEach(
         (b) =>
           (b.onclick = () => {
-            closeSheet();
-            location.hash = '#/salto/novo/' + b.dataset.id;
+            // fechar a janela volta um passo no histórico e desfaria a navegação: a tela nova ocupa o lugar da janela
+            const h = '#/salto/novo/' + b.dataset.id;
+            closeSheet(true);
+            if (history.state && history.state.nxPainel) trocarRota(h);
+            else location.hash = h;
           }),
       );
     },
