@@ -76,7 +76,7 @@
 .pix-val b i{font-style:normal;font-family:var(--f-b);font-size:.8rem;font-weight:600;color:var(--mute);margin-left:2px}
 .pix-cta{padding:11px 18px;border-radius:999px;font-weight:800;font-size:.88rem;background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--on-acc);white-space:nowrap}
 @media (max-width:620px){.pix-sel{flex-direction:column;align-items:stretch;gap:12px;margin-top:16px;padding:14px 16px;border-radius:18px}.pix-sel strong{margin-top:8px;font-size:1.02rem}.pix-sub{font-size:.8rem;margin-top:4px}.pix-pe{flex-direction:row;align-items:center;justify-content:space-between;padding:12px 0 0;border-left:0;border-top:1px solid var(--line)}.pix-val{align-items:flex-start}.pix-pe{gap:10px}.pix-val b{font-size:1.25rem}.pix-val b i{font-size:.72rem}.pix-cta{padding:10px 14px;font-size:.8rem}.pix-sel{gap:8px;padding:12px 14px;margin-top:14px}.pix-chip{font-size:.58rem;padding:3px 8px 3px 6px}.pix-sel strong{font-size:.95rem;margin-top:6px}.pix-sub{display:none}.pix-pe{padding-top:8px}.pix-val em{font-size:.66rem}.pix-val b{font-size:1.15rem}.pix-cta{padding:9px 14px}}
-.pl-trust{display:grid;grid-template-columns:repeat(3,1fr);max-width:900px;margin:18px auto 0;border:1px solid var(--line);border-radius:20px;background:var(--card);overflow:hidden}
+.pl-trust{display:grid;grid-template-columns:repeat(2,1fr);max-width:620px;margin:18px auto 0;border:1px solid var(--line);border-radius:20px;background:var(--card);overflow:hidden}
 .tr-i{display:flex;align-items:center;gap:12px;padding:16px 18px;text-align:left;min-width:0}
 .tr-i+.tr-i{border-left:1px solid var(--line)}
 .tr-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(var(--acc-rgb),.1);color:var(--acc)}
@@ -464,9 +464,8 @@ body.com-troca .footer{padding-bottom:96px}
     <span class="ei-pe"><span class="de"><b>R$ 400</b>/mês <span class="ei-an">plano mensal</span></span><span class="vai">Ver plano →</span></span>
   </button>
   <div class="pl-trust reveal">
-    <div class="tr-i"><span class="tr-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><span><b>A partir de R$ 162/mês</b><small>no plano anual</small></span></div>
+    <div class="tr-i"><span class="tr-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><span><b>A partir de R$ 175/mês</b><small>no plano anual</small></span></div>
     <div class="tr-i"><span class="tr-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0z"/></svg></span><span><b>2 camisetas oficiais</b><small>de presente no anual, 1 no semestral</small></span></div>
-    <div class="tr-i"><span class="tr-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span><b>7 dias de garantia</b><small>não gostou, devolvemos o valor</small></span></div>
   </div>
   <div class="pag reveal" id="pagamento">
     <div class="pag-h"><h3>Formas de pagamento</h3><p>Escolha o período e a forma que cabem no seu bolso.</p></div>
@@ -616,7 +615,6 @@ body.com-troca .footer{padding-bottom:96px}
   <template id="rg-corrida">
     <div class="rg">
       <div><b>Atendimento</b><p>Treinador Gabriel Vinícius: segunda a sexta, das 9h às 21h, e sábado, das 9h às 12h. Respondemos em até 12 horas úteis. Mensagens enviadas fora do horário são respondidas no próximo período de atendimento. Aos domingos e feriados, atendemos apenas relatos de dor ou lesão e dúvidas de véspera de prova. Horário sujeito a alterações.</p></div>
-      <div><b>Garantia de 7 dias</b><p>Se nos primeiros 7 dias o plano não for o que você esperava, devolvemos o valor pago.</p></div>
       <div><b>Mensalidade</b><p>No trimestral, no semestral e no anual, você paga todo mês, no Pix ou no cartão, já com o desconto do período. Se preferir, pode parcelar o período inteiro no cartão.</p></div>
       <div><b>Anual à vista</b><p>Pagando o ano inteiro de uma vez no Pix, você ganha 5% a mais de desconto sobre o valor do anual.</p></div>
       <div><b>Cancelamento antes do fim</b><p>Sem multa. Você paga apenas a diferença entre o valor com desconto e o valor do mensal, referente aos meses já utilizados.</p></div>
@@ -639,7 +637,6 @@ body.com-troca .footer{padding-bottom:96px}
   </div>
   <template id="rg-forca">
     <div class="rg">
-      <div><b>Garantia de 7 dias</b><p>Se nos primeiros 7 dias o plano não for o que você esperava, devolvemos o valor pago.</p></div>
       <div><b>Mensalidade</b><p>No trimestral, no semestral e no anual, você paga todo mês, no Pix ou no cartão, já com o desconto do período. Se preferir, pode parcelar o período inteiro no cartão.</p></div>
       <div><b>Anual à vista</b><p>Pagando o ano inteiro de uma vez no Pix, você ganha 5% a mais de desconto sobre o valor do anual.</p></div>
       <div><b>Cancelamento antes do fim</b><p>Sem multa. Você paga apenas a diferença entre o valor com desconto e o valor do mensal, referente aos meses já utilizados.</p></div>
@@ -775,13 +772,13 @@ body.com-troca .footer{padding-bottom:96px}
     m: 'No plano anual, a Força 100% Online sai por <b>R$ 185/mês</b>, com 2 camisetas oficiais de presente.',
     t: 'No semestral e no anual, a mensalidade fica ainda menor. O semestral vem com 1 camiseta e o anual com 2.',
     s: 'No anual, o desconto chega a <b>12%</b> e você ganha 2 camisetas.',
-    a: '<b>O menor valor por mês</b>, 2 camisetas de presente e garantia de 7 dias.',
+    a: '<b>O menor valor por mês</b> e 2 camisetas oficiais de presente.',
   };
   var ISCA = {
     m: 'No plano anual, o Essencial sai por <b>R$ 175/mês</b>, com 2 camisetas oficiais de presente.',
     t: 'No semestral, a mensalidade fica ainda menor e já vem com 1 camiseta de presente.',
     s: 'No anual, o desconto chega a <b>12%</b> e você ganha 2 camisetas.',
-    a: '<b>O menor valor por mês</b>, 2 camisetas de presente e garantia de 7 dias.',
+    a: '<b>O menor valor por mês</b> e 2 camisetas oficiais de presente.',
   };
 
   // tabela de comparação
