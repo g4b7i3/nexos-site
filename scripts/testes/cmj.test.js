@@ -9,10 +9,22 @@ if (!b) throw new Error('Bloco cmj:puro não encontrado no app.');
 const ctx = {};
 vm.runInNewContext(
   b[1] +
-    '\n;Object.assign(this, { slAltura, slVelDec, slSayers, slSamozino, slMargem, slDetectar, slMedir, slResumo, slMudanca });',
+    '\n;Object.assign(this, { slAltura, slVelDec, slSayers, slSamozino, slMargem, slDetectar, slMedir, slResumo, slMudanca, slVivoPasso, slVivoFechar });',
   ctx,
 );
-const { slAltura, slVelDec, slSayers, slSamozino, slMargem, slDetectar, slMedir, slResumo, slMudanca } = ctx;
+const {
+  slAltura,
+  slVelDec,
+  slSayers,
+  slSamozino,
+  slMargem,
+  slDetectar,
+  slMedir,
+  slResumo,
+  slMudanca,
+  slVivoPasso,
+  slVivoFechar,
+} = ctx;
 let falhas = 0;
 const ok = (cond, msg) => {
   if (!cond) {
@@ -69,6 +81,13 @@ function simular(fps, voo, desce = 0.35, ombroTorn = 520) {
   }
   return { fr, t3, t4 };
 }
+// fração de quadro: com 30 quadros o erro cai bem abaixo de um quadro
+{
+  const { fr } = simular(30, 0.5);
+  const d = slDetectar(fr);
+  const m = slMedir(fr, d.saltos[0], d.L, 30);
+  ok(Math.abs(m.voo - 0.5) < 0.4 / 30, `voo com fração de quadro em 30 quadros: ${m.voo.toFixed(4)}`);
+}
 for (const fps of [30, 60, 120, 240]) {
   const voo = 0.5;
   const { fr, t3, t4 } = simular(fps, voo);
@@ -115,6 +134,46 @@ for (const fps of [30, 60, 120, 240]) {
     }
   });
   ok(slDetectar(fr).saltos.length === 0, 'agachar sem tirar o pé do chão não é salto');
+}
+// câmera ao vivo: três saltos seguidos, quadro a quadro como chegam da câmera
+function vivo(fr, fps) {
+  const E = {},
+    acum = [],
+    achados = [];
+  let L = null;
+  for (const f of fr) {
+    acum.push(f);
+    if (!L && acum.length > 20) L = 500;
+    const ev = slVivoPasso(E, acum, L);
+    if (ev && ev.fechar != null) {
+      const r = slVivoFechar(acum, ev.fechar, fps);
+      if (r) achados.push(r.m);
+    }
+  }
+  return achados;
+}
+for (const fps of [30, 60]) {
+  const vs = [0.48, 0.52, 0.45];
+  const partes = vs.map((v) => simular(fps, v).fr);
+  const fr = [];
+  partes.forEach((ps, k) => ps.forEach((f) => fr.push({ t: f.t + k * 3.5, p: f.p })));
+  const ach = vivo(fr, fps);
+  ok(ach.length === 3, `ao vivo achou os 3 saltos (${fps}): ${ach.length}`);
+  ach.forEach((m, k) =>
+    ok(Math.abs(m.voo - vs[k]) < 0.5 / fps, `ao vivo, salto ${k + 1} (${fps}): ${m.voo.toFixed(4)} vs ${vs[k]}`),
+  );
+}
+// agachar e levantar sem saltar não vira salto ao vivo
+{
+  const { fr } = simular(30, 0.5);
+  fr.forEach((f) => {
+    if (f.t > 1.75) {
+      f.p[31] = f.p[32] = [530, 1000, 0.99];
+      f.p[29] = f.p[30] = [490, 998, 0.99];
+      f.p[27] = f.p[28] = [500, 990, 0.99];
+    }
+  });
+  ok(vivo(fr, 30).length === 0, 'ao vivo, agachar não é salto');
 }
 // resumo com peso
 const r = slResumo(
