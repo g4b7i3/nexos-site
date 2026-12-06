@@ -1449,12 +1449,14 @@ function adesaoTexto(aluno, ano) {
   ]
     .map(li)
     .join('')}</ul>
-  <p><b>3. Pagamento, atraso e garantia</b></p>
+  <p><b>3. Pagamento, atraso e ${novo ? 'arrependimento' : 'garantia'}</b></p>
   <ul>${[
     '<b>Como pagar:</b> o aluno paga mês a mês no Pix, já com o desconto do período. No anual, também pode pagar o ano inteiro à vista no Pix.',
     '<b>Vencimento:</b> a primeira mensalidade vence no início do plano. As seguintes vencem no mesmo dia dos meses seguintes.',
     '<b>Atraso:</b> a planilha da semana seguinte é liberada com a mensalidade em dia. Há 5 dias de tolerância após o vencimento. Passado esse prazo, o acompanhamento fica suspenso até o pagamento, e o período contratado continua correndo.',
-    '<b>Garantia de 7 dias:</b> nos primeiros 7 dias a partir da contratação, o aluno pode desistir sem motivo e recebe de volta todo o valor pago, como prevê o Art. 49 do Código de Defesa do Consumidor.',
+    novo
+      ? '<b>Direito de arrependimento:</b> como a contratação é feita pela internet, o aluno pode desistir em até 7 dias a partir da contratação e recebe de volta o valor pago, como prevê o Art. 49 do Código de Defesa do Consumidor.'
+      : '<b>Garantia de 7 dias:</b> nos primeiros 7 dias a partir da contratação, o aluno pode desistir sem motivo e recebe de volta todo o valor pago, como prevê o Art. 49 do Código de Defesa do Consumidor.',
   ]
     .map(li)
     .join('')}</ul>
