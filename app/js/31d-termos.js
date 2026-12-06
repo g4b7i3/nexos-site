@@ -56,7 +56,7 @@ const mesDoCompromisso = (iso) => {
 };
 // preço cheio (mensal) do mesmo plano e da mesma forma de pagamento, quando o plano é um dos da página de planos
 function mensalCheio(ad) {
-  const pl = PLANOS_NEXOS.find((p) => p.nome === ad.plano_nome);
+  const pl = planoDaTabela(ad.plano_nome, ad.compromisso, ad.forma, ad.valor);
   if (!pl) return null;
   return ad.forma === 'cartao' || ad.forma === 'parc' ? pl.cartao[0] : pl.pix[0];
 }
@@ -73,17 +73,19 @@ function compromissoHTML(ad) {
   const econMes = cheio && mensal && cheio > mensal ? cheio - mensal : 0;
   const econTotal =
     ad.forma === 'avista' && cheio
-      ? cheio * 12 - PLANOS_NEXOS.find((p) => p.nome === ad.plano_nome).avista
+      ? cheio * 12 - planoDaTabela(ad.plano_nome, ad.compromisso, ad.forma, ad.valor).avista
       : econMes * c;
+  const plT = planoDaTabela(ad.plano_nome, c, ad.forma, ad.valor);
+  const pct = plT && plT.ano ? pctPlano(plT, c) : PCT_PERIODO[c];
   const camisetas = c === 12 ? 2 : c === 6 && /Integral/.test(ad.plano_nome || '') ? 1 : 0;
   const multaHoje = econMes && (ad.forma === 'pix' || ad.forma === 'cartao') ? econMes * mes : 0;
   return `<div class="card cmp-card">
     <div class="cmp-topo"><span class="cmp-selo">${TERMOS_IC}</span><div class="grow" style="min-width:0"><span class="eyebrow">Compromisso ${nomeP}</span><div class="h2" style="margin-top:2px">${esc(ad.plano_nome || 'Plano Nexos')}</div></div></div>
-    <p class="cmp-frase">Você assinou o Termo de Adesão e garantiu <b>${c} meses de assessoria</b> com <b>${PCT_PERIODO[c]}% de desconto</b> em todas as mensalidades.</p>
+    <p class="cmp-frase">Você assinou o Termo de Adesão e garantiu <b>${c} meses de assessoria</b> com <b>${pct}% de desconto</b> em todas as mensalidades.</p>
     <div class="cmp-datas"><div><small>ASSINADO EM</small><b>${assinado}</b></div><div><small>VÁLIDO ATÉ</small><b>${fmtDia(fim.toISOString())}</b></div><div><small>FORMA</small><b>${esc(FORMAS_PLANO[ad.forma] || 'Combinada com o treinador')}</b></div></div>
     <div class="cmp-prog"><div class="cmp-prog-t"><span>Mês <b>${mes}</b> de ${c}</span><span>${Math.round((mes / c) * 100)}%</span></div><div class="cmp-bar"><i style="width:${(mes / c) * 100}%"></i></div></div>
     <div class="cmp-ben">
-      <div><small>SEU BENEFÍCIO</small><b>${PCT_PERIODO[c]}% de desconto</b>${econTotal > 0 ? `<span>${brl(econTotal)} de economia no período</span>` : '<span>em todas as mensalidades</span>'}</div>
+      <div><small>SEU BENEFÍCIO</small><b>${pct}% de desconto</b>${econTotal > 0 ? `<span>${brl(econTotal)} de economia no período</span>` : '<span>em todas as mensalidades</span>'}</div>
       ${camisetas ? `<div><small>PRESENTE</small><b>${camisetas === 2 ? '2 camisetas' : '1 camiseta'}</b><span>oficiais da Nexos</span></div>` : `<div><small>VALOR FIXO</small><b>Sem reajuste</b><span>até o fim do período</span></div>`}
     </div>
     <div class="cmp-aviso"><b>Um compromisso sério, dos dois lados.</b> A Nexos garante o seu acompanhamento e o valor fixo até ${fmtDia(fim.toISOString())}. Você garante a permanência pelos ${c} meses: é isso que dá direito ao desconto. Se cancelar antes do fim, ${
@@ -135,12 +137,15 @@ function termoDoc(k, { adesao, cons, aluno }) {
     return {
       titulo: 'Termo de Adesão aos Planos da Nexos',
       arq: 'Termo-de-Adesao-Nexos',
-      html: adesaoTexto({
-        nome: al.nome,
-        cpf: adesao.cpf || '',
-        email: al.email || undefined,
-        telefone: al.telefone || undefined,
-      }),
+      html: adesaoTexto(
+        {
+          nome: al.nome,
+          cpf: adesao.cpf || '',
+          email: al.email || undefined,
+          telefone: al.telefone || undefined,
+        },
+        adesaoAno(adesao),
+      ),
       reg: `Assinado em ${fmtDia(adesao.aceito_em)}`,
       registro: [
         `Aluno(a): ${al.nome}${adesao.cpf ? ', CPF ' + adesao.cpf : ''}`,

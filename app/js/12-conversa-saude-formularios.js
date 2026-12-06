@@ -1252,7 +1252,57 @@ function anamneseResumoHTML(a, termo) {
 /* ---------- termo de adesão: só para quem tem compromisso trimestral, semestral ou anual ---------- */
 const ADESAO_VERSAO = '2026-11.2';
 const COMPROMISSO_NOME = { 1: 'mensal', 3: 'trimestral', 6: 'semestral', 12: 'anual' };
-// mesmos valores da página /planos (Pix, cartão todo mês, cartão parcelado por mês e anual à vista no Pix)
+/* planos:puro:inicio */
+// valores 2027, os mesmos da página /planos (Pix, cartão todo mês, cartão parcelado por mês e anual à vista no Pix).
+// Valem para quem entra agora; o gerador de link mostra estes primeiro.
+const PLANOS_NEXOS_2027 = [
+  {
+    k: 'essencial-2027',
+    ano: 2027,
+    nome: 'Corrida Essencial',
+    pix: [200, 192, 184, 175],
+    cartao: [209, 200, 192, 183],
+    parc: [0, 211, 215, 222],
+    avista: 1990,
+  },
+  {
+    k: 'evolucao-2027',
+    ano: 2027,
+    nome: 'Corrida Evolução',
+    pix: [230, 220, 210, 199],
+    cartao: [240, 230, 219, 208],
+    parc: [0, 241, 245, 253],
+    avista: 2265,
+  },
+  {
+    k: 'integral-2027',
+    ano: 2027,
+    nome: 'Integral (Corrida + Força)',
+    pix: [399, 385, 370, 355],
+    cartao: [417, 402, 386, 370],
+    parc: [0, 422, 431, 451],
+    avista: 4045,
+  },
+  {
+    k: 'forca_online-2027',
+    ano: 2027,
+    nome: 'Força 100% Online',
+    pix: [210, 202, 194, 185],
+    cartao: [219, 211, 202, 193],
+    parc: [0, 222, 226, 235],
+    avista: 2105,
+  },
+  {
+    k: 'forca_presencial-2027',
+    ano: 2027,
+    nome: 'Força Online com Avaliação Presencial',
+    pix: [250, 240, 230, 220],
+    cartao: [261, 251, 240, 230],
+    parc: [0, 263, 268, 280],
+    avista: 2505,
+  },
+];
+// valores antigos (até 2026): nunca mudam, porque são os de quem já entrou e dos links já gerados
 const PLANOS_NEXOS = [
   {
     k: 'essencial',
@@ -1296,6 +1346,24 @@ const PLANOS_NEXOS = [
   },
 ];
 const PERIODOS_PLANO = [1, 3, 6, 12];
+const PLANOS_TODOS = [...PLANOS_NEXOS_2027, ...PLANOS_NEXOS];
+// desconto do período sobre o mensal sem compromisso, no Pix todo mês (o mesmo cálculo da página /planos)
+const pctPlano = (pl, per) => {
+  const i = PERIODOS_PLANO.indexOf(+per);
+  return pl && i > 0 ? Math.round((1 - pl.pix[i] / pl.pix[0]) * 100) : 0;
+};
+// de qual tabela é um plano já combinado: pelo nome e pelo valor pago; sem bater com 2027, é a tabela antiga
+function planoDaTabela(nome, per, forma, valor) {
+  const n = String(nome || '').split(' · ')[0];
+  const cands = PLANOS_TODOS.filter((p) => p.nome === n);
+  const i = PERIODOS_PLANO.indexOf(+per),
+    v = +valor || 0;
+  const bate = (p) =>
+    forma === 'avista'
+      ? Math.abs(p.avista - v) < 1 || Math.abs(p.avista / 12 - v) < 1
+      : i >= 0 && (p[forma] ? [p[forma][i]] : [p.pix[i], p.cartao[i], p.parc[i]]).includes(v);
+  return cands.find((p) => p.ano === 2027 && bate(p)) || cands.find((p) => !p.ano) || null;
+}
 const FORMAS_PLANO = {
   pix: 'Pix todo mês',
   cartao: 'Cartão todo mês',
@@ -1307,7 +1375,7 @@ const termoExigido = (per, forma) => +per >= 3 && (forma === 'pix' || forma === 
 const formasDoPeriodo = (per) => ['pix', 'cartao', ...(per > 1 ? ['parc'] : []), ...(per === 12 ? ['avista'] : [])];
 // o que o aluno paga: valor por mês, total do período e como entra no financeiro (valor e a cada quantos meses)
 function precoPlanoNexos(k, per, forma) {
-  const pl = PLANOS_NEXOS.find((p) => p.k === k);
+  const pl = PLANOS_TODOS.find((p) => p.k === k);
   const i = PERIODOS_PLANO.indexOf(+per);
   if (!pl || i < 0 || !formasDoPeriodo(+per).includes(forma)) return null;
   if (forma === 'avista')
@@ -1316,6 +1384,7 @@ function precoPlanoNexos(k, per, forma) {
   const v = pl[forma][i];
   return { mensal: v, total: v * per, cobrar: v, meses: 1 };
 }
+/* planos:puro:fim */
 // o plano combinado, em uma linha (ficha, termo e tela do treinador)
 const planoCombinadoTxt = (p) =>
   p
@@ -1337,15 +1406,29 @@ async function carregarAdesao(force) {
 // dados do aluno no termo: na ficha, são preenchidos ao vivo com o que ele digitou na etapa 1 (.ad-nome, .ad-email, .ad-tel)
 const adesaoAlunoHTML = (a = {}) =>
   `<p><b>Aluno(a):</b> <b class="ad-nome">${esc(a.nome || '(seu nome completo)')}</b>${a.cpf !== undefined ? `, CPF <span class="ad-cpf">${esc(a.cpf || '')}</span>` : ''}${a.email !== undefined ? `, e-mail <span class="ad-email">${esc(a.email || '')}</span>` : ''}${a.telefone !== undefined ? `, WhatsApp <span class="ad-tel">${esc(a.telefone || '')}</span>` : ''}, conforme os dados da ficha de cadastro.</p>`;
-function adesaoTexto(aluno) {
+// ano 2027: termo com os valores 2027; sem ano, o texto antigo, igual ao que os alunos já aceitaram
+function adesaoTexto(aluno, ano) {
   const li = (t) => `<li>${t}</li>`;
-  const planos = [
+  const novo = ano === 2027;
+  const n0 = (v) => v.toLocaleString('pt-BR');
+  const n2 = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const ess = PLANOS_NEXOS_2027[0];
+  const planos2027 = PLANOS_NEXOS_2027.map((p) => [
+    p.nome,
+    `${p.pix[1]} (${pctPlano(p, 3)}%)`,
+    `${p.pix[2]} (${pctPlano(p, 6)}%)`,
+    `${p.pix[3]} (${pctPlano(p, 12)}%)`,
+    `${n0(p.avista)} (R$ ${n2(p.avista / 12)}/mês)`,
+    String(p.pix[0]),
+  ]);
+  const planosAntigos = [
     ['Corrida Essencial', '175', '169', '162', '1.845 (R$ 153,75/mês)', '180'],
     ['Corrida Evolução', '214', '207', '198', '2.255 (R$ 187,92/mês)', '220'],
     ['Integral (Corrida + Força)', '377', '366', '350', '3.990 (R$ 332,50/mês)', '389'],
     ['Força 100% Online', '184', '179', '171', '1.950 (R$ 162,50/mês)', '190'],
     ['Força Online com Avaliação Presencial', '214', '207', '198', '2.255 (R$ 187,92/mês)', '220'],
   ];
+  const planos = novo ? planos2027 : planosAntigos;
   return `<p><b>Termo de Adesão aos Planos da Nexos</b> · versão ${ADESAO_VERSAO}</p>
   <p>Ao aceitar este termo, o aluno contrata um plano de treino da Nexos Performance e Saúde e concorda com as regras abaixo, que valem para os planos trimestral, semestral e anual pagos no Pix.</p>
   <p><b>1. Partes e objeto</b></p>
@@ -1353,7 +1436,11 @@ function adesaoTexto(aluno) {
   ${aluno ? adesaoAlunoHTML(aluno) : '<p><b>Aluno(a):</b> nome completo, e-mail e WhatsApp informados na ficha de cadastro.</p>'}
   <p><b>Objeto:</b> prestação de serviço de treinamento esportivo online, com planilha ou prescrição de treino, acompanhamento pelo aplicativo Nexos e as avaliações descritas no plano escolhido. O serviço é 100% online; no plano Força Online com Avaliação Presencial, apenas a avaliação e a reavaliação físicas são feitas pessoalmente.</p>
   <p><b>2. Planos, períodos e valores</b></p>
-  <p>Quanto maior o período de compromisso, menor a mensalidade: trimestral 3%, semestral 6% e anual 10% abaixo do valor mensal sem compromisso. Valores por mês no Pix (trimestral / semestral / anual), anual à vista no Pix e, como referência, o valor mensal sem compromisso:</p>
+  <p>${
+    novo
+      ? 'Quanto maior o período de compromisso, menor a mensalidade. Pagando mês a mês no Pix, o desconto de cada plano sobre o valor mensal sem compromisso aparece entre parênteses. Valores por mês no Pix (trimestral / semestral / anual), anual à vista no Pix e, como referência, o valor mensal sem compromisso:'
+      : 'Quanto maior o período de compromisso, menor a mensalidade: trimestral 3%, semestral 6% e anual 10% abaixo do valor mensal sem compromisso. Valores por mês no Pix (trimestral / semestral / anual), anual à vista no Pix e, como referência, o valor mensal sem compromisso:'
+  }</p>
   <ul>${planos.map((p) => li(`<b>${p[0]}:</b> R$ ${p[1]} / ${p[2]} / ${p[3]} · à vista R$ ${p[4]} · referência sem compromisso R$ ${p[5]}`)).join('')}</ul>
   <ul>${[
     '<b>Compromisso:</b> no trimestral, semestral e anual, o aluno se compromete com todo o período, e é por isso que paga menos por mês.',
@@ -1373,8 +1460,12 @@ function adesaoTexto(aluno) {
     .join('')}</ul>
   <p><b>4. Cancelamento, pausa e troca de plano</b></p>
   <ul>${[
-    '<b>Cancelamento antes do fim, pagando mês a mês:</b> sem multa. O aluno paga a diferença entre o valor com desconto e o valor mensal sem compromisso, referente aos meses já utilizados. Exemplo: Corrida Essencial anual cancelado no 4º mês = 4 × (R$ 180 − R$ 162) = R$ 72.',
-    '<b>Cancelamento antes do fim, pagando à vista:</b> o aluno recebe de volta o valor pago menos os meses já utilizados, cobrados pelo valor mensal sem compromisso. Exemplo: Corrida Essencial anual à vista (R$ 1.845) cancelado no 4º mês = R$ 1.845 − 4 × R$ 180 = R$ 1.125 devolvidos.',
+    novo
+      ? `<b>Cancelamento antes do fim, pagando mês a mês:</b> sem multa. O aluno paga a diferença entre o valor com desconto e o valor mensal sem compromisso, referente aos meses já utilizados. Exemplo: Corrida Essencial anual cancelado no 4º mês = 4 × (R$ ${ess.pix[0]} − R$ ${ess.pix[3]}) = R$ ${4 * (ess.pix[0] - ess.pix[3])}.`
+      : '<b>Cancelamento antes do fim, pagando mês a mês:</b> sem multa. O aluno paga a diferença entre o valor com desconto e o valor mensal sem compromisso, referente aos meses já utilizados. Exemplo: Corrida Essencial anual cancelado no 4º mês = 4 × (R$ 180 − R$ 162) = R$ 72.',
+    novo
+      ? `<b>Cancelamento antes do fim, pagando à vista:</b> o aluno recebe de volta o valor pago menos os meses já utilizados, cobrados pelo valor mensal sem compromisso. Exemplo: Corrida Essencial anual à vista (R$ ${n0(ess.avista)}) cancelado no 4º mês = R$ ${n0(ess.avista)} − 4 × R$ ${ess.pix[0]} = R$ ${n0(ess.avista - 4 * ess.pix[0])} devolvidos.`
+      : '<b>Cancelamento antes do fim, pagando à vista:</b> o aluno recebe de volta o valor pago menos os meses já utilizados, cobrados pelo valor mensal sem compromisso. Exemplo: Corrida Essencial anual à vista (R$ 1.845) cancelado no 4º mês = R$ 1.845 − 4 × R$ 180 = R$ 1.125 devolvidos.',
     '<b>Como cancelar:</b> por mensagem ao treinador, no aplicativo ou no WhatsApp. O cancelamento vale a partir do mês seguinte ao pedido.',
     '<b>Pausa:</b> no semestral e no anual, o aluno pode pausar o plano por até 30 dias, uma vez por período, em caso de lesão, doença ou viagem. O plano é estendido pelo mesmo tempo.',
     '<b>Troca para um plano mais completo:</b> a qualquer momento, pagando só a diferença entre os valores mensais.',
@@ -1403,6 +1494,9 @@ function adesaoTexto(aluno) {
     .map(li)
     .join('')}</ul>`;
 }
+// tabela do plano do aluno: plano e valor que vêm do financeiro (ad.plano) ou do registro do aceite (ad.plano_nome)
+const adesaoAno = (ad) =>
+  ad ? (planoDaTabela(ad.plano || ad.plano_nome, ad.compromisso, ad.forma || 'pix', ad.valor) || {}).ano : undefined;
 const adesaoResumo = (ad) =>
   `<div class="card" style="margin-bottom:12px"><span class="eyebrow">Seu plano</span><div class="h2" style="margin-top:4px">${esc(ad.plano || 'Plano Nexos')}</div><p class="small muted" style="margin-top:4px">Período ${COMPROMISSO_NOME[ad.compromisso] || ''}${ad.valor != null && +ad.valor > 0 ? ` · ${brl(+ad.valor)} por mês` : ''}</p></div>`;
 function viewAdesao(ad) {
@@ -1414,7 +1508,7 @@ function viewAdesao(ad) {
       <p class="eyebrow">Seu plano</p><h1 class="h1" style="margin-top:4px">Termo de adesão</h1>
       <p class="muted small" style="margin:8px 0 14px">Como o seu plano tem compromisso ${COMPROMISSO_NOME[ad.compromisso] || ''} no Pix, estas são as regras combinadas entre você e a Nexos. Leia com calma:</p>
       ${adesaoResumo(ad)}
-      <div class="card termo">${adesaoTexto({ nome: S.me.nome, cpf: '', email: S.me.email || S.user.email || '', telefone: S.me.telefone ? MASCARA.tel(S.me.telefone) : '' })}</div>
+      <div class="card termo">${adesaoTexto({ nome: S.me.nome, cpf: '', email: S.me.email || S.user.email || '', telefone: S.me.telefone ? MASCARA.tel(S.me.telefone) : '' }, adesaoAno(ad))}</div>
       <form id="f-adesao" style="margin-top:16px">
         <label class="field"><span>Seu CPF *</span><input class="input" name="cpf" data-mask="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" required></label>
         <label class="aceite"><input type="checkbox" name="a" required><span>Eu, <b>${esc(S.me.nome)}</b>, li e concordo com o Termo de Adesão, com o plano e o período ${COMPROMISSO_NOME[ad.compromisso] || ''}.</span></label>
@@ -1465,5 +1559,5 @@ async function viewAdesaoLida() {
   const ad = await carregarAdesao();
   $app.innerHTML = `<a class="back" href="#/perfil">${I.back} Perfil</a><p class="eyebrow">Seu plano</p><h1 class="h1">Termo de adesão</h1>
     ${termoExigido(ad.compromisso, ad.forma) ? `<div style="margin-top:12px">${adesaoResumo(ad)}</div>${ad.aceito_em ? `<span class="tag ok">Você aceitou em ${fmtDia(ad.aceito_em)} · versão ${ADESAO_VERSAO}</span>` : ''}` : '<p class="small muted" style="margin-top:12px">Este termo vale para os planos trimestral, semestral e anual pagos no Pix.</p>'}
-    <div class="card termo" style="margin-top:16px">${adesaoTexto()}</div>`;
+    <div class="card termo" style="margin-top:16px">${adesaoTexto(null, adesaoAno(ad))}</div>`;
 }

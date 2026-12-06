@@ -593,7 +593,7 @@ async function viewFicha(token) {
         ${
           comTermo
             ? `<div class="ficha-plano" style="margin-top:14px"><span class="eyebrow">Termo de adesão · seu plano</span><b>${esc(info.plano.nome)} · ${esc(COMPROMISSO_NOME[info.plano.periodo] || '')}</b><span class="small muted">${esc(planoCombinadoTxt(info.plano).split(' · ').slice(2).join(' · '))}</span></div>
-        <div class="ficha-termo termo" style="margin-top:8px">${adesaoTexto({ nome: info.nome, cpf: '', email: '', telefone: info.telefone })}</div>
+        <div class="ficha-termo termo" style="margin-top:8px">${adesaoTexto({ nome: info.nome, cpf: '', email: '', telefone: info.telefone }, (PLANOS_TODOS.find((p) => p.k === info.plano.k) || planoDaTabela(info.plano.nome, info.plano.periodo, info.plano.forma, info.plano.mensal) || {}).ano)}</div>
         <label class="ficha-aceite"><input type="checkbox" name="adesao"><span>Eu, <b class="ad-nome">${esc(info.nome || '(seu nome completo)')}</b>, CPF <span class="ad-cpf"></span>, li e aceito o Termo de Adesão do plano ${esc(info.plano.nome)} ${esc(COMPROMISSO_NOME[info.plano.periodo] || '')}. *</span></label>`
             : info.plano
               ? `<div class="ficha-plano" style="margin-top:14px"><span class="eyebrow">Seu plano</span><b>${esc(info.plano.nome)} · ${esc(COMPROMISSO_NOME[info.plano.periodo] || '')}</b><span class="small muted">${esc(planoCombinadoTxt(info.plano).split(' · ').slice(2).join(' · '))}</span></div>`
@@ -970,7 +970,7 @@ async function staffFormularios(id) {
     <form id="f-gl" style="margin-top:16px"><label class="field"><span>Nome da pessoa (opcional)</span><input class="input" name="nome" placeholder="Já aparece preenchido para ela"></label>
     <label class="field"><span>WhatsApp (opcional)</span><input class="input" name="telefone" data-mask="tel" inputmode="numeric" placeholder="(98) 9 9999-9999"></label>
     <p class="tiny dim" style="margin:-4px 0 14px">Com o número, o WhatsApp já abre na conversa dela.</p>
-    <label class="field"><span>Plano</span><select class="input" name="plano">${PLANOS_NEXOS.map((p) => `<option value="${p.k}">${esc(p.nome)}</option>`).join('')}<option value="">Sem plano (parceria ou combinar depois)</option></select></label>
+    <label class="field"><span>Plano</span><select class="input" name="plano"><optgroup label="Novos valores 2027">${PLANOS_NEXOS_2027.map((p) => `<option value="${p.k}">${esc(p.nome)} · 2027</option>`).join('')}</optgroup><option value="">Sem plano (parceria ou combinar depois)</option><optgroup label="Valores antigos">${PLANOS_NEXOS.map((p) => `<option value="${p.k}">${esc(p.nome)} · valor antigo</option>`).join('')}</optgroup></select></label>
     <div class="grid2" id="gl-per"><label class="field"><span>Período</span><select class="input" name="periodo">${PERIODOS_PLANO.map((v) => `<option value="${v}" ${v === 12 ? 'selected' : ''}>${COMPROMISSO_NOME[v][0].toUpperCase() + COMPROMISSO_NOME[v].slice(1)}</option>`).join('')}</select></label>
     <label class="field"><span>Pagamento</span><select class="input" name="forma"></select></label></div>
     <div class="ficha-plano" id="gl-res" style="margin:-2px 0 14px"></div>
@@ -982,7 +982,7 @@ async function staffFormularios(id) {
             per = +fm.periodo.value,
             forma = fm.forma.value,
             pr = precoPlanoNexos(k, per, forma);
-          return pr ? { k, nome: PLANOS_NEXOS.find((p) => p.k === k).nome, periodo: per, forma, ...pr } : null;
+          return pr ? { k, nome: PLANOS_TODOS.find((p) => p.k === k).nome, periodo: per, forma, ...pr } : null;
         };
         const atualizar = () => {
           const sem = !fm.plano.value;
