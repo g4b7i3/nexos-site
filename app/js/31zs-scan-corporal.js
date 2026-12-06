@@ -591,7 +591,14 @@ async function scImagem(arq) {
   cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
   return cv;
 }
-async function scDetectar(cv) {
+// uma análise por vez: se duas rodassem juntas, uma voltaria o motor para o modo de vídeo no meio da outra
+let scFila = Promise.resolve();
+function scDetectar(cv) {
+  const r = scFila.then(() => scDetectarUm(cv));
+  scFila = r.catch(() => {});
+  return r;
+}
+async function scDetectarUm(cv) {
   const motor = await psMotor();
   let r = null;
   try {
