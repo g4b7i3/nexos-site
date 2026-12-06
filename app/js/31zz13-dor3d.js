@@ -108,6 +108,40 @@ function dorRegioes(texto) {
 }
 /* dor3d:puro:fim */
 
+/* dor3d:ex:inicio */
+/** exercícios para a região da dor: os das condições comuns dessa região no Corpo 3D (o que costuma ajudar) ou,
+ *  se a região não tem condição cadastrada, os que fortalecem os músculos dela. Devolve também os sinais de alerta. */
+function dor3dExercicios(k) {
+  const d = C3D_DOR[k];
+  if (!d) return { tipo: null, itens: [], alertas: [], conds: [] };
+  const [reg, alvo] = d;
+  const conds = (C3D_REG[reg].cond || []).filter((c) => c.alvo.some((n) => alvo.includes(n)));
+  if (conds.length) {
+    const itens = [];
+    conds.forEach((c) =>
+      c.ex.forEach((id) => {
+        if (!C3D_EX[id]) return;
+        const it =
+          itens.find((x) => x.id === id) ||
+          (itens.push({ id, t: C3D_EX[id].t, r: C3D_EX[id].r, para: [] }), itens[itens.length - 1]);
+        it.para.push(c.t);
+      }),
+    );
+    const alertas = [...new Set(conds.flatMap((c) => c.alerta))].slice(0, 4);
+    return { tipo: 'cond', itens, alertas, conds: conds.map((c) => ({ id: c.id, t: c.t })), reg };
+  }
+  let ids = Object.keys(C3D_EX).filter((id) => C3D_EX[id].m.some((n) => alvo.includes(n)));
+  if (!ids.length) ids = Object.keys(C3D_EX).filter((id) => C3D_EX[id].r === reg);
+  return {
+    tipo: 'forca',
+    itens: ids.map((id) => ({ id, t: C3D_EX[id].t, r: C3D_EX[id].r, para: [] })),
+    alertas: [],
+    conds: [],
+    reg,
+  };
+}
+/* dor3d:ex:fim */
+
 let dor3dSeq = 0;
 const DOR3D_AZUL = '#2f7bff';
 /** cartão "Relatou dor" com o Corpo 3D anatômico: as estruturas da região da dor em azul; quem = 'aluno' ou 'equipe' */
@@ -131,6 +165,7 @@ function dor3dCardHTML(texto, sexo, quem) {
     <p class="small" style="margin-top:8px"><span class="dor3d-pt"></span>${quem === 'aluno' ? 'Em azul, as estruturas da região onde você marcou a dor' : 'Em azul, as estruturas da região onde o aluno marcou a dor'}: <b class="dor3d-nome">${esc(vistas[0].semLado ? vistas[0].nome : vistas[0].rotulo)}</b>. Isso mostra a região, não qual estrutura está doendo.${semLado ? ' O lado não foi informado.' : ''}</p>
     <p class="tiny dim dor3d-est" style="margin-top:4px">Gire com um dedo, aproxime com dois e toque numa estrutura para ver o nome.</p>
     ${quem === 'aluno' ? '<p class="tiny dim" style="margin-top:4px">Se a dor continuar nos próximos treinos, avise o seu treinador.</p>' : ''}
+    <div class="dor3d-exs"></div>
     <a class="btn ghost sm c3d-bt" id="${id}-abrir" href="${c3dRotaDor(vistas[0].k + '_' + vistas[0].lado)}" style="margin-top:10px">${C3D_IC}Abrir no Corpo 3D</a>
   </div>`;
 }
@@ -204,9 +239,64 @@ async function dor3dMontar(id, vistas, tentativa = 0) {
       else cena.condicao(alvo);
     };
     cena.condicao(alvo);
+    dor3dExsHTML(card, v, lado, cena, alvo);
   };
   card.querySelectorAll('.dor3d-chips .chip').forEach((b) => (b.onclick = () => mostrar(+b.dataset.i)));
   mostrar(0);
+}
+
+// lista de exercícios no cartão: tocar mostra no 3D os músculos que o exercício trabalha
+function dor3dExsHTML(card, v, lado, cena, alvo) {
+  const box = card.querySelector('.dor3d-exs');
+  const ex = dor3dExercicios(v.k);
+  const aluno = !S.staff;
+  if (!ex.itens.length) {
+    box.innerHTML = `<p class="small muted" style="margin-top:12px">${aluno ? 'Converse com o seu treinador sobre exercícios para essa região.' : 'Não há exercícios cadastrados no Corpo 3D para essa região.'}</p>`;
+    return;
+  }
+  const [reg] = C3D_DOR[v.k];
+  // a condição de cada exercício só aparece quando muda entre eles (senão já está no texto acima)
+  const todasIguais = ex.itens.every((e) => e.para.join() === ex.itens[0].para.join());
+  box.innerHTML = `<p class="sec-lbl" style="margin-top:14px">${ex.tipo === 'cond' ? 'Exercícios que costumam ajudar' : 'Exercícios que fortalecem essa região'}</p>
+    <p class="tiny dim" style="margin:-2px 0 8px">${
+      ex.tipo === 'cond'
+        ? `Fortalecimento indicado nas condições mais comuns dessa região em quem corre: ${esc(ex.conds.map((c) => c.t).join(', '))}.`
+        : 'Fortalecem os músculos da região. Não são tratamento.'
+    } ${aluno ? 'Converse com o seu treinador antes de incluir no treino. Ele ajusta carga e quantidade.' : 'Ajuste carga e quantidade ao momento do aluno.'}</p>
+    <div class="stack">${ex.itens
+      .map(
+        (e) =>
+          `<button type="button" class="list-item dor3d-x" data-x="${e.id}" data-r="${e.r}"><span class="ativ-ic">${C3D_IC}</span><div class="grow"><b>${esc(e.t)}</b>${e.para.length && !todasIguais ? `<div class="small muted">${esc(e.para.join(' · '))}</div>` : ''}</div><span class="small muted">${e.r === reg ? 'ver no 3D' : 'abrir'}</span></button>`,
+      )
+      .join('')}</div>
+    <button type="button" class="link-btn small dor3d-volta" hidden style="margin-top:8px">Mostrar de novo a região da dor</button>
+    ${
+      ex.alertas.length
+        ? `<div class="c3d-alerta" style="margin-top:12px"><b>Procure um profissional de saúde se tiver</b><ul>${ex.alertas.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>`
+        : ''
+    }`;
+  const volta = box.querySelector('.dor3d-volta');
+  box.querySelectorAll('.dor3d-x').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const id = b.dataset.x;
+        // exercício de outra região: abre o Corpo 3D completo nele
+        if (b.dataset.r !== reg) return (location.hash = `#/corpo3d/${b.dataset.r}/${lado}/x-${id}`);
+        box.querySelectorAll('.dor3d-x').forEach((x) => x.classList.toggle('on', x === b));
+        cena.exercicio(C3D_EX[id].m);
+        card.querySelector('.dor3d-est').textContent =
+          `${C3D_EX[id].t}: em destaque, os músculos que o exercício trabalha.`;
+        volta.hidden = false;
+        card.querySelector('.dor3d-vp').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }),
+  );
+  volta.onclick = () => {
+    box.querySelectorAll('.dor3d-x').forEach((x) => x.classList.remove('on'));
+    cena.condicao(alvo);
+    card.querySelector('.dor3d-est').textContent =
+      'Gire com um dedo, aproxime com dois e toque numa estrutura para ver o nome.';
+    volta.hidden = true;
+  };
 }
 
 /* ---------- treinos de força: a etiqueta "Dor" abre o boneco numa janela ---------- */

@@ -6300,3 +6300,5 @@ canvas.fz-img{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:c
 button.tag.dor3d-abrir{border:0;cursor:pointer;font-family:inherit;text-decoration:underline;text-underline-offset:2px}
 .dor3d-vp{height:340px;margin:10px -6px 0}
 .dor3d-chips{margin-top:10px}
+button.list-item.dor3d-x{width:100%;text-align:left}
+button.list-item.dor3d-x.on{border-color:var(--acc)}

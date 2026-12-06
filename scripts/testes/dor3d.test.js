@@ -33,3 +33,22 @@ ok(v('') === '' && v(null) === '' && v('cansaço geral') === '', 'sem região re
 ok(dorRegioes('Panturilha esquerda')[0].rotulo === 'Panturrilha esquerda', 'rótulo corrigido e no feminino');
 ok(dorRegioes('joelho direito')[0].rotulo === 'Joelho direito', 'rótulo no masculino');
 console.log('Dor em 3D: locais e lados conferidos.');
+
+// exercícios da região: os das condições do Corpo 3D, e fortalecimento quando a região não tem condição
+const dados = fs.readFileSync(path.join(__dirname, '../../app/js/31zd-corpo3d-dados.js'), 'utf8');
+const mx = src.match(/\/\* dor3d:ex:inicio \*\/([\s\S]*?)\/\* dor3d:ex:fim \*\//);
+if (!mx) throw new Error('bloco dor3d:ex não encontrado');
+const { dor3dExercicios, C3D_DOR } = new Function(`${dados}; ${mx[1]}; return { dor3dExercicios, C3D_DOR };`)();
+const ids = (k) => dor3dExercicios(k).itens.map((e) => e.id);
+ok(
+  dor3dExercicios('panturrilha').tipo === 'cond' && ids('panturrilha').includes('panturrilha-pe'),
+  'panturrilha: elevação de panturrilha',
+);
+ok(ids('coxa_t').includes('nordica'), 'posterior da coxa: nórdica');
+ok(ids('ombro').includes('rotacao-externa'), 'ombro: rotação externa');
+ok(ids('lombar').includes('bird-dog'), 'lombar: bird-dog');
+ok(dor3dExercicios('panturrilha').alertas.length > 0, 'panturrilha tem sinais de alerta');
+ok(dor3dExercicios('peito').tipo === 'forca' && ids('peito').includes('supino'), 'peito: fortalecimento');
+// toda região de dor do Corpo 3D tem exercício, menos o pescoço (sem exercício cadastrado)
+Object.keys(C3D_DOR).forEach((k) => ok(k === 'pescoco' || ids(k).length > 0, 'exercícios para ' + k));
+console.log('Dor em 3D: exercícios de cada região conferidos.');
