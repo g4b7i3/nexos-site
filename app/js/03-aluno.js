@@ -1473,7 +1473,6 @@ function recadoAbrir(r) {
     <div class="rc-sep"></div>
     <label class="rc-lb" for="rc-ta">Quer comentar?</label>
     <textarea class="textarea rc-ta" id="rc-ta" rows="3" maxlength="600" placeholder="Escreva para o ${esc(primeiro)}…"></textarea>
-    <div class="rc-chips">${['Valeu, treinador!', 'Bora!', 'Tamo junto!'].map((t) => `<button type="button" class="rc-chip" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
     <button type="button" class="btn block" data-env style="margin-top:16px">Enviar comentário</button>
     ${r.url && r.url !== '#/' ? `<button type="button" class="btn ghost block" data-ver style="margin-top:8px">Ver agora</button>` : ''}
     <button type="button" class="btn ghost block" data-pular style="margin-top:8px">Pular</button>
@@ -1493,12 +1492,6 @@ function recadoAbrir(r) {
       );
   };
   ov.onclick = async (e) => {
-    const c = e.target.closest('[data-t]');
-    if (c) {
-      ta.value = c.dataset.t;
-      ta.focus();
-      return;
-    }
     if (e.target.closest('[data-pular]')) return fechar();
     // recado com destino: fecha e leva direto para a tela
     if (e.target.closest('[data-ver]')) {
