@@ -67,7 +67,7 @@ function formulario() {
       ${campo('E-mail', '<input name="email" type="email" autocomplete="email" required>', 'Aluno da Nexos usa o mesmo e-mail do app da assessoria.')}
       ${campo('Crie uma senha', '<input name="senha" type="password" autocomplete="new-password" required minlength="8">', 'Pelo menos 8 caracteres. Aluno da Nexos usa a senha do app da assessoria.')}
       ${campo('Repita a senha', '<input name="senha2" type="password" autocomplete="new-password" required minlength="8">')}
-      <label class="row" style="margin-top:18px;gap:10px;align-items:flex-start"><input type="checkbox" name="aceite" style="margin-top:4px"><span class="lbl" style="line-height:1.5">Concordo em usar o Clube com respeito à turma e em importar para o app só livros que eu tenho o direito de ler.</span></label>
+      
       <button class="btn bloco" style="margin-top:22px">Enviar pedido</button>
     </form>
     <p class="lbl" style="margin-top:22px">Já faz parte do Clube? <a class="link" href="../">Entrar</a></p></div>`;
@@ -87,7 +87,6 @@ function formulario() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v('email'))) return aviso('Confira o seu e-mail.', true);
     if (f.senha.value.length < 8) return aviso('A senha precisa ter pelo menos 8 caracteres.', true);
     if (f.senha.value !== f.senha2.value) return aviso('As duas senhas não são iguais.', true);
-    if (!f.aceite.checked) return aviso('Marque que você concorda para enviar.', true);
     const b = f.querySelector('button.btn');
     b.disabled = true;
     b.textContent = 'Enviando…';
