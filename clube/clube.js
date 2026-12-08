@@ -141,7 +141,7 @@ function viewEntrar(modo = 'entrar') {
       <button class="btn bloco" style="margin-top:22px">${cad ? 'Criar conta' : modo === 'esqueci' ? 'Mandar o link' : 'Entrar'}</button>
     </form>
     <div style="margin-top:22px;display:flex;flex-direction:column;gap:14px;align-items:flex-start">
-      ${modo !== 'entrar' ? '<button class="link" data-m="entrar">Já tenho conta</button>' : '<button class="link" data-m="criar">Criar conta</button><button class="link" data-m="esqueci">Esqueci a senha</button>'}
+      ${modo !== 'entrar' ? '<button class="link" data-m="entrar">Já tenho conta</button>' : '<a class="link" href="cadastro/">Quero entrar no Clube</a><button class="link" data-m="esqueci">Esqueci a senha</button>'}
     </div></div>`;
   $app.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => viewEntrar(b.dataset.m)));
   const f = document.getElementById('f-ent');
@@ -2166,7 +2166,9 @@ async function viewRetro() {
 async function viewPerfil(uid) {
   navegar('voce');
   const nomes = await nomesMembros();
-  const p = nomes[uid] || {};
+  const { data: pm } = await sb.from('clube_membros').select('nome,papel,perfil').eq('user_id', uid).maybeSingle();
+  const p = pm || nomes[uid] || {};
+  const pf = p.perfil || {};
   const { data } = await sb
     .from('clube_leituras')
     .select('*')
@@ -2178,6 +2180,10 @@ async function viewPerfil(uid) {
   const lendo = l.filter((x) => x.status === 'lendo');
   $app.innerHTML = `<a href="javascript:history.back()" class="lbl row" style="gap:4px;text-decoration:none">${ic('voltar')} Voltar</a>
     <div class="lbl" style="margin-top:14px">${p.papel === 'mediadora' ? 'Mediadora do Clube' : 'Membro do Clube'}</div><h1 class="h1">${esc(p.nome || 'Membro')}</h1>
+    ${pf.sobre ? `<p class="serif" style="margin-top:10px;font-size:17px;line-height:1.55;color:var(--mid)">“${esc(pf.sobre)}”</p>` : ''}
+    ${pf.melhor_livro ? `<div class="hr"></div><div class="lbl">A melhor leitura que já fez</div><p class="serif" style="font-size:20px;margin-top:6px">${esc(pf.melhor_livro)}${pf.melhor_autor ? `<span class="lbl" style="font-family:Inter"> · ${esc(pf.melhor_autor)}</span>` : ''}</p>` : ''}
+    ${pf.autor_favorito ? `<div class="lbl" style="margin-top:14px">Autor favorito</div><p style="margin-top:4px">${esc(pf.autor_favorito)}</p>` : ''}
+    ${(pf.generos || []).length ? `<div class="chips" style="margin-top:14px">${pf.generos.map((g) => `<span class="chip">${esc(g)}</span>`).join('')}</div>` : ''}
     <div class="grid2" style="margin-top:20px"><div><div class="num">${lidos.length}</div><div class="lbl">${lidos.length === 1 ? 'livro lido' : 'livros lidos'}</div></div><div><div class="num">${new Set(lidos.map((x) => x.pais_cod).filter(Boolean)).size}</div><div class="lbl">países</div></div></div>
     ${lendo.length ? `<div class="hr"></div><div class="lbl">Lendo agora</div><div class="lista">${lendo.map((x) => `<div><div class="grow"><b class="serif">${esc(x.titulo)}</b><div class="lbl">${Math.round(x.progresso * 100)}%</div></div></div>`).join('')}</div>` : ''}
     <div class="hr"></div><div class="lbl">Estante</div><div class="lista">${lidos.map((x) => `<div><div class="grow"><b class="serif">${esc(x.titulo)}</b><div class="lbl">${esc(x.autor)}</div>${x.resenha ? `<p style="margin-top:6px;line-height:1.5">${esc(x.resenha)}</p>` : ''}</div><span class="lbl">${x.nota ? '★'.repeat(x.nota) : ''}</span></div>`).join('') || '<p class="vazio">Nenhum livro terminado ainda.</p>'}</div>
@@ -2386,7 +2392,7 @@ async function viewMediadora() {
         ? `<div class="lbl" style="margin-top:26px">Pedidos para entrar (${pedidos.length})</div><div class="lista" id="pedidos">${pedidos
             .map(
               (x) =>
-                `<div style="flex-wrap:wrap"><div class="grow"><b>${esc(x.nome || 'Sem nome')}</b><div class="lbl">${x.plano === 'aluno_nexos' ? 'Aluno da Nexos (de graça)' : 'De fora (assinatura de R$ 30)'} · pediu em ${new Date(x.criado_em).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}</div><div class="lbl" data-mail="${x.user_id}"></div></div><button class="btn" data-ok="${x.user_id}" style="min-height:36px;padding:8px 16px">Aceitar</button><button class="link" data-nao="${x.user_id}" style="color:var(--err)">Recusar</button></div>`,
+                `<div style="flex-wrap:wrap"><div class="grow"><b>${esc(x.nome || 'Sem nome')}</b><div class="lbl">${x.plano === 'aluno_nexos' ? 'Aluno da Nexos (de graça)' : 'De fora (assinatura de R$ 30)'} · pediu em ${new Date(x.criado_em).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}</div><div class="lbl" data-mail="${x.user_id}"></div>${x.perfil && x.perfil.melhor_livro ? `<div class="lbl" style="margin-top:4px">Melhor leitura: ${esc(x.perfil.melhor_livro)}${x.perfil.melhor_autor ? ' (' + esc(x.perfil.melhor_autor) + ')' : ''}${x.perfil.livros_ano ? ' · lê ' + esc(x.perfil.livros_ano) + ' livros por ano' : ''}</div>` : ''}<div class="lbl" data-contato="${x.user_id}"></div></div><button class="btn" data-ok="${x.user_id}" style="min-height:36px;padding:8px 16px">Aceitar</button><button class="link" data-nao="${x.user_id}" style="color:var(--err)">Recusar</button></div>`,
             )
             .join('')}</div>`
         : ''
@@ -2473,6 +2479,18 @@ async function viewMediadora() {
       const em = (data && data.emails) || {};
       ped.querySelectorAll('[data-mail]').forEach((d) => (d.textContent = em[d.dataset.mail] || ''));
     });
+    sb.from('clube_membros_priv')
+      .select('*')
+      .in(
+        'user_id',
+        pedidos.map((x) => x.user_id),
+      )
+      .then(({ data }) =>
+        (data || []).forEach((c) => {
+          const d = ped.querySelector(`[data-contato="${c.user_id}"]`);
+          if (d) d.textContent = [c.telefone, c.cidade].filter(Boolean).join(' · ');
+        }),
+      );
     ped.onclick = async (e) => {
       const ok = e.target.closest('[data-ok]'),
         nao = e.target.closest('[data-nao]');
