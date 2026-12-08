@@ -177,14 +177,118 @@ function viewEntrar(modo = 'entrar') {
   };
 }
 
-function viewPendente() {
+/* ---------- assinatura (R$ 30 por mês): Pix com comprovante, como no app da Nexos ---------- */
+const brl = (v) => (+v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const pixTexto = (t) =>
+  String(t || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z0-9 .,@+\-_]/g, '')
+    .trim();
+function crc16(str) {
+  let crc = 0xffff;
+  for (let i = 0; i < str.length; i++) {
+    crc ^= str.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+function chavePix(ch) {
+  ch = String(ch || '').trim();
+  if (ch.includes('@')) return ch.toLowerCase();
+  const d = ch.replace(/\D/g, '');
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(ch)) return ch.toLowerCase();
+  if (ch.startsWith('+')) return '+' + d;
+  if (d.length === 11 && /^\d{2}9/.test(d) && !/^\d{3}\.\d{3}/.test(ch)) return '+55' + d;
+  return d.length >= 11 ? d : ch;
+}
+function pixCopiaECola({ chave, nome, cidade, valor, txid }) {
+  const f = (id, v) => id + String(v.length).padStart(2, '0') + v;
+  let p =
+    f('00', '01') + f('26', f('00', 'br.gov.bcb.pix') + f('01', chavePix(chave))) + f('52', '0000') + f('53', '986');
+  if (valor) p += f('54', (+valor).toFixed(2));
+  p +=
+    f('58', 'BR') +
+    f('59', pixTexto(nome).toUpperCase().slice(0, 25) || 'NEXOS') +
+    f('60', pixTexto(cidade).toUpperCase().slice(0, 15) || 'SAO LUIS');
+  p += f(
+    '62',
+    f(
+      '05',
+      String(txid || '***')
+        .replace(/[^A-Za-z0-9]/g, '')
+        .slice(0, 25) || '***',
+    ),
+  );
+  p += '6304';
+  return p + crc16(p);
+}
+async function viewPagar(c, trava) {
+  document.body.classList.remove('lendo');
   $nav.hidden = true;
+  const { data: pix } = await sb.rpc('clube_pix');
+  const primeira = C.eu.status === 'pendente';
+  if (c.status === 'informada') {
+    $app.innerHTML = `<div style="padding-top:28px">${marca()}<h1 class="h1" style="margin-top:36px">Comprovante enviado</h1>
+      <p style="margin-top:12px;color:var(--mid);line-height:1.6">Recebemos o seu comprovante de ${nomeMes(c.competencia)}. A confirmação aparece aqui em breve.</p>
+      <button class="btn bloco" id="seguir" style="margin-top:28px">Continuar</button></div>`;
+    document.getElementById('seguir').onclick = () => rota();
+    return;
+  }
+  const codigo =
+    pix && pix.chave ? pixCopiaECola({ ...pix, valor: c.valor, txid: 'CLUBE' + c.competencia.replace('-', '') }) : '';
   $app.innerHTML = `<div style="padding-top:28px">${marca()}
-    <h1 class="h1" style="margin-top:36px">Sua conta está criada</h1>
-    <p style="margin-top:12px;color:var(--mid)">Para quem não é aluno da Nexos, o Clube funciona com a assinatura do aplicativo, de R$ 30 por mês. O pagamento abre aqui mesmo a partir de 10 de janeiro.</p>
-    <p style="margin-top:12px;color:var(--mid)">Se você é aluno da Nexos, entre com o mesmo e-mail do app da assessoria.</p>
-    <button class="btn claro" id="sair" style="margin-top:28px">Sair</button></div>`;
-  document.getElementById('sair').onclick = sair;
+    <div class="lbl" style="margin-top:32px">${primeira ? 'Assinatura do aplicativo' : 'Mensalidade de ' + nomeMes(c.competencia)}</div>
+    <h1 class="h1">${brl(c.valor)}<small class="lbl" style="font-family:Inter"> por mês</small></h1>
+    <p style="margin-top:10px;color:var(--mid);line-height:1.6">${primeira ? 'Pague pelo Pix e envie o comprovante. O Clube abre para você assim que o comprovante chegar.' : trava ? 'A mensalidade está atrasada. Pague pelo Pix e envie o comprovante para continuar lendo.' : 'Pague pelo Pix e envie o comprovante aqui.'}</p>
+    ${
+      codigo
+        ? `<div id="qr" style="width:220px;margin:22px auto 0"></div>
+      <label class="campo"><span>Pix copia e cola</span><textarea readonly rows="3" style="font:12px/1.4 ui-monospace,monospace">${esc(codigo)}</textarea></label>
+      <button class="btn bloco" id="copiar" style="margin-top:10px">Copiar código Pix</button>
+      <p class="lbl" style="text-align:center;margin-top:8px">No app do banco: Pix, Pagar, Pix copia e cola.</p>${pix.nome ? `<p class="lbl" style="text-align:center;margin-top:4px">Para ${esc(pix.nome)}</p>` : ''}`
+        : '<p class="vazio">O Pix ainda não foi configurado. Fale com a Nexos.</p>'
+    }
+    <div class="hr"></div>
+    <b>Enviar o comprovante</b>
+    <p class="lbl" style="margin-top:4px">Foto ou PDF do comprovante do Pix.</p>
+    <input type="file" id="comp" accept="image/*,application/pdf" style="margin-top:12px;width:100%">
+    <button class="btn bloco" id="enviar" style="margin-top:14px">Enviar comprovante</button>
+    ${primeira ? '<p class="lbl" style="margin-top:16px">Se você é aluno da Nexos, saia e entre com o e-mail do app da assessoria. Para aluno, o Clube é de graça.</p>' : ''}
+    <button class="btn claro bloco" id="sair" style="margin-top:14px">${trava || primeira ? 'Sair' : 'Voltar'}</button></div>`;
+  if (codigo && window.qrcode) {
+    const q = window.qrcode(0, 'M');
+    q.addData(codigo);
+    q.make();
+    document.getElementById('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  }
+  const cp = document.getElementById('copiar');
+  if (cp)
+    cp.onclick = () =>
+      navigator.clipboard.writeText(codigo).then(
+        () => aviso('Código Pix copiado.'),
+        () => aviso('Não foi possível copiar.', true),
+      );
+  document.getElementById('sair').onclick = () => (trava || primeira ? sair() : rota());
+  document.getElementById('enviar').onclick = async (e) => {
+    const arq = document.getElementById('comp').files[0];
+    if (!arq) return aviso('Escolha a foto ou o PDF do comprovante.', true);
+    if (arq.size > 10 * 1024 * 1024) return aviso('O arquivo passa de 10 MB.', true);
+    const b = e.currentTarget;
+    b.disabled = true;
+    b.textContent = 'Enviando…';
+    const ext = (arq.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const cam = `${C.user.id}/${c.id}-${Date.now()}.${ext}`;
+    const up = await sb.storage.from('clube-comprovantes').upload(cam, arq, { contentType: arq.type || undefined });
+    const r = up.error ? up : await sb.rpc('clube_informar_pagamento', { p_id: c.id, p_comprovante: cam });
+    if (r.error) {
+      b.disabled = false;
+      b.textContent = 'Enviar comprovante';
+      return aviso('Não foi possível enviar agora. Tente de novo.', true);
+    }
+    aviso('Comprovante enviado. Obrigado!');
+    iniciar();
+  };
 }
 async function sair() {
   await sb.auth.signOut();
@@ -303,12 +407,15 @@ async function viewInicio() {
       ${mes.encontro_em ? `<div class="lbl" style="margin-top:8px;color:var(--ink)">Encontro em ${new Date(mes.encontro_em).toLocaleString('pt-BR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</div>` : ''}</div></a>`
     : '';
   $app.innerHTML = `${marca()}<div style="margin-top:18px"><div class="lbl">${saudacao()}, ${esc(primeiroNome(C.eu.nome))}</div><h1 class="h1">${lendo ? 'Continuar lendo' : 'Bem-vindo ao Clube'.replace('vindo', fem() ? 'vinda' : 'vindo')}</h1></div>
+    ${C.cobranca && C.cobranca.status === 'aberta' && C.cobranca.vencimento <= new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10) ? `<button class="row" id="pagar" style="width:100%;margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:14px;text-align:left"><div class="grow"><b>Mensalidade de ${nomeMes(C.cobranca.competencia)}</b><div class="lbl">${brl(C.cobranca.valor)} · vence em ${C.cobranca.vencimento.split('-').reverse().slice(0, 2).join('/')}</div></div><span class="link">Pagar</span></button>` : ''}
     ${lendoHTML}${mesHTML}<div class="hr"></div>
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div><div class="num">${seq}</div><div class="lbl">${seq === 1 ? 'semana seguida' : 'semanas seguidas'}</div></div>
       <div><div class="num">${Math.round(hoje / 60)}<small> min</small></div><div class="lbl">lidos hoje</div></div>
       <div><div class="num">${lidos}${meta ? `<small>/${meta}</small>` : ''}</div><div class="lbl">${meta ? 'meta do ano' : 'livros no ano'}</div></div>
     </div>`;
+  const pg = document.getElementById('pagar');
+  if (pg) pg.onclick = () => viewPagar(C.cobranca, false);
 }
 
 async function viewBiblioteca() {
@@ -1041,6 +1148,52 @@ async function viewOuvir(id) {
   };
 }
 
+/* ---------- pagamentos do Clube: quem confirma é o administrador da Nexos (o Pix cai na conta da Nexos) ---------- */
+async function painelPagamentos(el, membros) {
+  const { data: adm } = await sb.rpc('clube_eh_admin_nexos');
+  if (!adm || !el) return;
+  const { data } = await sb
+    .from('clube_cobrancas')
+    .select('*')
+    .neq('status', 'cancelada')
+    .order('vencimento', { ascending: false })
+    .limit(60);
+  const nome = (id) => (membros.find((m) => m.user_id === id) || {}).nome || 'Membro';
+  const ST = { aberta: 'Em aberto', informada: 'Enviou comprovante', paga: 'Paga' };
+  const l = data || [];
+  const ordem = { informada: 0, aberta: 1, paga: 2 };
+  l.sort((a, b) => ordem[a.status] - ordem[b.status] || (a.vencimento < b.vencimento ? 1 : -1));
+  const mes = mesISO();
+  const recebido = l.filter((c) => c.status === 'paga' && c.competencia === mes).reduce((a, c) => a + +c.valor, 0);
+  el.innerHTML = `<div class="row" style="justify-content:space-between;margin-top:26px"><div class="lbl">Assinaturas do Clube</div><span class="lbl">${brl(recebido)} recebidos em ${nomeMes(mes)}</span></div>
+    <div class="lista">${
+      l
+        .map(
+          (c) =>
+            `<div><div class="grow"><b>${esc(nome(c.user_id))}</b><div class="lbl">${nomeMes(c.competencia)} · ${brl(c.valor)} · ${ST[c.status]}</div></div>${c.comprovante_path ? `<button class="link" data-ver="${c.id}">Ver</button>` : ''}${c.status === 'informada' || c.status === 'aberta' ? `<button class="btn" data-conf="${c.id}" style="min-height:34px;padding:7px 14px">Confirmar</button>` : ''}</div>`,
+        )
+        .join('') || '<p class="vazio">Nenhuma assinatura ainda.</p>'
+    }</div>`;
+  el.onclick = async (e) => {
+    const v = e.target.closest('[data-ver]'),
+      cf = e.target.closest('[data-conf]');
+    if (v) {
+      const c = l.find((x) => x.id === v.dataset.ver);
+      const { data: u } = await sb.storage.from('clube-comprovantes').createSignedUrl(c.comprovante_path, 600);
+      if (u && u.signedUrl) window.open(u.signedUrl, '_blank', 'noopener');
+      else aviso('Não foi possível abrir o comprovante.', true);
+    }
+    if (cf) {
+      const c = l.find((x) => x.id === cf.dataset.conf);
+      if (!confirm(`Confirmar o pagamento de ${nome(c.user_id)} (${brl(c.valor)}, ${nomeMes(c.competencia)})?`)) return;
+      const { error } = await sb.rpc('clube_confirmar_pagamento', { p_id: c.id });
+      if (error) return aviso('Não foi possível confirmar.', true);
+      aviso('Pagamento confirmado.');
+      painelPagamentos(el, membros);
+    }
+  };
+}
+
 /* ---------- editor de livros (mediadora) ---------- */
 function folhaLivro(l) {
   l = l || { dominio_publico: true, audio: [], personagens: [] };
@@ -1234,9 +1387,11 @@ async function viewMediadora() {
     <div class="lista">${(meses || []).map((x) => `<div><div class="grow"><b class="serif">${esc(x.livro.titulo)}</b><div class="lbl">${nomeMes(x.mes)} de ${x.mes.slice(0, 4)}${x.encontro_em ? ' · encontro em ' + new Date(x.encontro_em).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</div></div></div>`).join('') || '<p class="vazio">Nenhum livro do mês ainda.</p>'}</div>
     <div class="row" style="justify-content:space-between;margin-top:26px"><div class="lbl">Livros do clube</div><button class="link" id="novo-livro">Adicionar</button></div>
     <div class="lista">${(livros || []).map((l) => `<button data-livro="${l.id}"><div class="grow" style="text-align:left"><b class="serif">${esc(l.titulo)}</b><div class="lbl">${esc(l.autor)}</div></div></button>`).join('') || '<p class="vazio">Nenhum livro cadastrado.</p>'}</div>
+    <div id="pagamentos"></div>
     <div class="lbl" style="margin-top:26px">Membros (${(membros || []).length})</div>
     <div class="lista">${(membros || []).map((x) => `<button data-u="${x.user_id}"><div class="grow" style="text-align:left"><b>${esc(x.nome || 'Sem nome')}</b><div class="lbl">${PL[x.plano]} · ${ST[x.status]}${x.papel === 'mediadora' ? ' · mediadora' : ''}</div></div></button>`).join('')}</div>`;
   document.getElementById('novo-livro').onclick = () => folhaLivro(null);
+  painelPagamentos(document.getElementById('pagamentos'), membros || []);
   $app.querySelectorAll('[data-livro]').forEach(
     (b) =>
       (b.onclick = async () => {
@@ -1375,7 +1530,24 @@ async function iniciar() {
     C.eu.prefs = { ...(eu.prefs || {}), trato: tr };
     sb.from('clube_membros').update({ prefs: C.eu.prefs }).eq('user_id', C.user.id);
   }
-  if (eu.status !== 'ativo') return viewPendente();
+  if (eu.plano === 'assinatura' && eu.status !== 'inativo') {
+    const { data: cob } = await sb.rpc('clube_minha_cobranca');
+    C.cobranca = cob || null;
+    if (eu.status === 'pendente' && cob) return viewPagar(cob, false);
+    // atrasada há mais de 5 dias e sem comprovante: só volta a ler depois de pagar
+    if (
+      cob &&
+      cob.status === 'aberta' &&
+      cob.vencimento < new Date(Date.now() - 3 * 3600e3 - 5 * 864e5).toISOString().slice(0, 10)
+    )
+      return viewPagar(cob, true);
+  }
+  if (eu.status !== 'ativo') {
+    $nav.hidden = true;
+    $app.innerHTML = `<div style="padding-top:28px">${marca()}<h1 class="h1" style="margin-top:36px">Acesso pausado</h1><p style="margin-top:12px;color:var(--mid)">Fale com a mediadora do Clube para voltar.</p><button class="btn claro" id="sair" style="margin-top:28px">Sair</button></div>`;
+    document.getElementById('sair').onclick = sair;
+    return;
+  }
   rota();
 }
 sb.auth.onAuthStateChange((ev) => {
