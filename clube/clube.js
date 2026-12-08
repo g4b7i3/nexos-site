@@ -2377,9 +2377,20 @@ async function viewMediadora() {
       .limit(12),
   ]);
   const PL = { aluno_nexos: 'Aluno Nexos', assinatura: 'Assinatura', cortesia: 'Cortesia' };
-  const ST = { ativo: 'Ativo', pendente: 'Pagamento pendente', inativo: 'Inativo' };
+  const ST = { aguardando: 'Aguardando aprovação', ativo: 'Ativo', pendente: 'Pagamento pendente', inativo: 'Inativo' };
+  const pedidos = (membros || []).filter((x) => x.status === 'aguardando');
   $app.innerHTML = `<a href="#/voce" class="lbl row" style="gap:4px;text-decoration:none">${ic('voltar')} Você</a>
     <h1 class="h1" style="margin-top:14px">Painel da mediadora</h1>
+    ${
+      pedidos.length
+        ? `<div class="lbl" style="margin-top:26px">Pedidos para entrar (${pedidos.length})</div><div class="lista" id="pedidos">${pedidos
+            .map(
+              (x) =>
+                `<div style="flex-wrap:wrap"><div class="grow"><b>${esc(x.nome || 'Sem nome')}</b><div class="lbl">${x.plano === 'aluno_nexos' ? 'Aluno da Nexos (de graça)' : 'De fora (assinatura de R$ 30)'} · pediu em ${new Date(x.criado_em).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}</div><div class="lbl" data-mail="${x.user_id}"></div></div><button class="btn" data-ok="${x.user_id}" style="min-height:36px;padding:8px 16px">Aceitar</button><button class="link" data-nao="${x.user_id}" style="color:var(--err)">Recusar</button></div>`,
+            )
+            .join('')}</div>`
+        : ''
+    }
     <div class="row" style="justify-content:space-between;margin-top:26px"><div class="lbl">Livro do mês</div><button class="link" id="novo-mes">Definir</button></div>
     <div class="lista">${(meses || []).map((x) => `<div><div class="grow"><b class="serif">${esc(x.livro.titulo)}</b><div class="lbl">${nomeMes(x.mes)} de ${x.mes.slice(0, 4)}${x.encontro_em ? ' · encontro em ' + new Date(x.encontro_em).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</div></div></div>`).join('') || '<p class="vazio">Nenhum livro do mês ainda.</p>'}</div>
     <div class="row" style="justify-content:space-between;margin-top:26px"><div class="lbl">Livros do clube</div><button class="link" id="novo-livro">Adicionar</button></div>
@@ -2455,6 +2466,27 @@ async function viewMediadora() {
           viewMediadora();
         }),
     );
+  // pedidos: o e-mail ajuda a reconhecer a pessoa; aceitar ou recusar vale para todas as mediadoras
+  const ped = document.getElementById('pedidos');
+  if (ped) {
+    sb.functions.invoke('clube-membros', { body: { acao: 'emails' } }).then(({ data }) => {
+      const em = (data && data.emails) || {};
+      ped.querySelectorAll('[data-mail]').forEach((d) => (d.textContent = em[d.dataset.mail] || ''));
+    });
+    ped.onclick = async (e) => {
+      const ok = e.target.closest('[data-ok]'),
+        nao = e.target.closest('[data-nao]');
+      if (!ok && !nao) return;
+      const uid = (ok || nao).dataset[ok ? 'ok' : 'nao'];
+      const x = membros.find((m) => m.user_id === uid);
+      if (nao && !confirm(`Recusar o pedido de ${x.nome || 'esta pessoa'}?`)) return;
+      const { error } = await sb.rpc('clube_aprovar', { p_user: uid, p_aceitar: !!ok });
+      if (error) return aviso('Não foi possível agora.', true);
+      aviso(ok ? `${primeiroNome(x.nome) || 'Pessoa'} aceita no Clube.` : 'Pedido recusado.');
+      C.cache = {};
+      viewMediadora();
+    };
+  }
   $app.querySelectorAll('[data-u]').forEach(
     (b) =>
       (b.onclick = () => {
@@ -2568,6 +2600,17 @@ async function iniciar() {
   if (tr && !(eu.prefs || {}).trato) {
     C.eu.prefs = { ...(eu.prefs || {}), trato: tr };
     sb.from('clube_membros').update({ prefs: C.eu.prefs }).eq('user_id', C.user.id);
+  }
+  // conta nova: espera uma mediadora aceitar
+  if (eu.status === 'aguardando') {
+    $nav.hidden = true;
+    $app.innerHTML = `<div style="padding-top:28px">${marca()}<h1 class="h1" style="margin-top:36px">Pedido enviado</h1>
+      <p style="margin-top:12px;color:var(--mid);line-height:1.6">Recebemos o seu pedido para entrar no Clube de Leitura. Assim que a mediadora aceitar, o app abre para você.</p>
+      <button class="btn bloco" id="atualizar" style="margin-top:28px">Já fui aceito? Conferir</button>
+      <button class="btn claro bloco" id="sair" style="margin-top:10px">Sair</button></div>`;
+    document.getElementById('atualizar').onclick = () => iniciar();
+    document.getElementById('sair').onclick = sair;
+    return;
   }
   if (eu.plano === 'assinatura' && eu.status !== 'inativo') {
     const { data: cob } = await sb.rpc('clube_minha_cobranca');
