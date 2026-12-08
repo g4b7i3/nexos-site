@@ -74,6 +74,7 @@ const ICONES = {
   voltar: '<path d="M15 5l-7 7 7 7"/>',
   aa: '<path d="M3 18 8 6l5 12M4.6 14h6.8M14.5 18l3.2-8 3.3 8M15.7 15.4h4"/>',
   lista: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  lua: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
 };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
 const marca = () => '<div class="marca"><img src="img/icone.png" alt="">Clube de Leitura Nexos</div>';
@@ -490,8 +491,14 @@ async function viewLivro(id) {
     ${l.sinopse ? `<div class="hr"></div><p class="serif" style="font-size:16px;line-height:1.6">${esc(l.sinopse)}</p>` : ''}
     ${l.contexto ? `<div class="hr"></div><div class="lbl">Época e lugar</div><p style="margin-top:8px;line-height:1.6">${esc(l.contexto)}</p>` : ''}
     ${(l.personagens || []).length ? `<div class="hr"></div><div class="lbl">Personagens</div><div class="lista" style="margin-top:4px">${l.personagens.map((p) => `<div><div class="grow"><b class="serif">${esc(p.nome)}</b><div class="lbl">${esc(p.quem || '')}</div></div></div>`).join('')}</div>` : ''}
+    <div id="top-trechos"></div>
     ${l.trilha_url ? `<div class="hr"></div><a class="row" href="${esc(l.trilha_url)}" target="_blank" rel="noopener" style="text-decoration:none"><div class="grow"><b>Trilha do livro</b><div class="lbl">Músicas da época e do lugar da história</div></div><span class="link">Ouvir</span></a>` : ''}
     ${l.adaptacao ? `<div class="hr"></div><div class="lbl">Livro e filme</div><p style="margin-top:8px;line-height:1.6">${esc(l.adaptacao)}</p>` : ''}`;
+  sb.rpc('clube_trechos_top', { p_ref: l.id }).then(({ data }) => {
+    const el = document.getElementById('top-trechos');
+    if (el && (data || []).length)
+      el.innerHTML = `<div class="hr"></div><div class="lbl">Trechos que a turma mais marcou</div>${data.map((t) => `<p class="serif" style="margin-top:14px;line-height:1.55;border-left:3px solid #f3d36b;padding-left:12px">${esc(t.texto)} <span class="lbl">· ${t.vezes} ${t.vezes == 1 ? 'pessoa' : 'pessoas'}</span></p>`).join('')}`;
+  });
   const fis = document.getElementById('fis');
   if (fis)
     fis.onclick = () =>
@@ -563,7 +570,7 @@ async function viewLer(origem, id) {
     .maybeSingle();
   const pref = Object.assign({ tema: 'branco', tam: 108, fonte: 'Literata', espaco: 1.6 }, guardar.get('leitor', {}));
   $app.innerHTML = `<div class="leitor" id="leitor">
-    <div class="leitor-topo"><button id="l-volta" aria-label="Voltar">${ic('voltar')}</button><span class="tit-leitor">${esc(titulo)}</span><button id="l-cap" aria-label="Capítulos">${ic('lista')}</button><button id="l-aa" aria-label="Aparência">${ic('aa')}</button></div>
+    <div class="leitor-topo"><button id="l-volta" aria-label="Voltar">${ic('voltar')}</button><span class="tit-leitor">${esc(titulo)}</span><button id="l-foco" aria-label="Modo leitura">${ic('lua')}</button><button id="l-cap" aria-label="Capítulos">${ic('lista')}</button><button id="l-aa" aria-label="Aparência">${ic('aa')}</button></div>
     <div class="leitor-area"><div id="l-livro" style="position:absolute;inset:0"></div><div class="carregando" id="l-carr">Abrindo o livro…</div>
       <button class="zona" style="left:0" id="l-ant" aria-label="Página anterior"></button><button class="zona" style="right:0" id="l-prox" aria-label="Próxima página"></button></div>
     <div class="leitor-pe"><span id="l-capn"></span><span id="l-pct"></span></div></div>`;
@@ -612,6 +619,17 @@ async function viewLer(origem, id) {
   document.getElementById('l-volta').onclick = () =>
     fecharLeitor().then(() => (history.length > 1 ? history.back() : (location.hash = '#/')));
   document.getElementById('l-aa').onclick = () => folhaAparencia(pref);
+  document.getElementById('l-foco').onclick = () => folhaModoLeitura(pref);
+  // trechos marcados: aparecem grifados; selecionar um texto abre as opções
+  sb.from('clube_marcas')
+    .select('id,cfi,nota')
+    .eq('user_id', C.user.id)
+    .eq('ref', id)
+    .then(({ data }) => (data || []).forEach((m) => grifar(m)));
+  rend.on('selected', (cfi, contents) => {
+    const texto = String(contents.window.getSelection() || '').trim();
+    if (texto) setTimeout(() => folhaTrecho(cfi, texto), 250);
+  });
   document.getElementById('l-cap').onclick = folhaCapitulos;
   // cronômetro: conta só com a tela aberta e com algum toque nos últimos 3 minutos
   L.timer = setInterval(() => {
@@ -768,6 +786,7 @@ async function salvarSessao() {
 async function fecharLeitor() {
   if (!L) return;
   clearInterval(L.timer);
+  pararSom();
   document.removeEventListener('keyup', teclas);
   await Promise.all([salvarSessao(), salvarProgresso()]).catch(() => {});
   try {
@@ -783,6 +802,230 @@ document.addEventListener('visibilitychange', () => {
     salvarProgresso();
   }
 });
+
+/* ---------- modo leitura: tela escura, sem nada em volta, com som ambiente opcional ---------- */
+const SONS = [
+  ['', 'Sem som'],
+  ['chuva-janela', 'Chuva na janela'],
+  ['chuva-leve', 'Chuva leve'],
+  ['fogueira', 'Lareira'],
+  ['floresta', 'Floresta'],
+  ['riacho', 'Riacho'],
+  ['mar', 'Mar'],
+  ['noite-vila', 'Noite na vila'],
+  ['ruido-marrom', 'Ruído suave'],
+];
+let somAmb = null;
+function pararSom() {
+  if (somAmb) {
+    somAmb.pause();
+    somAmb = null;
+  }
+}
+function tocarSom(k) {
+  pararSom();
+  if (!k) return;
+  somAmb = new Audio('../app/sons/' + k + '.mp3');
+  somAmb.loop = true;
+  somAmb.volume = 0.35;
+  somAmb.play().catch(() => {});
+}
+function folhaModoLeitura(p) {
+  const atual = guardar.get('som', '');
+  abrirFolha(
+    `<div class="h2">Modo leitura</div><p class="lbl" style="margin-top:6px">A tela fica escura, os menus somem e o celular fica só com o livro. Toque no meio da página para os menus voltarem.</p>
+    <div class="lbl" style="margin-top:18px">Som ambiente</div><div class="chips" style="margin-top:10px" id="sons">${SONS.map(([k, t]) => `<button class="chip ${atual === k ? 'on' : ''}" data-s="${k}">${t}</button>`).join('')}</div>
+    <button class="btn bloco" id="foco-ok" style="margin-top:22px">Começar</button>`,
+    (r) => {
+      let esc0 = atual;
+      r.querySelector('#sons').onclick = (e) => {
+        const b = e.target.closest('[data-s]');
+        if (!b) return;
+        esc0 = b.dataset.s;
+        r.querySelectorAll('[data-s]').forEach((x) => x.classList.toggle('on', x === b));
+        tocarSom(esc0);
+      };
+      r.querySelector('#foco-ok').onclick = () => {
+        guardar.set('som', esc0);
+        fecharFolha();
+        p.tema = 'noite';
+        aplicarPref(p);
+        tocarSom(esc0);
+        const el = document.getElementById('leitor');
+        el.classList.add('foco');
+        if (!el.querySelector('#l-meio')) {
+          el.querySelector('.leitor-area').insertAdjacentHTML(
+            'beforeend',
+            '<button id="l-meio" aria-label="Mostrar menus" style="position:absolute;left:22%;right:22%;top:0;bottom:0;z-index:4"></button>',
+          );
+          el.querySelector('#l-meio').onclick = () => el.classList.toggle('foco');
+        }
+        try {
+          document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
+        } catch {}
+      };
+    },
+  );
+}
+
+/* ---------- trechos: grifar, anotar, palavra nova e card para o story ---------- */
+function grifar(m) {
+  try {
+    L.rend.annotations.highlight(m.cfi, { id: m.id }, () => {}, 'grifo', {
+      fill: '#f3d36b',
+      'fill-opacity': '0.35',
+      'mix-blend-mode': 'multiply',
+    });
+  } catch {}
+}
+async function significado(palavra) {
+  try {
+    const r = await fetch(
+      `https://pt.wiktionary.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&origin=*&titles=${encodeURIComponent(palavra.toLowerCase())}`,
+    );
+    const j = await r.json();
+    const pg = Object.values((j.query || {}).pages || {})[0] || {};
+    const txt = String(pg.extract || '');
+    const pt = txt.split(/\n=+ *Português *=+\n/)[1] || txt;
+    const linhas = pt
+      .split('\n')
+      .map((x) => x.trim())
+      .filter((x) => x && !/^=|^\(|^Etimologia|^Pronúncia|^Tradução|^Sinônimo|^Ver também/i.test(x) && x.length > 12);
+    return linhas.slice(0, 2).join(' ') || null;
+  } catch {
+    return null;
+  }
+}
+function folhaTrecho(cfi, texto) {
+  if (!L || !$folha.hidden) return;
+  const umaPalavra = !/\s/.test(texto) && texto.length <= 40;
+  const cap = L.pos && L.pos.cap;
+  abrirFolha(
+    `<p class="serif" style="font-size:17px;line-height:1.55;border-left:3px solid #f3d36b;padding-left:12px">${esc(texto.slice(0, 400))}${texto.length > 400 ? '…' : ''}</p>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:18px">
+      ${umaPalavra ? '<button class="btn claro bloco" id="t-pal">O que significa?</button><div id="t-sig"></div>' : ''}
+      <button class="btn bloco" id="t-grifo">Marcar trecho</button>
+      <button class="btn claro bloco" id="t-nota">Escrever uma anotação</button>
+      <button class="btn claro bloco" id="t-card">Card para o story</button>
+    </div>`,
+    (r) => {
+      const salvar = async (nota, publica) => {
+        const { data, error } = await sb
+          .from('clube_marcas')
+          .insert({
+            ref: L.ref,
+            cfi,
+            texto: texto.slice(0, 1500),
+            nota: nota || null,
+            publica: !!publica,
+            capitulo: cap || null,
+          })
+          .select('id,cfi')
+          .single();
+        if (error) return aviso('Não foi possível guardar.', true);
+        grifar(data);
+        fecharFolha();
+        aviso(nota ? 'Anotação guardada.' : 'Trecho marcado.');
+      };
+      r.querySelector('#t-grifo').onclick = () => salvar(null, false);
+      r.querySelector('#t-nota').onclick = () => {
+        r.innerHTML = `<div class="alca"></div><div class="h2">Anotação</div><label class="campo"><span>O que você pensou aqui?</span><textarea id="nt" rows="4" maxlength="1000"></textarea></label>
+          <label class="row" style="margin-top:12px;gap:10px"><input type="checkbox" id="nt-pub"> <span>A turma pode ver quando chegar neste trecho</span></label>
+          <button class="btn bloco" id="nt-ok" style="margin-top:16px">Salvar</button>`;
+        r.querySelector('#nt-ok').onclick = () =>
+          salvar(r.querySelector('#nt').value.trim(), r.querySelector('#nt-pub').checked);
+      };
+      r.querySelector('#t-card').onclick = () => cardStory(texto);
+      const bp = r.querySelector('#t-pal');
+      if (bp)
+        bp.onclick = async () => {
+          const pal = texto.replace(/[^\p{L}-]/gu, '');
+          bp.disabled = true;
+          const sig = await significado(pal);
+          r.querySelector('#t-sig').innerHTML =
+            `<div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:4px"><b class="serif">${esc(pal)}</b><p style="margin-top:4px;line-height:1.5">${sig ? esc(sig) : 'Não achamos o significado agora. Escreva o seu:'}</p>${sig ? '' : '<input id="sig-man" style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:10px">'}<button class="btn claro" id="sig-ok" style="margin-top:10px">Guardar no meu caderno</button></div>`;
+          r.querySelector('#sig-ok').onclick = async () => {
+            const sg = sig || (r.querySelector('#sig-man') || {}).value || null;
+            const { error } = await sb
+              .from('clube_palavras')
+              .upsert(
+                { palavra: pal.toLowerCase(), significado: sg, ref: L.ref, livro: L.titulo },
+                { onConflict: 'user_id,palavra' },
+              );
+            if (error) return aviso('Não foi possível guardar.', true);
+            fecharFolha();
+            aviso('Guardada no caderno de palavras.');
+          };
+        };
+    },
+  );
+}
+// card 1080 × 1920 com o trecho, o livro e a marca do Clube
+async function cardStory(texto, titulo, autor) {
+  titulo = titulo || (L && L.titulo) || '';
+  autor = autor || (L && L.autor) || '';
+  await document.fonts.ready;
+  const cv = document.createElement('canvas');
+  cv.width = 1080;
+  cv.height = 1920;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 1080, 1920);
+  const logo = await new Promise((ok) => {
+    const im = new Image();
+    im.onload = () => ok(im);
+    im.onerror = () => ok(null);
+    im.src = 'img/icone.png';
+  });
+  if (logo) g.drawImage(logo, 120, 200, 70, (70 * logo.height) / logo.width);
+  g.fillStyle = '#0b2352';
+  g.font = '600 34px Inter';
+  g.fillText('Clube de Leitura Nexos', 210, 232);
+  let tam = texto.length > 300 ? 44 : texto.length > 160 ? 52 : 62;
+  g.font = `400 ${tam}px Literata`;
+  const linhas = [];
+  let lin = '';
+  for (const w of texto.replace(/\s+/g, ' ').slice(0, 600).split(' ')) {
+    const t = lin ? lin + ' ' + w : w;
+    if (g.measureText(t).width > 840) {
+      linhas.push(lin);
+      lin = w;
+    } else lin = t;
+  }
+  linhas.push(lin);
+  // o bloco (aspas, trecho e livro) fica no meio do card
+  const n = Math.min(18, linhas.length);
+  let y = Math.max(560, Math.round((1920 - (n * tam * 1.45 + 300)) / 2) + 100);
+  g.fillStyle = '#16181d';
+  g.font = '400 120px Literata';
+  g.fillText('“', 110, y - 100);
+  g.font = `400 ${tam}px Literata`;
+  linhas.slice(0, 18).forEach((l) => {
+    g.fillText(l, 120, y);
+    y += tam * 1.45;
+  });
+  g.fillStyle = '#e8e8ea';
+  g.fillRect(120, y + 30, 120, 3);
+  g.fillStyle = '#16181d';
+  g.font = '600 40px Literata';
+  g.fillText(titulo.slice(0, 40), 120, y + 110);
+  g.fillStyle = '#5f636b';
+  g.font = '500 32px Inter';
+  g.fillText(autor.slice(0, 50), 120, y + 160);
+  const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
+  const arq = new File([blob], 'trecho-clube-nexos.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [arq] })) {
+    try {
+      await navigator.share({ files: [arq] });
+      return;
+    } catch {}
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = arq.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
 
 /* emoções no fim do capítulo: por emoji ou por cor, com comentário opcional */
 async function folhaEmocoes(capitulo) {
@@ -1194,6 +1437,44 @@ async function painelPagamentos(el, membros) {
   };
 }
 
+/* ---------- meus trechos e caderno de palavras ---------- */
+async function viewTrechos() {
+  navegar('voce');
+  const [{ data }, est] = await Promise.all([
+    sb.from('clube_marcas').select('*').eq('user_id', C.user.id).order('criado_em', { ascending: false }),
+    estante(),
+  ]);
+  const tit = Object.fromEntries(est.map((l) => [l.ref, l]));
+  $app.innerHTML = `<a href="#/voce" class="lbl row" style="gap:4px;text-decoration:none">${ic('voltar')} Você</a><h1 class="h1" style="margin-top:14px">Meus trechos</h1>
+    <div id="tr">${
+      (data || [])
+        .map(
+          (m) =>
+            `<div style="padding:16px 0;border-bottom:1px solid var(--line)"><p class="serif" style="line-height:1.55;border-left:3px solid #f3d36b;padding-left:12px">${esc(m.texto)}</p>${m.nota ? `<p style="margin-top:8px;line-height:1.5">${esc(m.nota)}</p>` : ''}<div class="row" style="justify-content:space-between;margin-top:8px"><span class="lbl">${esc((tit[m.ref] || {}).titulo || '')}${m.capitulo ? ' · ' + esc(m.capitulo) : ''}</span><span><button class="link" data-card="${m.id}">Card</button>&nbsp;&nbsp;<button class="link" data-del="${m.id}" style="color:var(--err)">Apagar</button></span></div></div>`,
+        )
+        .join('') || '<p class="vazio">Selecione um trecho no livro para marcar ou anotar.</p>'
+    }</div>`;
+  document.getElementById('tr').onclick = async (e) => {
+    const c = e.target.closest('[data-card]'),
+      d = e.target.closest('[data-del]');
+    if (c) {
+      const m = data.find((x) => String(x.id) === c.dataset.card);
+      cardStory(m.texto, (tit[m.ref] || {}).titulo, (tit[m.ref] || {}).autor);
+    }
+    if (d && confirm('Apagar este trecho?')) {
+      await sb.from('clube_marcas').delete().eq('id', d.dataset.del);
+      viewTrechos();
+    }
+  };
+}
+async function viewPalavras() {
+  navegar('voce');
+  const { data } = await sb.from('clube_palavras').select('*').eq('user_id', C.user.id).order('palavra');
+  $app.innerHTML = `<a href="#/voce" class="lbl row" style="gap:4px;text-decoration:none">${ic('voltar')} Você</a><h1 class="h1" style="margin-top:14px">Caderno de palavras</h1>
+    <p class="lbl" style="margin-top:6px">${(data || []).length} ${(data || []).length === 1 ? 'palavra' : 'palavras'}. No livro, selecione uma palavra e toque em "O que significa?".</p>
+    <div class="lista" style="margin-top:8px">${(data || []).map((w) => `<div style="display:block"><b class="serif">${esc(w.palavra)}</b><p style="margin-top:4px;line-height:1.5">${esc(w.significado || 'Sem significado guardado')}</p>${w.livro ? `<div class="lbl" style="margin-top:4px">${esc(w.livro)}</div>` : ''}</div>`).join('')}</div>`;
+}
+
 /* ---------- editor de livros (mediadora) ---------- */
 function folhaLivro(l) {
   l = l || { dominio_publico: true, audio: [], personagens: [] };
@@ -1337,6 +1618,8 @@ async function viewVoce(mesVer) {
     <div class="hr"></div><div class="lbl">Selos</div><div id="selos" style="margin-top:12px"></div>
     <div class="hr"></div>
     <div class="lista">
+      <a href="#/trechos"><div class="grow">Meus trechos e anotações</div></a>
+      <a href="#/palavras"><div class="grow">Caderno de palavras</div></a>
       <button id="meta"><div class="grow" style="text-align:left">Meta do ano</div><span class="lbl">${C.eu.meta_ano ? C.eu.meta_ano + ' livros' : 'Definir'}</span></button>
       <button id="trato"><div class="grow" style="text-align:left">Tratamento no app</div><span class="lbl">${fem() ? 'Leitora' : 'Leitor'}</span></button>
       ${C.eu.papel === 'mediadora' ? '<a href="#/mediadora"><div class="grow">Painel da mediadora</div></a>' : ''}
@@ -1502,6 +1785,8 @@ async function rota() {
     if (a === 'livro' && b) return await viewLivro(b);
     if (a === 'ler' && b && c) return await viewLer(b, c);
     if (a === 'ouvir' && b) return await viewOuvir(b);
+    if (a === 'trechos') return await viewTrechos();
+    if (a === 'palavras') return await viewPalavras();
     if (a === 'clube') return await viewClube();
     if (a === 'voce') return await viewVoce();
     if (a === 'mediadora') return await viewMediadora();
