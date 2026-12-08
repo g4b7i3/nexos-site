@@ -27,8 +27,10 @@
 if(Date.now()-vindo<8000||visto){sp.remove();return}
 var feito=false;function sair(){if(feito)return;feito=true;sp.classList.add('saindo');setTimeout(function(){sp.remove()},420)}
 var t=setInterval(function(){var a=document.getElementById('app');if(a&&a.firstElementChild&&!a.querySelector('.boot')){clearInterval(t);sair()}},100);setTimeout(function(){clearInterval(t);sair()},8000)})();</script>
+<div id="rolar">
 <div id="app" class="app">
   <div class="boot"><img src="icons/simbolo.svg" alt="" class="boot-logo"><div class="boot-bar"><i></i></div></div>
+</div>
 </div>
 <nav class="dock" id="dock" hidden></nav>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

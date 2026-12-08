@@ -605,7 +605,19 @@ function nexosInteligencia(c, { plano = null, perfil = {}, hist = [] } = {}) {
     );
   // ---------- 5. planilha ----------
   let planTxt = '';
-  if (plano) {
+  // treino por percepção de esforço (modo adaptação): a planilha vale pelo tempo, não pelos km
+  const porEsforco = !!(perfil && perfil.pse);
+  if (plano && porEsforco && +plano.duracao_min) {
+    const prevMin = +plano.duracao_min,
+      feitoMin = c.duracao_s / 60;
+    const pc = feitoMin / prevMin;
+    F.planoPc = pc;
+    F.planoTempo = true;
+    planTxt = pc >= 0.95 ? 'cumpriu o tempo previsto' : `fez ${Math.round(pc * 100)}% do tempo previsto`;
+    sec.exe.unshift(
+      `Planilha: ${plano.titulo || nomeTipo(plano.tipo)}, ${prevMin} min previstos; feito ${Math.round(feitoMin)} min.`,
+    );
+  } else if (plano && !porEsforco) {
     const prev = Number(plano.distancia_km) || 0;
     if (prev) {
       const pc = km / prev;
@@ -878,7 +890,9 @@ function sugestaoCorrida(F, nomeAluno, semente) {
   else if (F.ef != null && F.ef > 0.03)
     partes.push('Seu corpo está respondendo bem: o ritmo para a mesma frequência melhorou.');
   if (F.planoPc != null && F.planoPc < 0.8 && !(T && T.plan && T.feitos < T.plan))
-    partes.push('Ficou um pouco abaixo da distância prevista. Se teve algum motivo, me conta.');
+    partes.push(
+      `Ficou um pouco abaixo ${F.planoTempo ? 'do tempo previsto' : 'da distância prevista'}. Se teve algum motivo, me conta.`,
+    );
   if (F.salto >= 10) partes.push('Foi bem mais longo que o normal, então capricha no descanso nos próximos dias.');
   if (!F.dor && (F.cansaco === 2 || F.sono === 2))
     partes.push('Vi que você marcou cansaço ou sono ruim: prioriza o descanso esses dias.');
@@ -1023,8 +1037,14 @@ async function viewCorrida(id) {
     ${
       plano
         ? `<div class="card plan-vs"><span class="eyebrow">Previsto × realizado</span><div class="h3" style="margin-top:4px">${esc(plano.titulo || nomeTipo(plano.tipo))}</div>
-      <div class="pv"><div><span>Previsto</span><b>${plano.distancia_km ? String(plano.distancia_km).replace('.', ',') + ' km' : plano.duracao_min ? plano.duracao_min + ' min' : '–'}</b></div><div><span>Feito</span><b>${fmtKm(c.distancia_m)}</b></div>
-      ${plano.distancia_km ? `<div><span>Cumprido</span><b>${Math.round((c.distancia_m / 1000 / plano.distancia_km) * 100)}%</b></div>` : ''}</div>
+      ${
+        pc.pse
+          ? // por percepção de esforço não existe previsão de km: compara o tempo
+            `<div class="pv"><div><span>Previsto</span><b>${plano.duracao_min ? plano.duracao_min + ' min' : '–'}</b></div><div><span>Feito</span><b>${Math.round(c.duracao_s / 60)} min</b></div>
+      ${plano.duracao_min ? `<div><span>Cumprido</span><b>${Math.min(999, Math.round((c.duracao_s / 60 / plano.duracao_min) * 100))}%</b></div>` : ''}</div>`
+          : `<div class="pv"><div><span>Previsto</span><b>${plano.distancia_km ? String(plano.distancia_km).replace('.', ',') + ' km' : plano.duracao_min ? plano.duracao_min + ' min' : '–'}</b></div><div><span>Feito</span><b>${fmtKm(c.distancia_m)}</b></div>
+      ${plano.distancia_km ? `<div><span>Cumprido</span><b>${Math.round((c.distancia_m / 1000 / plano.distancia_km) * 100)}%</b></div>` : ''}</div>`
+      }
       ${plano.descricao ? `<p class="small muted" style="margin-top:8px">${esc(plano.descricao)}</p>` : ''}
       <button type="button" class="link-btn small" id="trocar-plano" style="margin-top:10px">Não era este treino? Trocar</button></div>`
         : ehCorr(c) && c.tipo !== 'caminhada'
@@ -1117,11 +1137,12 @@ async function trocarTreinoDaCorrida(c) {
   const lista = (pl || []).filter((p) => p.liberado !== false || S.staff);
   const linha = (p) => {
     const oc = ocupado.has(p.id);
-    const qt = p.distancia_km
-      ? `${String(p.distancia_km).replace('.', ',')} km`
-      : p.duracao_min
-        ? `${p.duracao_min} min`
-        : '';
+    const qt =
+      p.distancia_km && !perfilCorrida(S.staff ? {} : S.me || {}).pse
+        ? `${String(p.distancia_km).replace('.', ',')} km`
+        : p.duracao_min
+          ? `${p.duracao_min} min`
+          : '';
     return `<button type="button" class="list-item" data-esc="${p.id}" ${oc ? 'disabled' : ''} style="width:100%;text-align:left;color:inherit${oc ? ';opacity:.5' : ''}"><div class="grow" style="min-width:0"><b>${esc(p.titulo || nomeTipo(p.tipo))}</b><div class="small muted">${fmtData(p.data + 'T12:00:00')}${p.data === d ? ' · mesmo dia' : ''}${qt ? ' · ' + qt : ''}${oc ? ' · já feito com outra corrida' : ''}</div></div>${c.plano_id === p.id ? `<span class="tag ok">${I.check} atual</span>` : ''}</button>`;
   };
   openSheet(

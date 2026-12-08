@@ -273,7 +273,7 @@ async function viewConversa(alunoId, box, staff, sessaoId, comQuem) {
       if (selMode) marcarSel();
       else $chat.scrollTop = $chat.scrollHeight;
       carregarAudios($chat).catch(() => {});
-      if (!staff) window.scrollTo(0, document.body.scrollHeight);
+      if (!staff) window.scrollTo(0, ($rolar || document.body).scrollHeight);
     }
     const naoLidas = msgs.filter((m) => !m.lida && !ladoMeu(m));
     if (naoLidas.length) {

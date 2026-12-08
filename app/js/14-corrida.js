@@ -741,7 +741,7 @@ function formCorrida(alunoId, d, plano, onSalvo) {
               .slice(0, 8)
               .map(
                 (p) =>
-                  `<option value="${p.id}" ${(d.plano_id || sugerido?.id) === p.id ? 'selected' : ''}>${fmtData(p.data + 'T12:00:00')} · ${esc(p.titulo || nomeTipo(p.tipo))}${p.distancia_km ? ' · ' + String(p.distancia_km).replace('.', ',') + ' km' : ''}</option>`,
+                  `<option value="${p.id}" ${(d.plano_id || sugerido?.id) === p.id ? 'selected' : ''}>${fmtData(p.data + 'T12:00:00')} · ${esc(p.titulo || nomeTipo(p.tipo))}${p.distancia_km && !perfilCorrida(S.me || {}).pse ? ' · ' + String(p.distancia_km).replace('.', ',') + ' km' : p.duracao_min ? ' · ' + p.duracao_min + ' min' : ''}</option>`,
               )
               .join('')}</select></label>`
           : ''
@@ -3132,7 +3132,14 @@ async function desenharCard(cv, c, o) {
       'left',
     );
     y += 70 * F;
-    txt(T.volume ? 'de volume (carga × repetições × séries)' : 'de treino', 100, y, `600 ${Math.round(40 * F)}px ${FB}`, sub, 'left');
+    txt(
+      T.volume ? 'de volume (carga × repetições × séries)' : 'de treino',
+      100,
+      y,
+      `600 ${Math.round(40 * F)}px ${FB}`,
+      sub,
+      'left',
+    );
     y += 90 * F;
     [
       { l: 'Exercícios', v: String(T.exs), u: '' },

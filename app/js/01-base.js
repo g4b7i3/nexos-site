@@ -2,11 +2,34 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261208004957';
+const NX_BUILD = 'v20261208104134';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdiY3NodG1lc2F3cG9rdXdpYXhiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM0MDg2MjYsImV4cCI6MjEwODk4NDYyNn0.ZR4vHBDAa_yMA8pSCWUriKAoh8OsEUKXO7WgZnR89Ak';
+
+/* Rolagem: o conteúdo rola dentro de #rolar e a página em si fica parada. No iPhone (principalmente no app
+   instalado), quando a página inteira rola, o iOS perde a posição do que é fixo e a barra de baixo vai parar no meio
+   da tela. Com a página parada, a barra e os botões fixos ficam sempre no lugar, em qualquer aparelho.
+   O resto do código continua usando scrollTo/scrollY normalmente: aqui eles passam a mexer em #rolar. */
+const $rolar = document.getElementById('rolar');
+if ($rolar) {
+  const alvoRol = (a, b) =>
+    a && typeof a === 'object'
+      ? a
+      : { left: Number.isFinite(+a) ? +a : $rolar.scrollLeft, top: Number.isFinite(+b) ? +b : $rolar.scrollTop };
+  window.scrollTo = window.scroll = (a, b) => $rolar.scrollTo(alvoRol(a, b));
+  window.scrollBy = (a, b) => $rolar.scrollBy(a && typeof a === 'object' ? a : { left: +a || 0, top: +b || 0 });
+  try {
+    for (const k of ['scrollY', 'pageYOffset'])
+      Object.defineProperty(window, k, { configurable: true, get: () => $rolar.scrollTop });
+    for (const k of ['scrollX', 'pageXOffset'])
+      Object.defineProperty(window, k, { configurable: true, get: () => $rolar.scrollLeft });
+  } catch {}
+  // quem escuta a rolagem da janela continua recebendo o aviso
+  $rolar.addEventListener('scroll', () => window.dispatchEvent(new Event('scroll')), { passive: true });
+  document.documentElement.classList.add('com-rolar');
+}
 
 // veio pelo link de "esqueci minha senha"? (o endereço traz type=recovery; o login lê e limpa o endereço logo depois)
 const NX_RECUPERACAO = /type=recovery/.test(location.hash + location.search);
