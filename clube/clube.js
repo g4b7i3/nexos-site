@@ -154,16 +154,23 @@ function viewEntrar(modo = 'entrar') {
     if (cad) {
       guardar.set('trato', f.trato.value);
       guardar.set('nome', f.nome.value.trim());
-      r = await sb.auth.signUp({
-        email,
-        password: f.senha.value,
-        options: { data: { nome: f.nome.value.trim() }, emailRedirectTo: location.origin + '/clube/' },
+      // a conta já nasce confirmada (sem e-mail de confirmação) e a pessoa entra na hora
+      const { data: cd, error: ce } = await sb.functions.invoke('clube-membros', {
+        body: { acao: 'cadastrar', nome: f.nome.value.trim(), email, senha: f.senha.value },
       });
-      if (!r.error && !r.data.session) {
+      let erro = cd && cd.erro;
+      if (ce)
+        try {
+          erro = (await ce.context.json()).erro;
+        } catch {
+          erro = 'Não foi possível criar a conta agora. Tente de novo.';
+        }
+      if (erro) {
         b.disabled = false;
-        return aviso('Conta criada. Confirme pelo link que chegou no seu e-mail.');
+        return aviso(erro, true);
       }
-    } else r = await sb.auth.signInWithPassword({ email, password: f.senha.value });
+    }
+    r = await sb.auth.signInWithPassword({ email, password: f.senha.value });
     b.disabled = false;
     if (r.error)
       return aviso(
@@ -1686,14 +1693,12 @@ async function trocasHTML(el, nomes) {
         (r.querySelector('#ftr').onsubmit = async (e) => {
           e.preventDefault();
           const f = e.target;
-          const { error } = await sb
-            .from('clube_trocas')
-            .insert({
-              titulo: f.t.value.trim(),
-              autor: f.a.value.trim(),
-              tipo: f.tipo.value,
-              obs: f.o.value.trim() || null,
-            });
+          const { error } = await sb.from('clube_trocas').insert({
+            titulo: f.t.value.trim(),
+            autor: f.a.value.trim(),
+            tipo: f.tipo.value,
+            obs: f.o.value.trim() || null,
+          });
           if (error) return aviso('Não foi possível publicar.', true);
           fecharFolha();
           viewClube('trocas');
@@ -1952,16 +1957,14 @@ function folhaFisico() {
         r.querySelector('#fx-ok').onclick = async () => {
           const titulo = r.querySelector('#fx-t').value.trim();
           if (!titulo) return aviso('Escreva o título.', true);
-          const { error } = await sb
-            .from('clube_leituras')
-            .insert({
-              ref: crypto.randomUUID(),
-              origem: 'fisico',
-              titulo,
-              autor: r.querySelector('#fx-a').value.trim(),
-              status: 'lendo',
-              progresso: 0,
-            });
+          const { error } = await sb.from('clube_leituras').insert({
+            ref: crypto.randomUUID(),
+            origem: 'fisico',
+            titulo,
+            autor: r.querySelector('#fx-a').value.trim(),
+            status: 'lendo',
+            progresso: 0,
+          });
           if (error) return aviso('Não foi possível salvar.', true);
           fecharFolha();
           aviso('Livro na estante.');
