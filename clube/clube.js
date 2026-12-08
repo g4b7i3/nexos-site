@@ -434,6 +434,9 @@ async function viewBiblioteca() {
     <div class="row" style="justify-content:space-between;margin-top:26px"><div class="lbl">Meus livros</div><button class="link" id="imp">Importar EPUB</button></div>
     <input type="file" id="arq" accept=".epub,application/epub+zip" hidden>
     <div class="lista">${(meus || []).length ? meus.map((l) => item(l, '#/ler/meu/' + l.id, l.autor || 'Importado por você')).join('') : '<p class="vazio">Os livros que você importar ficam aqui, só para você.</p>'}</div>
+    <div id="indicados"></div>
+    <div class="row" style="justify-content:space-between;margin-top:26px"><div class="lbl">Livros físicos</div><button class="link" id="fisico">Adicionar pelo código</button></div>
+    <div class="lista" id="fisicos"></div>
     <div class="lbl" style="margin-top:26px">Domínio público</div>
     <div class="lista">${
       (acervo || []).filter((l) => l.dominio_publico && l.epub_url).length
@@ -446,6 +449,9 @@ async function viewBiblioteca() {
   const arq = document.getElementById('arq');
   document.getElementById('imp').onclick = () => arq.click();
   arq.onchange = () => arq.files[0] && importarEpub(arq.files[0]);
+  indicadosHTML(document.getElementById('indicados'), acervo || []);
+  fisicosHTML(document.getElementById('fisicos'));
+  document.getElementById('fisico').onclick = folhaFisico;
 }
 async function importarEpub(file) {
   if (!/\.epub$/i.test(file.name)) return aviso('Escolha um arquivo .epub.', true);
@@ -491,6 +497,9 @@ async function viewLivro(id) {
     ${l.sinopse ? `<div class="hr"></div><p class="serif" style="font-size:16px;line-height:1.6">${esc(l.sinopse)}</p>` : ''}
     ${l.contexto ? `<div class="hr"></div><div class="lbl">Época e lugar</div><p style="margin-top:8px;line-height:1.6">${esc(l.contexto)}</p>` : ''}
     ${(l.personagens || []).length ? `<div class="hr"></div><div class="lbl">Personagens</div><div class="lista" style="margin-top:4px">${l.personagens.map((p) => `<div><div class="grow"><b class="serif">${esc(p.nome)}</b><div class="lbl">${esc(p.quem || '')}</div></div></div>`).join('')}</div>` : ''}
+    <div id="dupla"></div>
+    ${minha ? `<div class="hr"></div><a class="row" href="#/jornada/${l.id}" style="text-decoration:none"><div class="grow"><b>Sua jornada com este livro</b><div class="lbl">Mapa das emoções e diário, capítulo por capítulo</div></div><span class="link">Ver</span></a>` : ''}
+    ${l.epub_url || (l.audio || []).length ? `<div class="hr"></div><button class="row" id="baixar" style="width:100%;text-align:left"><div class="grow"><b>Ler sem internet</b><div class="lbl" id="baixar-st">${guardar.get('baixado-' + l.id, false) ? 'Já está no aparelho' : 'Baixa o livro' + ((l.audio || []).length ? ' e o audiobook' : '') + ' para ler e ouvir sem conexão'}</div></div><span class="link">Baixar</span></button>` : ''}
     <div id="top-trechos"></div>
     ${l.trilha_url ? `<div class="hr"></div><a class="row" href="${esc(l.trilha_url)}" target="_blank" rel="noopener" style="text-decoration:none"><div class="grow"><b>Trilha do livro</b><div class="lbl">Músicas da época e do lugar da história</div></div><span class="link">Ouvir</span></a>` : ''}
     ${l.adaptacao ? `<div class="hr"></div><div class="lbl">Livro e filme</div><p style="margin-top:8px;line-height:1.6">${esc(l.adaptacao)}</p>` : ''}`;
@@ -499,6 +508,9 @@ async function viewLivro(id) {
     if (el && (data || []).length)
       el.innerHTML = `<div class="hr"></div><div class="lbl">Trechos que a turma mais marcou</div>${data.map((t) => `<p class="serif" style="margin-top:14px;line-height:1.55;border-left:3px solid #f3d36b;padding-left:12px">${esc(t.texto)} <span class="lbl">· ${t.vezes} ${t.vezes == 1 ? 'pessoa' : 'pessoas'}</span></p>`).join('')}`;
   });
+  duplaHTML(document.getElementById('dupla'), l);
+  const bx = document.getElementById('baixar');
+  if (bx) bx.onclick = () => baixarLivro(l);
   const fis = document.getElementById('fis');
   if (fis)
     fis.onclick = () =>
@@ -539,6 +551,7 @@ const TEMAS = {
 };
 let L = null; // leitura aberta
 async function viewLer(origem, id) {
+  const L0 = { audio: [] };
   document.body.classList.add('lendo');
   $nav.hidden = true;
   let titulo = '',
@@ -547,20 +560,49 @@ async function viewLer(origem, id) {
     pais_cod = null,
     fonte;
   if (origem === 'clube') {
-    const { data: l } = await sb.from('clube_livros').select('*').eq('id', id).maybeSingle();
+    let { data: l } = await sb
+      .from('clube_livros')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle()
+      .then(
+        (r) => r,
+        () => ({ data: null }),
+      );
+    if (l) guardar.set('livro-' + id, l);
+    else l = guardar.get('livro-' + id, null); // sem internet: os dados guardados da última vez
     if (!l || !l.epub_url) return (location.hash = '#/biblioteca');
     ({ titulo, autor, pais, pais_cod } = l);
+    L0.audio = l.audio || [];
     fonte = l.epub_url;
   } else {
-    const { data: l } = await sb.from('clube_meus_livros').select('*').eq('id', id).maybeSingle();
+    let { data: l } = await sb
+      .from('clube_meus_livros')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle()
+      .then(
+        (r) => r,
+        () => ({ data: null }),
+      );
+    if (l) guardar.set('meu-' + id, l);
+    else l = guardar.get('meu-' + id, null);
     if (!l) return (location.hash = '#/biblioteca');
     ({ titulo, autor } = l);
-    const { data: blob, error } = await sb.storage.from('clube-epub').download(l.caminho);
-    if (error) {
-      aviso('Não foi possível abrir o arquivo.', true);
-      return (location.hash = '#/biblioteca');
+    // o arquivo fica guardado no aparelho depois da primeira vez (lê sem internet)
+    const chaveCache = location.origin + '/clube/meus/' + id + '.epub';
+    const cache = await caches.open('clube-baixados').catch(() => null);
+    const guardado = cache && (await cache.match(chaveCache));
+    if (guardado) fonte = await guardado.arrayBuffer();
+    else {
+      const { data: blob, error } = await sb.storage.from('clube-epub').download(l.caminho);
+      if (error) {
+        aviso('Não foi possível abrir o arquivo.', true);
+        return (location.hash = '#/biblioteca');
+      }
+      fonte = await blob.arrayBuffer();
+      if (cache) cache.put(chaveCache, new Response(blob)).catch(() => {});
     }
-    fonte = await blob.arrayBuffer();
   }
   const { data: minha } = await sb
     .from('clube_leituras')
@@ -570,7 +612,7 @@ async function viewLer(origem, id) {
     .maybeSingle();
   const pref = Object.assign({ tema: 'branco', tam: 108, fonte: 'Literata', espaco: 1.6 }, guardar.get('leitor', {}));
   $app.innerHTML = `<div class="leitor" id="leitor">
-    <div class="leitor-topo"><button id="l-volta" aria-label="Voltar">${ic('voltar')}</button><span class="tit-leitor">${esc(titulo)}</span><button id="l-foco" aria-label="Modo leitura">${ic('lua')}</button><button id="l-cap" aria-label="Capítulos">${ic('lista')}</button><button id="l-aa" aria-label="Aparência">${ic('aa')}</button></div>
+    <div class="leitor-topo"><button id="l-volta" aria-label="Voltar">${ic('voltar')}</button><span class="tit-leitor">${esc(titulo)}</span>${origem === 'clube' && L0.audio.length ? `<button id="l-ouvir" aria-label="Ouvir daqui"><svg class="ic" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/></svg></button>` : ''}<button id="l-foco" aria-label="Modo leitura">${ic('lua')}</button><button id="l-cap" aria-label="Capítulos">${ic('lista')}</button><button id="l-aa" aria-label="Aparência">${ic('aa')}</button></div>
     <div class="leitor-area"><div id="l-livro" style="position:absolute;inset:0"></div><div class="carregando" id="l-carr">Abrindo o livro…</div>
       <button class="zona" style="left:0" id="l-ant" aria-label="Página anterior"></button><button class="zona" style="right:0" id="l-prox" aria-label="Próxima página"></button></div>
     <div class="leitor-pe"><span id="l-capn"></span><span id="l-pct"></span></div></div>`;
@@ -593,6 +635,7 @@ async function viewLer(origem, id) {
     autor,
     pais,
     pais_cod,
+    audio: L0.audio,
     minha,
     ativo: 0,
     ultimoToque: Date.now(),
@@ -600,7 +643,13 @@ async function viewLer(origem, id) {
     toc: [],
   };
   aplicarPref(pref);
-  await rend.display((minha && minha.posicao) || undefined).catch(() => rend.display());
+  const capDoAudio = guardar.get('ler-cap-' + id, null);
+  if (capDoAudio != null) {
+    guardar.set('ler-cap-' + id, null);
+    const nav = await book.loaded.navigation.catch(() => null);
+    const alvo = nav && nav.toc && nav.toc[capDoAudio];
+    await rend.display(alvo ? alvo.href : undefined).catch(() => rend.display());
+  } else await rend.display((minha && minha.posicao) || undefined).catch(() => rend.display());
   document.getElementById('l-carr').remove();
   book.loaded.navigation.then((n) => (L.toc = n.toc || []));
   // posições para a porcentagem: gera aos poucos, sem travar a leitura
@@ -620,6 +669,18 @@ async function viewLer(origem, id) {
     fecharLeitor().then(() => (history.length > 1 ? history.back() : (location.hash = '#/')));
   document.getElementById('l-aa').onclick = () => folhaAparencia(pref);
   document.getElementById('l-foco').onclick = () => folhaModoLeitura(pref);
+  const lo = document.getElementById('l-ouvir');
+  if (lo)
+    lo.onclick = () => {
+      // a faixa do audiobook que corresponde ao capítulo aberto
+      const idx = Math.max(0, (L.capAtual && L.capAtual.index) || 0);
+      const cap = L.toc.findIndex(
+        (t) => L.capAtual && String(t.href).split('#')[0] === String(L.capAtual.href).split('#')[0],
+      );
+      const f = Math.min(L.audio.length - 1, cap >= 0 ? cap : idx);
+      guardar.set('ouvir-' + id, { f, t: 0 });
+      location.hash = '#/ouvir/' + id;
+    };
   // trechos marcados: aparecem grifados; selecionar um texto abre as opções
   sb.from('clube_marcas')
     .select('id,cfi,nota')
@@ -1110,6 +1171,7 @@ function folhaTerminou() {
           .eq('ref', ref);
         fecharFolha();
         aviso('Resenha guardada.');
+        location.hash = '#/jornada/' + ref;
       };
     },
   );
@@ -1143,16 +1205,19 @@ async function viewClube(aba = 'grupo') {
       <div class="grid2" style="margin-top:20px"><div><div class="num">${n}</div><div class="lbl">${n === 1 ? 'pessoa lendo' : 'pessoas lendo'}</div></div><div><div class="num">${media}%</div><div class="lbl">média da turma</div></div></div>
       ${top.length ? `<div class="chips" style="margin-top:16px">${top.map(([k, q]) => `<span class="chip">${EMO[k] ? EMO[k][3] + ' ' + esc(emoNome(EMO[k])) : esc(k)} <b>${q}</b></span>`).join('')}</div>` : ''}`;
   }
-  $app.innerHTML = `${marca()}<h1 class="h1" style="margin-top:18px">Clube</h1><div style="margin-top:20px">${turmaHTML}</div>
+  $app.innerHTML = `${marca()}<h1 class="h1" style="margin-top:18px">Clube</h1><div id="sala"></div><div id="maratona"></div><div style="margin-top:20px">${turmaHTML}</div>
     <div class="hr"></div>
-    <div class="seg" id="cl-aba"><button data-a="grupo" class="${aba === 'grupo' ? 'on' : ''}">Grupo</button><button data-a="resenhas" class="${aba === 'resenhas' ? 'on' : ''}">Resenhas</button></div>
+    <div class="seg" id="cl-aba"><button data-a="grupo" class="${aba === 'grupo' ? 'on' : ''}">Grupo</button><button data-a="resenhas" class="${aba === 'resenhas' ? 'on' : ''}">Resenhas</button><button data-a="trocas" class="${aba === 'trocas' ? 'on' : ''}">Trocas</button></div>
     <div id="cl-corpo" style="margin-top:16px"></div>`;
   $app.querySelector('#cl-aba').onclick = (e) => {
     const b = e.target.closest('[data-a]');
     if (b) viewClube(b.dataset.a);
   };
   const corpo = document.getElementById('cl-corpo');
+  salaHTML(document.getElementById('sala'));
+  maratonaHTML(document.getElementById('maratona'));
   if (aba === 'resenhas') return resenhasHTML(corpo, nomes);
+  if (aba === 'trocas') return trocasHTML(corpo, nomes);
   grupoHTML(corpo, nomes);
 }
 const horaCurta = (iso) => {
@@ -1168,7 +1233,7 @@ async function grupoHTML(el, nomes) {
   const linha = (m) => {
     const p = nomes[m.user_id] || {};
     const meu = m.user_id === C.user.id;
-    return `<div data-gm="${m.id}" style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px"><b style="font-size:14px">${esc(p.nome || 'Membro')}${p.papel === 'mediadora' ? ' <span class="lbl">· mediadora</span>' : ''}</b><span class="lbl" style="font-size:12px">${horaCurta(m.criado_em)}${meu || C.eu.papel === 'mediadora' ? ` · <button class="lbl" data-apaga="${m.id}" style="font-size:12px">apagar</button>` : ''}</span></div><p style="margin-top:4px;white-space:pre-wrap;line-height:1.5">${esc(m.texto)}</p></div>`;
+    return `<div data-gm="${m.id}" style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px"><b style="font-size:14px"><a href="#/perfil/${m.user_id}" style="text-decoration:none">${esc(p.nome || 'Membro')}</a>${p.papel === 'mediadora' ? ' <span class="lbl">· mediadora</span>' : ''}</b><span class="lbl" style="font-size:12px">${horaCurta(m.criado_em)}${meu || C.eu.papel === 'mediadora' ? ` · <button class="lbl" data-apaga="${m.id}" style="font-size:12px">apagar</button>` : ''}</span></div><p style="margin-top:4px;white-space:pre-wrap;line-height:1.5">${esc(m.texto)}</p></div>`;
   };
   el.innerHTML = `<div id="gr-lista">${msgs.map(linha).join('') || '<p class="vazio">O grupo do Clube começa aqui. Diga oi para a turma.</p>'}</div>
     <form id="gr-f" style="display:flex;gap:8px;margin-top:14px;align-items:flex-end"><label class="campo grow" style="margin:0"><span class="sr" style="position:absolute;left:-9999px">Mensagem</span><textarea name="t" rows="1" maxlength="2000" placeholder="Escreva para a turma" style="resize:none"></textarea></label><button class="btn">Enviar</button></form>`;
@@ -1323,6 +1388,7 @@ async function viewOuvir(id) {
     <div class="row" style="justify-content:space-between"><div><b>Ouvir andando</b><div class="lbl">Conta os quilômetros da caminhada ou da corrida</div></div><button class="btn claro" id="o-km">Começar</button></div>
     <div class="num" style="margin-top:14px" id="o-dist" hidden>0,00<small> km</small></div>
     <div class="hr"></div><div class="lbl">Faixas</div>
+    ${l.epub_url ? '<button class="btn claro bloco" id="o-ler" style="margin-top:14px">Continuar lendo deste capítulo</button>' : ''}
     <div class="lista" id="o-lista">${faixas.map((f, i) => `<button data-f="${i}"><div class="grow" style="text-align:left">${esc(f.titulo || 'Parte ' + (i + 1))}</div></button>`).join('')}</div>`;
   const audio = document.getElementById('o-audio');
   O = { ref: id, audio, seg: 0, metros: 0, metrosTot: 0, geo: null, ult: null, f: pos.f };
@@ -1342,6 +1408,12 @@ async function viewOuvir(id) {
     guardar.set('ouvir-' + id, { f: O.f, t: Math.floor(audio.currentTime) });
     if (O.seg >= 60) salvarOuvir();
   }, 1000);
+  const ol = document.getElementById('o-ler');
+  if (ol)
+    ol.onclick = () => {
+      guardar.set('ler-cap-' + id, O.f);
+      location.hash = '#/ler/clube/' + id;
+    };
   const vels = [1, 1.25, 1.5, 0.75];
   document.getElementById('o-vel').onclick = (e) => {
     const v = vels[(vels.indexOf(audio.playbackRate) + 1) % vels.length];
@@ -1473,6 +1545,641 @@ async function viewPalavras() {
   $app.innerHTML = `<a href="#/voce" class="lbl row" style="gap:4px;text-decoration:none">${ic('voltar')} Você</a><h1 class="h1" style="margin-top:14px">Caderno de palavras</h1>
     <p class="lbl" style="margin-top:6px">${(data || []).length} ${(data || []).length === 1 ? 'palavra' : 'palavras'}. No livro, selecione uma palavra e toque em "O que significa?".</p>
     <div class="lista" style="margin-top:8px">${(data || []).map((w) => `<div style="display:block"><b class="serif">${esc(w.palavra)}</b><p style="margin-top:4px;line-height:1.5">${esc(w.significado || 'Sem significado guardado')}</p>${w.livro ? `<div class="lbl" style="margin-top:4px">${esc(w.livro)}</div>` : ''}</div>`).join('')}</div>`;
+}
+
+/* ---------- sala de encontros (chamada de vídeo do Clube) ---------- */
+const dataHora = (iso) =>
+  new Date(iso).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+async function chamarSala(acao) {
+  const { data, error } = await sb.functions.invoke('clube-sala', { body: { acao } });
+  let erro = data && data.erro;
+  if (error)
+    try {
+      erro = (await error.context.json()).erro;
+    } catch {
+      erro = 'Não foi possível agora. Tente de novo.';
+    }
+  if (erro) throw new Error(erro);
+  return data;
+}
+async function salaHTML(el) {
+  if (!el) return;
+  const { data: s } = await sb
+    .from('clube_salas')
+    .select('*')
+    .is('encerrada_em', null)
+    .gt('expira_em', new Date().toISOString())
+    .order('aberta_em', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const med = C.eu.papel === 'mediadora';
+  if (!s && !med) return;
+  el.innerHTML = `<div style="margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:16px"><div class="row" style="justify-content:space-between;gap:10px"><div class="grow"><b>Sala de Encontros</b><div class="lbl">${s ? 'A sala está aberta agora' : 'Abra a sala na hora do encontro'}</div></div>
+    ${s ? '<button class="btn" id="sala-entrar">Entrar</button>' : '<button class="btn" id="sala-abrir">Abrir a sala</button>'}</div>
+    ${s && med ? '<button class="link" id="sala-fim" style="margin-top:10px;color:var(--err)">Encerrar a sala para todos</button>' : ''}</div>`;
+  const ab = el.querySelector('#sala-abrir'),
+    en = el.querySelector('#sala-entrar'),
+    fim = el.querySelector('#sala-fim');
+  if (ab)
+    ab.onclick = async () => {
+      ab.disabled = true;
+      try {
+        await chamarSala('abrir');
+        aviso('Sala aberta. A turma já pode entrar.');
+        salaHTML(el);
+      } catch (e) {
+        ab.disabled = false;
+        aviso(e.message, true);
+      }
+    };
+  if (fim)
+    fim.onclick = async () => {
+      if (!confirm('Encerrar a sala para todos?')) return;
+      await chamarSala('encerrar').catch((e) => aviso(e.message, true));
+      salaHTML(el);
+    };
+  if (en) en.onclick = entrarSala;
+}
+let DailyP = null;
+const carregarDaily = () =>
+  (DailyP =
+    DailyP ||
+    new Promise((ok, erro) => {
+      if (window.DailyIframe) return ok(window.DailyIframe);
+      const sc = document.createElement('script');
+      sc.src = 'https://unpkg.com/@daily-co/daily-js@0.93.0/dist/daily.js';
+      sc.onload = () => (window.DailyIframe ? ok(window.DailyIframe) : erro(new Error('vazio')));
+      sc.onerror = () => {
+        DailyP = null;
+        erro(new Error('Não foi possível carregar a chamada.'));
+      };
+      document.head.appendChild(sc);
+    }));
+async function entrarSala() {
+  try {
+    const [d, DI] = await Promise.all([chamarSala('entrar'), carregarDaily()]);
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;z-index:80;background:#111';
+    box.innerHTML =
+      '<button id="sala-sai" class="btn" style="position:absolute;top:calc(10px + var(--safe-t));right:12px;z-index:2;background:#b3261e">Sair da sala</button>';
+    document.body.appendChild(box);
+    const call = DI.createFrame(box, {
+      showLeaveButton: false,
+      iframeStyle: { position: 'absolute', inset: '0', width: '100%', height: '100%', border: '0' },
+    });
+    const sair = () => {
+      call.leave().finally(() => {
+        call.destroy();
+        box.remove();
+      });
+    };
+    box.querySelector('#sala-sai').onclick = sair;
+    call.on('left-meeting', () => box.isConnected && (call.destroy(), box.remove()));
+    await call.join({ url: d.url, token: d.token });
+  } catch (e) {
+    aviso(e.message, true);
+  }
+}
+
+/* ---------- maratona de leitura (só o total da turma, sem ranking) ---------- */
+async function maratonaHTML(el) {
+  if (!el) return;
+  const agora = new Date().toISOString();
+  const { data: m } = await sb
+    .from('clube_maratonas')
+    .select('*')
+    .gte('fim', agora)
+    .order('inicio')
+    .limit(1)
+    .maybeSingle();
+  if (!m) return;
+  const ativa = m.inicio <= agora;
+  const desenhar = async () => {
+    if (!document.body.contains(el)) return clearInterval(t);
+    const { data: p } = ativa ? await sb.rpc('clube_maratona_placar', { p_id: m.id }) : { data: null };
+    el.innerHTML = `<div style="margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:16px"><b>${esc(m.titulo)}</b><div class="lbl">${ativa ? 'Acontecendo agora, até ' + dataHora(m.fim) : 'Começa ' + dataHora(m.inicio)}</div>
+      ${p ? `<div class="grid2" style="margin-top:14px"><div><div class="num">${p.minutos}<small> min</small></div><div class="lbl">a turma já leu</div></div><div><div class="num">${p.pessoas}</div><div class="lbl">${p.pessoas === 1 ? 'pessoa lendo' : 'pessoas lendo'}</div></div></div><div class="lbl" style="margin-top:10px">Você: ${p.eu} min</div>` : ''}</div>`;
+  };
+  const t = ativa ? setInterval(desenhar, 30000) : 0;
+  desenhar();
+}
+
+/* ---------- troca de livros físicos ---------- */
+async function trocasHTML(el, nomes) {
+  const { data } = await sb.from('clube_trocas').select('*').eq('ativo', true).order('criado_em', { ascending: false });
+  const TIPO = { emprestar: 'Para emprestar', trocar: 'Para trocar', doar: 'Para doar' };
+  el.innerHTML = `<button class="btn bloco" id="tr-novo">Oferecer um livro</button>
+    <div class="lista" style="margin-top:8px">${
+      (data || [])
+        .map((t) => {
+          const meu = t.user_id === C.user.id;
+          return `<div><div class="grow"><b class="serif">${esc(t.titulo)}</b><div class="lbl">${esc(t.autor)}${t.autor ? ' · ' : ''}${TIPO[t.tipo]} · ${esc((nomes[t.user_id] || {}).nome || 'Membro')}</div>${t.obs ? `<div class="lbl" style="margin-top:4px">${esc(t.obs)}</div>` : ''}</div>${meu ? `<button class="link" data-tira="${t.id}" style="color:var(--err)">Tirar</button>` : `<button class="link" data-quero="${t.id}">Tenho interesse</button>`}</div>`;
+        })
+        .join('') || '<p class="vazio">Ninguém ofereceu livros ainda. Comece pela sua estante.</p>'
+    }</div>`;
+  el.querySelector('#tr-novo').onclick = () =>
+    abrirFolha(
+      `<div class="h2">Oferecer um livro</div><form id="ftr"><label class="campo"><span>Título</span><input name="t" required></label><label class="campo"><span>Autor</span><input name="a"></label>
+      <label class="campo"><span>Quero</span><select name="tipo"><option value="emprestar">Emprestar</option><option value="trocar">Trocar</option><option value="doar">Doar</option></select></label>
+      <label class="campo"><span>Observação (bairro, estado do livro)</span><input name="o" maxlength="200"></label><button class="btn bloco" style="margin-top:18px">Publicar</button></form>`,
+      (r) =>
+        (r.querySelector('#ftr').onsubmit = async (e) => {
+          e.preventDefault();
+          const f = e.target;
+          const { error } = await sb
+            .from('clube_trocas')
+            .insert({
+              titulo: f.t.value.trim(),
+              autor: f.a.value.trim(),
+              tipo: f.tipo.value,
+              obs: f.o.value.trim() || null,
+            });
+          if (error) return aviso('Não foi possível publicar.', true);
+          fecharFolha();
+          viewClube('trocas');
+        }),
+    );
+  el.onclick = async (e) => {
+    const q = e.target.closest('[data-quero]'),
+      x = e.target.closest('[data-tira]');
+    if (x && confirm('Tirar este livro da lista?')) {
+      await sb.from('clube_trocas').update({ ativo: false }).eq('id', x.dataset.tira);
+      return viewClube('trocas');
+    }
+    if (q) {
+      const t = data.find((y) => String(y.id) === q.dataset.quero);
+      const dono = primeiroNome((nomes[t.user_id] || {}).nome) || 'pessoal';
+      const { error } = await sb
+        .from('clube_grupo')
+        .insert({ texto: `${dono}, tenho interesse no livro "${t.titulo}" que você colocou na Troca de livros.` });
+      if (error) return aviso('Não foi possível avisar.', true);
+      aviso(`Avisamos ${dono} no grupo.`);
+    }
+  };
+}
+
+/* ---------- dupla de leitura ---------- */
+async function duplaHTML(el, l) {
+  if (!el) return;
+  const { data: ds } = await sb.from('clube_duplas').select('*').eq('ref', l.id);
+  const nomes = await nomesMembros();
+  const par = (ds || []).map((d) => (d.a === C.user.id ? d.b : d.a));
+  let corpo = '';
+  if (par.length) {
+    const { data: lt } = await sb
+      .from('clube_leituras')
+      .select('user_id,progresso,capitulo,status')
+      .eq('ref', l.id)
+      .in('user_id', par);
+    corpo = par
+      .map((u) => {
+        const x = (lt || []).find((y) => y.user_id === u);
+        return `<div class="row" style="margin-top:12px"><div class="grow"><b>${esc((nomes[u] || {}).nome || 'Membro')}</b><div class="lbl">${x ? (x.status === 'lido' ? 'Terminou o livro' : `${Math.round(x.progresso * 100)}%${x.capitulo ? ' · ' + esc(x.capitulo) : ''}`) : 'Ainda não começou'}</div></div></div><div class="bar" style="margin-top:8px"><i style="width:${x ? Math.round(x.progresso * 100) : 0}%"></i></div>`;
+      })
+      .join('');
+  }
+  el.innerHTML = `<div class="hr"></div><div class="row" style="justify-content:space-between"><div class="lbl">Dupla de leitura</div><button class="link" id="dp-conv">${par.length ? 'Chamar mais alguém' : 'Ler com alguém'}</button></div>${corpo || '<p class="lbl" style="margin-top:8px">Chame alguém do Clube para ler junto e acompanhar onde cada um está.</p>'}`;
+  el.querySelector('#dp-conv').onclick = () => {
+    const lista = Object.values(nomes).filter((m) => m.user_id !== C.user.id && !par.includes(m.user_id));
+    abrirFolha(
+      `<div class="h2">Ler em dupla</div><div class="lista" style="margin-top:8px">${lista.map((m) => `<button data-p="${m.user_id}"><div class="grow" style="text-align:left">${esc(m.nome || 'Membro')}</div></button>`).join('') || '<p class="vazio">Ainda não há outras pessoas no Clube.</p>'}</div>`,
+      (r) =>
+        r.querySelectorAll('[data-p]').forEach(
+          (b) =>
+            (b.onclick = async () => {
+              const { error } = await sb.from('clube_duplas').insert({ ref: l.id, b: b.dataset.p });
+              if (error) return aviso('Não foi possível chamar.', true);
+              sb.from('clube_grupo').insert({
+                texto: `${primeiroNome(nomes[b.dataset.p].nome)}, bora ler "${l.titulo}" em dupla comigo?`,
+              });
+              fecharFolha();
+              aviso('Dupla criada. Avisamos no grupo.');
+              duplaHTML(el, l);
+            }),
+        ),
+    );
+  };
+}
+
+/* ---------- baixar para ler e ouvir sem internet ---------- */
+async function baixarLivro(l) {
+  const st = document.getElementById('baixar-st');
+  const urls = [l.epub_url, l.capa_url, ...(l.audio || []).map((a) => a.url)].filter(Boolean);
+  try {
+    const c = await caches.open('clube-baixados');
+    let n = 0;
+    for (const u of urls) {
+      if (st) st.textContent = `Baixando ${++n} de ${urls.length}…`;
+      const r = await fetch(u, { mode: u.startsWith(location.origin) || /supabase\.co/.test(u) ? 'cors' : 'no-cors' });
+      await c.put(u, r);
+    }
+    guardar.set('baixado-' + l.id, true);
+    guardar.set('livro-' + l.id, l);
+    if (st) st.textContent = 'Já está no aparelho';
+    aviso('Pronto. Dá para ler sem internet.');
+  } catch {
+    if (st) st.textContent = 'Não foi possível baixar agora';
+    aviso('Não foi possível baixar. Confira a internet.', true);
+  }
+}
+
+/* ---------- lembrete de leitura (aviso no celular no horário escolhido) ---------- */
+const VAPID_PUB = 'BJaMy5iaiHmB1quf2fmZe0m8IabwKFr98xYW9N4y-3yGtQKNTg-CIU9kvt5NwKGsyVFBq-shuTEkVcgDz78gRBo';
+const b64u = (s) => {
+  const p = '='.repeat((4 - (s.length % 4)) % 4);
+  const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...r].map((c) => c.charCodeAt(0)));
+};
+function folhaLembrete(mes) {
+  const atual = (C.eu.prefs || {}).lembrete || '21:00';
+  abrirFolha(
+    `<div class="h2">Lembrete de leitura</div><p class="lbl" style="margin-top:6px">Todo dia, no horário escolhido, o celular avisa. Se você já tiver lido no dia, o aviso não vem.</p>
+    <label class="campo"><span>Horário</span><input id="lb-h" type="time" value="${atual}"></label>
+    <button class="btn bloco" id="lb-ok" style="margin-top:18px">Ligar o lembrete</button>
+    ${(C.eu.prefs || {}).lembrete ? '<button class="btn claro bloco" id="lb-off" style="margin-top:8px">Desligar</button>' : ''}
+    <p class="lbl" style="margin-top:12px">No iPhone, o aviso só funciona com o Clube adicionado à tela de início (Compartilhar, Adicionar à Tela de Início).</p>`,
+    (r) => {
+      const salvar = async (h) => {
+        const prefs = { ...(C.eu.prefs || {}) };
+        if (h) prefs.lembrete = h;
+        else delete prefs.lembrete;
+        const { error } = await sb.from('clube_membros').update({ prefs }).eq('user_id', C.user.id);
+        if (error) return aviso('Não foi possível salvar.', true);
+        C.eu.prefs = prefs;
+        fecharFolha();
+        viewVoce(mes);
+      };
+      r.querySelector('#lb-ok').onclick = async () => {
+        try {
+          if (!('serviceWorker' in navigator) || !('PushManager' in window))
+            throw new Error('Este navegador não recebe avisos.');
+          if ((await Notification.requestPermission()) !== 'granted')
+            throw new Error('Permita as notificações para receber o lembrete.');
+          const reg = await navigator.serviceWorker.register('sw.js');
+          await navigator.serviceWorker.ready;
+          let sub = await reg.pushManager.getSubscription();
+          if (!sub)
+            sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB) });
+          const j = sub.toJSON();
+          await sb
+            .from('clube_push')
+            .upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' });
+          salvar(r.querySelector('#lb-h').value || '21:00');
+        } catch (e) {
+          aviso(e.message || 'Não foi possível ligar o lembrete.', true);
+        }
+      };
+      const off = r.querySelector('#lb-off');
+      if (off) off.onclick = () => salvar(null);
+    },
+  );
+}
+
+/* ---------- indicação pelo gosto ---------- */
+async function indicadosHTML(el, acervo) {
+  if (!el || !acervo.length) return;
+  const [est, { data: turma }, { data: minhasEmo }, { data: emoTurma }] = await Promise.all([
+    estante(),
+    sb.from('clube_leituras').select('user_id,ref,nota').eq('origem', 'clube').not('nota', 'is', null),
+    sb.from('clube_emocoes').select('emocoes').eq('user_id', C.user.id),
+    sb.from('clube_emocoes').select('user_id,emocoes'),
+  ]);
+  const lidos = new Set(est.map((l) => l.ref));
+  const paisesLidos = new Set(est.map((l) => l.pais_cod).filter(Boolean));
+  // pessoas que sentem parecido: dividem as emoções que eu mais marco
+  const meu = {};
+  (minhasEmo || []).forEach((e) => e.emocoes.forEach((k) => (meu[k] = (meu[k] || 0) + 1)));
+  const afin = {};
+  (emoTurma || []).forEach(
+    (e) =>
+      e.user_id !== C.user.id &&
+      e.emocoes.forEach((k) => meu[k] && (afin[e.user_id] = (afin[e.user_id] || 0) + meu[k])),
+  );
+  const pts = {};
+  (turma || []).forEach((t) => {
+    if (lidos.has(t.ref) || t.user_id === C.user.id) return;
+    pts[t.ref] = (pts[t.ref] || 0) + (t.nota - 2.5) * (1 + (afin[t.user_id] || 0) / 5);
+  });
+  const lista = acervo
+    .filter((l) => !lidos.has(l.id))
+    .map((l) => [l, (pts[l.id] || 0) + (l.pais_cod && !paisesLidos.has(l.pais_cod) ? 1 : 0) + (l.epub_url ? 0.5 : 0)])
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([l]) => l);
+  if (!lista.length) return;
+  el.innerHTML = `<div class="lbl" style="margin-top:26px">Indicados para você</div><div class="lista">${lista.map((l) => `<a href="#/livro/${l.id}">${capaHTML(l, 46)}<div class="grow"><div class="serif" style="font-weight:600">${esc(l.titulo)}</div><div class="lbl">${esc([l.autor, l.pais].filter(Boolean).join(' · '))}</div></div></a>`).join('')}</div>`;
+}
+
+/* ---------- livros físicos (código de barras ou ISBN) ---------- */
+async function fisicosHTML(el) {
+  if (!el) return;
+  const est = (await estante()).filter((l) => l.origem === 'fisico');
+  el.innerHTML =
+    est
+      .map(
+        (l) =>
+          `<button data-fis="${l.ref}"><div class="grow" style="text-align:left"><div class="serif" style="font-weight:600">${esc(l.titulo)}</div><div class="lbl">${esc(l.autor)} · ${l.status === 'lido' ? 'lido' : Math.round(l.progresso * 100) + '%'}</div></div></button>`,
+      )
+      .join('') || '<p class="vazio">Aponte a câmera para o código de barras do livro para colocar na sua estante.</p>';
+  el.onclick = (e) => {
+    const b = e.target.closest('[data-fis]');
+    if (!b) return;
+    const l = est.find((x) => x.ref === b.dataset.fis);
+    abrirFolha(
+      `<div class="h2">${esc(l.titulo)}</div><label class="campo"><span id="pf-v">${Math.round(l.progresso * 100)}%</span><input id="pf" type="range" min="0" max="100" value="${Math.round(l.progresso * 100)}" style="width:100%"></label><button class="btn bloco" id="pf-ok" style="margin-top:18px">Salvar</button><button class="btn claro bloco" id="pf-del" style="margin-top:8px">Tirar da estante</button>`,
+      (r) => {
+        const rg = r.querySelector('#pf');
+        rg.oninput = () => (r.querySelector('#pf-v').textContent = rg.value + '%');
+        r.querySelector('#pf-ok').onclick = async () => {
+          const pct = +rg.value / 100;
+          await sb
+            .from('clube_leituras')
+            .update({
+              progresso: pct,
+              status: pct >= 1 ? 'lido' : 'lendo',
+              terminado_em: pct >= 1 ? new Date().toISOString() : null,
+              atualizado_em: new Date().toISOString(),
+            })
+            .eq('user_id', C.user.id)
+            .eq('ref', l.ref);
+          fecharFolha();
+          fisicosHTML(el);
+        };
+        r.querySelector('#pf-del').onclick = async () => {
+          await sb.from('clube_leituras').delete().eq('user_id', C.user.id).eq('ref', l.ref);
+          fecharFolha();
+          fisicosHTML(el);
+        };
+      },
+    );
+  };
+}
+async function buscarIsbn(isbn) {
+  try {
+    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
+    const j = await r.json();
+    const v = j.items && j.items[0] && j.items[0].volumeInfo;
+    if (v) return { titulo: v.title + (v.subtitle ? ': ' + v.subtitle : ''), autor: (v.authors || []).join(', ') };
+  } catch {}
+  try {
+    const r = await fetch(`https://openlibrary.org/isbn/${isbn}.json`);
+    if (r.ok) {
+      const j = await r.json();
+      return { titulo: j.title, autor: '' };
+    }
+  } catch {}
+  return null;
+}
+function folhaFisico() {
+  const temCamera = 'BarcodeDetector' in window && navigator.mediaDevices;
+  abrirFolha(
+    `<div class="h2">Adicionar livro físico</div>
+    ${temCamera ? '<video id="cam" playsinline muted style="width:100%;border-radius:14px;margin-top:12px;background:#111;aspect-ratio:4/3;object-fit:cover"></video><p class="lbl" style="margin-top:8px">Aponte para o código de barras atrás do livro.</p>' : ''}
+    <label class="campo"><span>Ou digite o ISBN</span><input id="isbn" inputmode="numeric" placeholder="978…"></label>
+    <div id="isbn-res"></div>
+    <button class="btn bloco" id="isbn-ok" style="margin-top:14px">Buscar</button>`,
+    async (r) => {
+      let stream = null,
+        parar = false;
+      const mostrar = async (isbn) => {
+        parar = true;
+        if (stream) stream.getTracks().forEach((t) => t.stop());
+        r.querySelector('#isbn').value = isbn;
+        r.querySelector('#isbn-res').innerHTML = '<p class="lbl" style="margin-top:12px">Buscando…</p>';
+        const d = await buscarIsbn(isbn);
+        r.querySelector('#isbn-res').innerHTML =
+          `<label class="campo"><span>Título</span><input id="fx-t" value="${esc((d && d.titulo) || '')}"></label><label class="campo"><span>Autor</span><input id="fx-a" value="${esc((d && d.autor) || '')}"></label><button class="btn bloco" id="fx-ok" style="margin-top:14px">Pôr na estante</button>`;
+        r.querySelector('#fx-ok').onclick = async () => {
+          const titulo = r.querySelector('#fx-t').value.trim();
+          if (!titulo) return aviso('Escreva o título.', true);
+          const { error } = await sb
+            .from('clube_leituras')
+            .insert({
+              ref: crypto.randomUUID(),
+              origem: 'fisico',
+              titulo,
+              autor: r.querySelector('#fx-a').value.trim(),
+              status: 'lendo',
+              progresso: 0,
+            });
+          if (error) return aviso('Não foi possível salvar.', true);
+          fecharFolha();
+          aviso('Livro na estante.');
+          fisicosHTML(document.getElementById('fisicos'));
+        };
+      };
+      r.querySelector('#isbn-ok').onclick = () => {
+        const v = r.querySelector('#isbn').value.replace(/\D/g, '');
+        if (v.length !== 10 && v.length !== 13) return aviso('O ISBN tem 10 ou 13 números.', true);
+        mostrar(v);
+      };
+      const obs = new MutationObserver(() => {
+        if (!r.isConnected) {
+          parar = true;
+          if (stream) stream.getTracks().forEach((t) => t.stop());
+          obs.disconnect();
+        }
+      });
+      obs.observe($folha, { childList: true });
+      if (!temCamera) return;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const v = r.querySelector('#cam');
+        v.srcObject = stream;
+        await v.play();
+        const det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a'] });
+        const ler = async () => {
+          if (parar) return;
+          const cs = await det.detect(v).catch(() => []);
+          const c = cs.find((x) => /^97[89]\d{10}$/.test(x.rawValue)) || cs[0];
+          if (c) return mostrar(c.rawValue);
+          setTimeout(ler, 300);
+        };
+        ler();
+      } catch {
+        const v = r.querySelector('#cam');
+        if (v) v.remove();
+      }
+    },
+  );
+}
+
+/* ---------- jornada: mapa das emoções, diário e cartão do livro ---------- */
+async function viewJornada(ref) {
+  navegar('voce');
+  const [{ data: emos }, { data: lt }, { data: ses }] = await Promise.all([
+    sb.from('clube_emocoes').select('*').eq('user_id', C.user.id).eq('ref', ref).order('criado_em'),
+    sb.from('clube_leituras').select('*').eq('user_id', C.user.id).eq('ref', ref).maybeSingle(),
+    sb.from('clube_sessoes').select('segundos').eq('user_id', C.user.id).eq('ref', ref),
+  ]);
+  const l = lt || { titulo: 'Livro', autor: '' };
+  const seg = (ses || []).reduce((a, s) => a + s.segundos, 0);
+  const cont = {};
+  (emos || []).forEach((e) => e.emocoes.forEach((k) => (cont[k] = (cont[k] || 0) + 1)));
+  const top = Object.entries(cont).sort((a, b) => b[1] - a[1]);
+  const modo = guardar.get('modo-emo', 'emoji');
+  const marcaEmo = (k) =>
+    EMO[k]
+      ? modo === 'cor'
+        ? `<span class="dot" style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${EMO[k][4]}" title="${esc(emoNome(EMO[k]))}"></span>`
+        : `<span title="${esc(emoNome(EMO[k]))}">${EMO[k][3]}</span>`
+      : '';
+  $app.innerHTML = `<a href="#/voce" class="lbl row" style="gap:4px;text-decoration:none">${ic('voltar')} Você</a>
+    <div class="lbl" style="margin-top:14px">Sua jornada</div><h1 class="h1">${esc(l.titulo)}</h1>
+    <div class="grid2" style="margin-top:20px"><div><div class="num">${minTxt(seg)}</div><div class="lbl">de leitura</div></div><div><div class="num">${(emos || []).length}</div><div class="lbl">capítulos sentidos</div></div></div>
+    ${
+      top.length
+        ? `<div class="hr"></div><div class="lbl">O que este livro mais fez você sentir</div><div class="chips" style="margin-top:10px">${top
+            .slice(0, 5)
+            .map(
+              ([k, n]) => `<span class="chip">${marcaEmo(k)} ${esc(EMO[k] ? emoNome(EMO[k]) : k)} <b>${n}</b></span>`,
+            )
+            .join('')}</div>`
+        : ''
+    }
+    <div class="hr"></div><div class="lbl">Mapa das emoções, capítulo por capítulo</div>
+    <div style="margin-top:6px">${(emos || []).map((e) => `<div style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between"><b style="font-size:14px">${esc(e.capitulo)}</b><span style="font-size:18px;letter-spacing:2px">${e.emocoes.map(marcaEmo).join(' ')}</span></div>${e.comentario ? `<p class="serif" style="margin-top:6px;line-height:1.55;color:var(--mid)">${esc(e.comentario)}</p>` : ''}</div>`).join('') || '<p class="vazio">No fim de cada capítulo, marque como você ficou. O mapa e o diário aparecem aqui.</p>'}</div>
+    <button class="btn bloco" id="cartao" style="margin-top:22px">Cartão do livro para o story</button>`;
+  document.getElementById('cartao').onclick = () => cartaoLivro(l, seg, top[0] && top[0][0]);
+}
+async function cartaoLivro(l, seg, emo) {
+  await document.fonts.ready;
+  const cv = document.createElement('canvas');
+  cv.width = 1080;
+  cv.height = 1920;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, 1080, 1920);
+  const { data: liv } =
+    l.origem === 'clube'
+      ? await sb.from('clube_livros').select('cor,capa_url').eq('id', l.ref).maybeSingle()
+      : { data: null };
+  // capa: a imagem quando existe, senão o bloco de cor com o título
+  const cx = 340,
+    cy = 300,
+    cw = 400,
+    ch = 600;
+  let desenhou = false;
+  if (liv && liv.capa_url)
+    desenhou = await new Promise((ok) => {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => {
+        g.drawImage(im, cx, cy, cw, ch);
+        ok(true);
+      };
+      im.onerror = () => ok(false);
+      im.src = liv.capa_url;
+    });
+  if (!desenhou) {
+    g.fillStyle = (liv && liv.cor) || '#3b2a20';
+    g.fillRect(cx, cy, cw, ch);
+    g.fillStyle = '#fff';
+    g.font = '600 44px Literata';
+    String(l.titulo)
+      .split(' ')
+      .reduce((ls, w) => {
+        const t = (ls[ls.length - 1] || '') + ' ' + w;
+        if (g.measureText(t.trim()).width > 330 && ls[ls.length - 1]) ls.push(w);
+        else ls[ls.length - 1 >= 0 ? ls.length - 1 : 0] = t.trim();
+        return ls;
+      }, [])
+      .slice(0, 5)
+      .forEach((t, i) => g.fillText(t, cx + 34, cy + 80 + i * 56));
+  }
+  g.textAlign = 'center';
+  g.fillStyle = '#16181d';
+  g.font = '600 56px Literata';
+  g.fillText('Terminei', 540, 1030);
+  g.font = '400 44px Literata';
+  g.fillText(String(l.titulo).slice(0, 36), 540, 1100);
+  g.fillStyle = '#5f636b';
+  g.font = '500 32px Inter';
+  g.fillText(String(l.autor || '').slice(0, 50), 540, 1150);
+  g.fillStyle = '#0b2352';
+  g.font = '400 64px Inter';
+  if (l.nota) g.fillText('★'.repeat(l.nota) + '☆'.repeat(5 - l.nota), 540, 1270);
+  g.fillStyle = '#16181d';
+  g.font = '500 36px Inter';
+  g.fillText(`${minTxt(seg)} de leitura`, 540, 1380);
+  if (emo && EMO[emo]) g.fillText(`O que mais senti: ${emoNome(EMO[emo]).toLowerCase()} ${EMO[emo][3]}`, 540, 1440);
+  g.fillStyle = '#0b2352';
+  g.font = '600 32px Inter';
+  g.fillText('Clube de Leitura Nexos', 540, 1760);
+  const blob = await new Promise((ok) => cv.toBlob(ok, 'image/png'));
+  const arq = new File([blob], 'livro-terminado-clube-nexos.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [arq] }))
+    try {
+      await navigator.share({ files: [arq] });
+      return;
+    } catch {}
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = arq.name;
+  a.click();
+}
+
+/* ---------- retrospectiva do ano ---------- */
+async function viewRetro() {
+  navegar('voce');
+  const ano = hojeISO().slice(0, 4);
+  const [ses, est, { data: emos }, { count: nPal }] = await Promise.all([
+    minhasSessoes(`${ano}-01-01`),
+    estante(),
+    sb.from('clube_emocoes').select('emocoes,criado_em').eq('user_id', C.user.id).gte('criado_em', `${ano}-01-01`),
+    sb
+      .from('clube_palavras')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', C.user.id)
+      .gte('criado_em', `${ano}-01-01`),
+  ]);
+  const lidos = est.filter((l) => l.status === 'lido' && (l.terminado_em || '').startsWith(ano));
+  const seg = ses.reduce((a, s) => a + s.segundos, 0);
+  const ouvir = ses.filter((s) => s.modo === 'ouvir').reduce((a, s) => a + s.segundos, 0);
+  const km = ses.reduce((a, s) => a + (s.metros || 0), 0) / 1000;
+  const dias = new Set(ses.map((s) => s.dia)).size;
+  const porMes = {};
+  ses.forEach((s) => (porMes[s.dia.slice(5, 7)] = (porMes[s.dia.slice(5, 7)] || 0) + s.segundos));
+  const melhorMes = Object.entries(porMes).sort((a, b) => b[1] - a[1])[0];
+  const cont = {};
+  (emos || []).forEach((e) => e.emocoes.forEach((k) => (cont[k] = (cont[k] || 0) + 1)));
+  const topEmo = Object.entries(cont).sort((a, b) => b[1] - a[1])[0];
+  const paises = new Set(lidos.map((l) => l.pais_cod).filter(Boolean));
+  const melhor = lidos.filter((l) => l.nota).sort((a, b) => b.nota - a.nota)[0];
+  const item = (n, t) => `<div><div class="num">${n}</div><div class="lbl">${t}</div></div>`;
+  $app.innerHTML = `<a href="#/voce" class="lbl row" style="gap:4px;text-decoration:none">${ic('voltar')} Você</a>
+    <div class="lbl" style="margin-top:14px">Retrospectiva</div><h1 class="h1">Seu ano de leitura em ${ano}</h1>
+    ${hojeISO().slice(5, 7) !== '12' ? '<p class="lbl" style="margin-top:6px">A retrospectiva completa sai em dezembro. Até lá, ela vai se formando aqui.</p>' : ''}
+    <div class="grid2" style="margin-top:22px">${item(lidos.length, lidos.length === 1 ? 'livro terminado' : 'livros terminados')}${item(minTxt(seg), 'de leitura')}${item(dias, dias === 1 ? 'dia com leitura' : 'dias com leitura')}${item(paises.size, paises.size === 1 ? 'país visitado' : 'países visitados')}${ouvir ? item(minTxt(ouvir), 'de audiobook') : ''}${km >= 0.1 ? item(km.toFixed(1).replace('.', ',') + ' km', 'ouvindo e andando') : ''}${nPal ? item(nPal, nPal === 1 ? 'palavra nova' : 'palavras novas') : ''}</div>
+    ${melhorMes ? `<div class="hr"></div><div class="lbl">Seu mês de mais leitura</div><p class="serif" style="font-size:22px;margin-top:6px">${MESES[+melhorMes[0] - 1]}, com ${minTxt(melhorMes[1])}</p>` : ''}
+    ${topEmo && EMO[topEmo[0]] ? `<div class="hr"></div><div class="lbl">A emoção do seu ano</div><p class="serif" style="font-size:22px;margin-top:6px">${EMO[topEmo[0]][3]} ${esc(emoNome(EMO[topEmo[0]]))}</p>` : ''}
+    ${melhor ? `<div class="hr"></div><div class="lbl">O livro que você mais gostou</div><p class="serif" style="font-size:22px;margin-top:6px">${esc(melhor.titulo)}</p>` : ''}
+    ${lidos.length ? `<div class="hr"></div><div class="lbl">Tudo o que você leu</div><div class="lista">${lidos.map((l) => `<div><div class="grow"><b class="serif">${esc(l.titulo)}</b><div class="lbl">${esc(l.autor)}</div></div><span class="lbl">${l.nota ? '★'.repeat(l.nota) : ''}</span></div>`).join('')}</div>` : ''}
+    <div class="hr"></div><div class="lbl">Seu mapa de ${ano}</div><div id="retro-mapa" style="margin-top:12px"></div>`;
+  desenharMapa(document.getElementById('retro-mapa'), lidos);
+}
+
+/* ---------- perfil do leitor ---------- */
+async function viewPerfil(uid) {
+  navegar('voce');
+  const nomes = await nomesMembros();
+  const p = nomes[uid] || {};
+  const { data } = await sb
+    .from('clube_leituras')
+    .select('*')
+    .eq('user_id', uid)
+    .eq('origem', 'clube')
+    .order('atualizado_em', { ascending: false });
+  const l = data || [];
+  const lidos = l.filter((x) => x.status === 'lido');
+  const lendo = l.filter((x) => x.status === 'lendo');
+  $app.innerHTML = `<a href="javascript:history.back()" class="lbl row" style="gap:4px;text-decoration:none">${ic('voltar')} Voltar</a>
+    <div class="lbl" style="margin-top:14px">${p.papel === 'mediadora' ? 'Mediadora do Clube' : 'Membro do Clube'}</div><h1 class="h1">${esc(p.nome || 'Membro')}</h1>
+    <div class="grid2" style="margin-top:20px"><div><div class="num">${lidos.length}</div><div class="lbl">${lidos.length === 1 ? 'livro lido' : 'livros lidos'}</div></div><div><div class="num">${new Set(lidos.map((x) => x.pais_cod).filter(Boolean)).size}</div><div class="lbl">países</div></div></div>
+    ${lendo.length ? `<div class="hr"></div><div class="lbl">Lendo agora</div><div class="lista">${lendo.map((x) => `<div><div class="grow"><b class="serif">${esc(x.titulo)}</b><div class="lbl">${Math.round(x.progresso * 100)}%</div></div></div>`).join('')}</div>` : ''}
+    <div class="hr"></div><div class="lbl">Estante</div><div class="lista">${lidos.map((x) => `<div><div class="grow"><b class="serif">${esc(x.titulo)}</b><div class="lbl">${esc(x.autor)}</div>${x.resenha ? `<p style="margin-top:6px;line-height:1.5">${esc(x.resenha)}</p>` : ''}</div><span class="lbl">${x.nota ? '★'.repeat(x.nota) : ''}</span></div>`).join('') || '<p class="vazio">Nenhum livro terminado ainda.</p>'}</div>
+    <div class="hr"></div><div class="lbl">Mapa</div><div id="pf-mapa" style="margin-top:12px"></div>`;
+  desenharMapa(document.getElementById('pf-mapa'), lidos);
 }
 
 /* ---------- editor de livros (mediadora) ---------- */
@@ -1618,7 +2325,10 @@ async function viewVoce(mesVer) {
     <div class="hr"></div><div class="lbl">Selos</div><div id="selos" style="margin-top:12px"></div>
     <div class="hr"></div>
     <div class="lista">
+      <a href="#/retro"><div class="grow">Retrospectiva de ${ano}</div></a>
+      <a href="#/perfil/${C.user.id}"><div class="grow">Meu perfil de ${fem() ? 'leitora' : 'leitor'}</div></a>
       <a href="#/trechos"><div class="grow">Meus trechos e anotações</div></a>
+      <button id="lembrete"><div class="grow" style="text-align:left">Lembrete de leitura</div><span class="lbl">${(C.eu.prefs || {}).lembrete || 'Desligado'}</span></button>
       <a href="#/palavras"><div class="grow">Caderno de palavras</div></a>
       <button id="meta"><div class="grow" style="text-align:left">Meta do ano</div><span class="lbl">${C.eu.meta_ano ? C.eu.meta_ano + ' livros' : 'Definir'}</span></button>
       <button id="trato"><div class="grow" style="text-align:left">Tratamento no app</div><span class="lbl">${fem() ? 'Leitora' : 'Leitor'}</span></button>
@@ -1629,6 +2339,7 @@ async function viewVoce(mesVer) {
   desenharMapa(document.getElementById('mapa'), est);
   desenharSelos(document.getElementById('selos'), est, dias);
   document.getElementById('sair').onclick = sair;
+  document.getElementById('lembrete').onclick = () => folhaLembrete(mes);
   document.getElementById('trato').onclick = async () => {
     const prefs = { ...(C.eu.prefs || {}), trato: fem() ? 'o' : 'a' };
     await sb.from('clube_membros').update({ prefs }).eq('user_id', C.user.id);
@@ -1671,10 +2382,46 @@ async function viewMediadora() {
     <div class="row" style="justify-content:space-between;margin-top:26px"><div class="lbl">Livros do clube</div><button class="link" id="novo-livro">Adicionar</button></div>
     <div class="lista">${(livros || []).map((l) => `<button data-livro="${l.id}"><div class="grow" style="text-align:left"><b class="serif">${esc(l.titulo)}</b><div class="lbl">${esc(l.autor)}</div></div></button>`).join('') || '<p class="vazio">Nenhum livro cadastrado.</p>'}</div>
     <div id="pagamentos"></div>
+    <div class="row" style="justify-content:space-between;margin-top:26px"><div class="lbl">Maratonas de leitura</div><button class="link" id="nova-mar">Criar</button></div>
+    <div class="lista" id="mar-l"></div>
     <div class="lbl" style="margin-top:26px">Membros (${(membros || []).length})</div>
     <div class="lista">${(membros || []).map((x) => `<button data-u="${x.user_id}"><div class="grow" style="text-align:left"><b>${esc(x.nome || 'Sem nome')}</b><div class="lbl">${PL[x.plano]} · ${ST[x.status]}${x.papel === 'mediadora' ? ' · mediadora' : ''}</div></div></button>`).join('')}</div>`;
   document.getElementById('novo-livro').onclick = () => folhaLivro(null);
   painelPagamentos(document.getElementById('pagamentos'), membros || []);
+  sb.from('clube_maratonas')
+    .select('*')
+    .order('inicio', { ascending: false })
+    .limit(10)
+    .then(({ data }) => {
+      const el = document.getElementById('mar-l');
+      if (el)
+        el.innerHTML =
+          (data || [])
+            .map(
+              (m) =>
+                `<div><div class="grow"><b>${esc(m.titulo)}</b><div class="lbl">${dataHora(m.inicio)} até ${dataHora(m.fim)}</div></div></div>`,
+            )
+            .join('') || '<p class="vazio">Nenhuma maratona ainda.</p>';
+    });
+  document.getElementById('nova-mar').onclick = () =>
+    abrirFolha(
+      `<div class="h2">Maratona de leitura</div><form id="fmar"><label class="campo"><span>Nome</span><input name="t" required value="Maratona de fim de semana"></label>
+      <label class="campo"><span>Começa</span><input name="i" type="datetime-local" required></label><label class="campo"><span>Termina</span><input name="f" type="datetime-local" required></label>
+      <button class="btn bloco" style="margin-top:18px">Criar</button></form>`,
+      (r) =>
+        (r.querySelector('#fmar').onsubmit = async (e) => {
+          e.preventDefault();
+          const f = e.target;
+          const iso = (v) => new Date(v + ':00-03:00').toISOString();
+          if (f.f.value <= f.i.value) return aviso('O fim precisa ser depois do começo.', true);
+          const { error } = await sb
+            .from('clube_maratonas')
+            .insert({ titulo: f.t.value.trim(), inicio: iso(f.i.value), fim: iso(f.f.value) });
+          if (error) return aviso('Não foi possível criar.', true);
+          fecharFolha();
+          viewMediadora();
+        }),
+    );
   $app.querySelectorAll('[data-livro]').forEach(
     (b) =>
       (b.onclick = async () => {
@@ -1786,6 +2533,9 @@ async function rota() {
     if (a === 'ler' && b && c) return await viewLer(b, c);
     if (a === 'ouvir' && b) return await viewOuvir(b);
     if (a === 'trechos') return await viewTrechos();
+    if (a === 'retro') return await viewRetro();
+    if (a === 'perfil' && b) return await viewPerfil(b);
+    if (a === 'jornada' && b) return await viewJornada(b);
     if (a === 'palavras') return await viewPalavras();
     if (a === 'clube') return await viewClube();
     if (a === 'voce') return await viewVoce();
@@ -1810,6 +2560,7 @@ async function iniciar() {
     return;
   }
   C.eu = eu;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const tr = guardar.get('trato', null);
   if (tr && !(eu.prefs || {}).trato) {
     C.eu.prefs = { ...(eu.prefs || {}), trato: tr };
