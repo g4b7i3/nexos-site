@@ -409,8 +409,22 @@ function scCorpo(fr, lados, altura, sexo, peso, idade) {
   const cf = scConfere(r);
   r.duvidosa = !cf.ok;
   // quadril fora do possível (mão ou braço somados): não mostra quadril nem cintura ÷ quadril
-  r.quadrilDuvidoso = r.rcq < (sexo === 'M' ? 0.75 : 0.62) || r.quadril / altura > 0.7;
+  r.quadrilDuvidoso = scQuadrilDuvidoso(r);
   return r;
+}
+/** quadril que não dá para confiar: cintura ÷ quadril baixo demais ou quadril grande demais para a altura (mão ou braço
+ *  somados de frente), ou, de lado, o quadril mais raso que a cintura (o glúteo ficou fora da linha ou o braço engrossou
+ *  a cintura): no corpo de verdade a profundidade do quadril de lado é igual ou maior que a da cintura */
+function scQuadrilDuvidoso(c) {
+  if (!c || c.rcq == null) return false;
+  if (c.rcq < (c.sexo === 'M' ? 0.75 : 0.62) || c.quadril / c.altura > 0.7) return true;
+  const ls = Object.keys(c.linhas || {})
+    .filter((k) => k.startsWith('lado'))
+    .map((k) => c.linhas[k])
+    .filter((l) => l && l.cint && l.quad);
+  if (!ls.length) return false;
+  const m = (k) => ls.reduce((a, l) => a + l[k].l, 0) / ls.length;
+  return m('quad') < 0.85 * m('cint');
 }
 // faixas de gordura do ACE (atleta, em forma, média, acima): 100 até "em forma", cai até 70 na média e até 30 depois
 function scNotaGordura(g, sexo) {
@@ -1218,8 +1232,8 @@ async function scCamera(vista, sexo) {
 // scans antigos sem a conferência da composição: confere agora e tira da nota se a medida não faz sentido
 function scPrepara(x) {
   const c = x && x.metricas && x.metricas.corpo;
-  if (c && c.quadrilDuvidoso == null && c.rcq != null)
-    c.quadrilDuvidoso = c.rcq < (c.sexo === 'M' ? 0.75 : 0.62) || c.quadril / c.altura > 0.7;
+  // conferido de novo a cada abertura: a regra do quadril de lado veio depois (09/12/2026)
+  if (c && c.rcq != null) c.quadrilDuvidoso = scQuadrilDuvidoso(c);
   if (c && c.duvidosa == null) {
     c.duvidosa = !scConfere(c).ok;
     if (c.duvidosa) x.pontuacao = scNotas(x.metricas);
@@ -1641,7 +1655,24 @@ async function scNova(alunoId, voltar, nomeAluno, sexoAluno, nascAluno) {
       const det = await scDetectar(cv);
       // tempo mínimo da varredura, para o aluno ver a análise acontecendo
       if (!scSemAnim()) await scEspera(Math.max(0, 1100 - (Date.now() - t0)));
-      const erro = scValidaFoto(det, v);
+      // a mesma foto escolhida para duas posições (aconteceu com as duas de lado): os pontos saem idênticos
+      const igual = SC_FOTOS.find(
+        (k) =>
+          k !== v &&
+          st.fotos[k] &&
+          st.fotos[k].p &&
+          det &&
+          det.p &&
+          st.fotos[k].p.length === det.p.length &&
+          st.fotos[k].p.every(
+            (q, n) => q && det.p[n] && Math.abs(q[0] - det.p[n][0]) < 0.5 && Math.abs(q[1] - det.p[n][1]) < 0.5,
+          ),
+      );
+      const erro =
+        scValidaFoto(det, v) ||
+        (igual
+          ? `Esta é a mesma foto da posição “${SC_FOTO_INFO[igual].nome}”. Cada posição precisa da sua própria foto: tire ou escolha a foto “${info.nome}”.`
+          : null);
       const laser = document.getElementById('sc-an-laser');
       if (laser) laser.remove();
       // a pessoa pode ter saído da tela durante a análise

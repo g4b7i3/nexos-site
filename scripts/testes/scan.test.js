@@ -14,7 +14,7 @@ const corta = (s, a, b) => {
 const api = new Function(
   corta(ps, '/* passada:puro:inicio', '/* passada:puro:fim */') +
     corta(sc, '/* scan:puro:inicio', '/* scan:puro:fim */') +
-    ';return {scAnalisar, scNotas, scNivel, scAchados, scInclina, scCorpo, scElipse, scNotaGordura, scNotaMusculo, scConfere, scTrecho, scNivelGrav, PS_P};',
+    ';return {scAnalisar, scNotas, scNivel, scAchados, scInclina, scCorpo, scElipse, scNotaGordura, scNotaMusculo, scConfere, scTrecho, scNivelGrav, PS_P, scQuadrilDuvidoso};',
 )();
 const {
   scAnalisar,
@@ -252,6 +252,24 @@ ok(
 );
 ok(perto(scNivelGrav(g * Math.sin(r5), -g * Math.cos(r5), 0).roll, 5, 0.05), 'girado 5° no iPhone dá o mesmo sinal');
 ok(scNivelGrav(0, 0.5, g) === null, 'celular deitado não mede o giro');
+// revisão com os scans reais (09/12/2026): de lado o quadril mais raso que a cintura não vale (caso real: 100 px × 131 px)
+{
+  const { scQuadrilDuvidoso } = api;
+  const lin = (cint, quad) => ({ cint: { l: cint }, quad: { l: quad } });
+  const base = { sexo: 'F', altura: 164, quadril: 86.84, rcq: 0.96 };
+  ok(
+    scQuadrilDuvidoso({ ...base, linhas: { lado0: lin(131, 100), lado1: lin(131, 100) } }),
+    'quadril de lado mais raso que a cintura é duvidoso',
+  );
+  ok(
+    !scQuadrilDuvidoso({ ...base, rcq: 0.8, quadril: 100, linhas: { lado0: lin(110, 125) } }),
+    'quadril de lado normal vale',
+  );
+  ok(
+    scQuadrilDuvidoso({ sexo: 'M', altura: 175, quadril: 131.22, rcq: 0.64 }),
+    'quadril de 131 cm com 1,75 m é duvidoso',
+  );
+}
 if (erros.length) {
   console.error('Scan corporal: ' + erros.length + ' conta(s) errada(s):\n - ' + erros.join('\n - '));
   process.exit(1);

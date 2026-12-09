@@ -13,9 +13,23 @@ const corta = (s, a, b) => {
 const api = new Function(
   corta(ps, '/* passada:puro:inicio', '/* passada:puro:fim */') +
     corta(mv, '/* movimento:puro:inicio', '/* movimento:puro:fim */') +
-    ';return {mvFppa, mvKasr, mvFundos, mvNivel, mvAnalisar, mvMedirQuadro, mvCoxaVisivel, PS_P, mvTendencia, MV_REPS, mvResumoCorpo};',
+    ';return {mvFppa, mvKasr, mvFundos, mvNivel, mvAnalisar, mvMedirQuadro, mvCoxaVisivel, PS_P, mvTendencia, MV_REPS, mvResumoCorpo, mvPicoRobusto, mvAntigasErradas};',
 )();
-const { mvFppa, mvKasr, mvFundos, mvNivel, mvAnalisar, mvMedirQuadro, mvCoxaVisivel, PS_P, mvTendencia, MV_REPS, mvResumoCorpo } = api;
+const {
+  mvFppa,
+  mvKasr,
+  mvFundos,
+  mvNivel,
+  mvAnalisar,
+  mvMedirQuadro,
+  mvCoxaVisivel,
+  PS_P,
+  mvTendencia,
+  MV_REPS,
+  mvResumoCorpo,
+  mvPicoRobusto,
+  mvAntigasErradas,
+} = api;
 const erros = [];
 const ok = (c, m) => c || erros.push(m);
 const perto = (a, b, t = 1) => a != null && Math.abs(a - b) <= t;
@@ -177,12 +191,141 @@ const res = mvResumoCorpo([
   { teste: 'agach_frente', lado: null, metricas: { valgoE: 3, valgoD: 17, kasr: 0.9, desvio: 4 } },
 ]);
 ok(res.feitos === 4 && res.faltam.length === 4, 'feitos 4 de 8: ' + res.feitos + ' / faltam ' + res.faltam.length);
-ok(res.qualidades.some((q) => q.k === 'canela' && q.lado === 'E'), 'tornozelo esquerdo é qualidade');
-ok(res.limitacoes.some((q) => q.k === 'canela' && q.lado === 'D' && q.v === 31), 'tornozelo direito (o mais recente, 31°) é limitação');
-ok(res.limitacoes.some((q) => q.k === 'valgoD' && /no agachamento/.test(q.txt)), 'joelho direito para dentro no agachamento');
-ok(res.diferencas.some((d) => d.k === 'canela' && d.dif === 10 && d.pior === 'D'), 'diferença de 10° no tornozelo, pior na direita');
-ok(res.cansaco.some((c) => c.k === 'valgo'), 'joelho do step down piora com o cansaço');
+ok(
+  res.qualidades.some((q) => q.k === 'canela' && q.lado === 'E'),
+  'tornozelo esquerdo é qualidade',
+);
+ok(
+  res.limitacoes.some((q) => q.k === 'canela' && q.lado === 'D' && q.v === 31),
+  'tornozelo direito (o mais recente, 31°) é limitação',
+);
+ok(
+  res.limitacoes.some((q) => q.k === 'valgoD' && /no agachamento/.test(q.txt)),
+  'joelho direito para dentro no agachamento',
+);
+ok(
+  res.diferencas.some((d) => d.k === 'canela' && d.dif === 10 && d.pior === 'D'),
+  'diferença de 10° no tornozelo, pior na direita',
+);
+ok(
+  res.cansaco.some((c) => c.k === 'valgo'),
+  'joelho do step down piora com o cansaço',
+);
 ok(mvResumoCorpo([]).feitos === 0, 'sem testes, sem resultado');
+
+// ---------- revisão com os testes reais dos alunos (09/12/2026) ----------
+// joelho na parede, 5 idas e voltas: o valor é a média das 3 maiores, e um pico que pulou (ponto trocado) sai
+const rob = mvPicoRobusto([41.5, 18.8, 16, 22.5, 20.1, 20.4, 20.6, 23.1]);
+ok(!rob.ok.includes(41.5) && perto(rob.v, 22.07, 0.1), 'pico fora da curva sai do tornozelo: ' + rob.v);
+ok(perto(mvPicoRobusto([33.1, 32.6, 33.3, 32.2, 37.1, 35.3]).v, 35.23, 0.05), 'média das 3 melhores repetições');
+// 5 repetições do joelho na parede (20° parado, vai a 40° e volta)
+const frT5 = [];
+for (let i = 0; i < 160; i++) frT5.push(boneco(20 + 20 * onda(i, 30)));
+const anT5 = mvAnalisar('tornozelo', frT5, 30, 'E');
+ok(
+  anT5.reps === 5 && perto(anT5.m.canela, 40, 1) && !/calcanhar/.test(anT5.aviso || ''),
+  'tornozelo: 5 reps a 40°, sem aviso do calcanhar: ' + anT5.reps + ' ' + anT5.m.canela + ' ' + anT5.aviso,
+);
+ok(anT5.m.versao === 2, 'análise nova grava a versão das contas');
+// calcanhar que sobe no ponto mais à frente: o pé inclina e o app avisa
+const frT6 = [];
+for (let i = 0; i < 160; i++) {
+  const o = onda(i, 30),
+    b = boneco(20 + 20 * o);
+  b.p[PS_P.calcE] = [380, 710 - 40 * o, 1];
+  frT6.push(b);
+}
+ok(/calcanhar/.test(mvAnalisar('tornozelo', frT6, 30, 'E').aviso || ''), 'calcanhar subindo gera o aviso');
+// perna de trás na ponta do pé, com a canela a 58° (caso real da Jadeline): o app mede a da frente, de pé apoiado
+const ponta = (ang) => {
+  const b = boneco(ang);
+  b.p[PS_P.tornD] = [283.5, 951.6, 1];
+  b.p[PS_P.joelhoD] = [403.9, 877.3, 1];
+  b.p[PS_P.quadrilD] = [355, 760, 1];
+  b.p[PS_P.calcD] = [256.5, 955.9, 1];
+  b.p[PS_P.pontaD] = [290.1, 989.2, 1];
+  return b;
+};
+const frJ = [];
+for (let i = 0; i < 160; i++) frJ.push(ponta(20 + 12 * onda(i, 30)));
+const anJ = mvAnalisar('tornozelo', frJ, 30, 'D');
+ok(
+  anJ.ladoMedido === 'E' && perto(anJ.m.canela, 32, 1.5),
+  'perna na ponta do pé não é medida: ' + anJ.ladoMedido + ' ' + anJ.m.canela,
+);
+// o quadro real guardado da Jadeline (perna direita medida, 58°) é reconhecido como perna de trás
+const pJ = Array.from({ length: 33 }, () => null);
+Object.entries({
+  23: [362.47, 753.67],
+  24: [355.22, 760.89],
+  25: [427.2, 871.7],
+  26: [403.9, 877.27],
+  27: [358.91, 986.26],
+  28: [283.54, 951.57],
+  29: [337.81, 1007.53],
+  30: [256.46, 955.88],
+  31: [389.77, 1016.63],
+  32: [290.07, 989.15],
+}).forEach(([k, v]) => (pJ[k] = [...v, 1]));
+ok(
+  mvAntigasErradas({
+    teste: 'tornozelo',
+    metricas: { canela: 58.31 },
+    qualidade: { pontos: pJ, lado_medido: 'D' },
+  }).includes('canela'),
+  'tornozelo antigo medido na perna de trás não aparece',
+);
+ok(
+  !mvAntigasErradas({
+    teste: 'tornozelo',
+    metricas: { canela: 58.31 },
+    qualidade: { pontos: pJ, lado_medido: 'E' },
+  }).includes('canela'),
+  'perna da frente certa continua aparecendo',
+);
+ok(
+  mvAntigasErradas({ teste: 'agach_lado', metricas: { calcanhar: 50.99 }, qualidade: {} }).includes('calcanhar'),
+  'calcanhar antigo (em %) não aparece',
+);
+ok(
+  mvAntigasErradas({ teste: 'agach_lado', metricas: { calcanhar: 4, versao: 2 }, qualidade: {} }).length === 0,
+  'análise nova fica como está',
+);
+// teste de frente filmado de lado (caso real: quadris a 29 px um do outro): não mede joelhos nem desvio
+const deLado = (prof) => {
+  const b = agach(prof);
+  b.p[PS_P.quadrilE] = [352, b.p[PS_P.quadrilE][1], 1];
+  b.p[PS_P.quadrilD] = [348, b.p[PS_P.quadrilD][1], 1];
+  return b;
+};
+const frL = [];
+for (let i = 0; i < 160; i++) frL.push(deLado(onda(i, 30) * 0.6));
+const anL = mvAnalisar('agach_frente', frL, 30, null);
+ok(
+  anL.m.desvio == null && anL.m.kasr == null && /de frente/.test(anL.aviso || ''),
+  'de lado no teste de frente: não mede e avisa: ' + anL.m.desvio + ' ' + anL.aviso,
+);
+// agachamento de lado: quadro em pé no começo (pessoa chegando perto da câmera) não vira repetição, e o calcanhar
+// sai em graus de inclinação do pé
+const lateral = (prof, perto0) => {
+  const p = vazio();
+  const z = perto0 ? 1.25 : 1; // mais perto da câmera: tudo maior e mais baixo na imagem
+  const yq = (300 + prof * 160) * z + (perto0 ? 120 : 0);
+  p[PS_P.quadrilE] = [300 * z, yq, 1];
+  p[PS_P.ombroE] = [300 * z + prof * 60, yq - 220 * z, 1];
+  p[PS_P.joelhoE] = [300 * z + 40 + prof * 100, (470 + prof * 20) * z + (perto0 ? 120 : 0), 1];
+  p[PS_P.tornE] = [300 * z, 640 * z + (perto0 ? 120 : 0), 1];
+  p[PS_P.calcE] = [285 * z, 655 * z + (perto0 ? 120 : 0), 1];
+  p[PS_P.pontaE] = [345 * z, 660 * z + (perto0 ? 120 : 0), 1];
+  p[PS_P.punhoE] = [300 * z, yq - 420 * z, 1];
+  return { p };
+};
+const frAL = [];
+for (let i = 0; i < 20; i++) frAL.push(lateral(0, true));
+for (let i = 0; i < 150; i++) frAL.push(lateral(onda(i, 30), false));
+const anAL = mvAnalisar('agach_lado', frAL, 30, 'E');
+ok(anAL.reps === 5, 'agachamento de lado: 5 repetições, sem contar o quadro em pé do começo: ' + anAL.reps);
+ok(anAL.m.calcanhar != null && anAL.m.calcanhar < 1, 'calcanhar parado no chão dá perto de 0°: ' + anAL.m.calcanhar);
 if (erros.length) {
   console.error('Avaliação do movimento: ' + erros.length + ' conta(s) errada(s):\n - ' + erros.join('\n - '));
   process.exit(1);

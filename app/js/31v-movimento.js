@@ -24,6 +24,7 @@ const MV_TESTES = {
       'Marque no chão 12 cm da parede (uma régua ou fita métrica ajuda). Ponha a ponta do pé de teste nessa marca.',
       'A outra perna fica atrás, como num passo. Mãos na parede para se equilibrar.',
       'Leve o joelho da frente em direção à parede sem tirar o calcanhar do chão, e volte. Faça 5 repetições.',
+      'Se o joelho encostar na parede com folga, afaste o pé mais 2 a 3 cm e recomece: o que vale é o ponto em que o joelho mal encosta com o calcanhar no chão. Se a parede segurar o joelho antes, a medida sai menor que a sua mobilidade.',
       'Câmera parada, baixa (no chão ou num banco), de lado, a uns 2 metros, pegando o joelho e o tornozelo da perna de teste.',
       'Grave uma perna de cada vez: escolha aqui qual é a perna da frente. Depois grave a outra.',
       'Bermuda: o app precisa ver o joelho e o tornozelo.',
@@ -109,7 +110,7 @@ const MV_REF = {
   desvio: { nome: 'Quadril indo para um lado', un: '%', a: 10, b: 20 },
   profundidade: { nome: 'Profundidade', un: '°', info: true },
   troncoTibia: { nome: 'Tronco à frente da canela', un: '°', a: 10, b: 20 },
-  calcanhar: { nome: 'Calcanhar sai do chão', un: '%', a: 3, b: 6 },
+  calcanhar: { nome: 'Calcanhar sai do chão', un: '°', a: 5, b: 10 },
   bracos: { nome: 'Braços caindo à frente', un: '°', a: 20, b: 35 },
   pelve: { nome: 'Queda do quadril', un: '°', a: 5, b: 8 },
   troncoLat: { nome: 'Tronco inclinado para o lado', un: '°', a: 5, b: 10 },
@@ -146,13 +147,49 @@ function mvKasr(jE, jD, tE, tD) {
 /** a coxa precisa aparecer para o ângulo do joelho visto de frente ter sentido: no fundo do agachamento ela aponta para a
  *  câmera e encurta na imagem, e o ângulo cresce sem o joelho ter ido para dentro ou para fora. Coxa projetada menor que
  *  metade da canela = não mede (o ângulo frontal é medido com a coxa visível, como em Munro et al., 2012). */
-function mvCoxaVisivel(q, j, t) {
+function mvCoxaVisivel(q, j, t, coxaRef, frac = 0.6) {
   const coxa = Math.hypot(q[0] - j[0], q[1] - j[1]),
     canela = Math.hypot(j[0] - t[0], j[1] - t[1]);
+  // com o vídeo inteiro: a coxa precisa ter pelo menos 60% do tamanho que tem em pé (a canela também encurta no fundo).
+  // No step down o joelho dobra uns 60° e a coxa aparece com uns 65%: ali o limite é 45%
+  if (coxaRef) return coxa >= frac * coxaRef;
   return canela > 0 && coxa >= 0.5 * canela;
 }
 // além disso o valor é impossível para o teste (ponto trocado de perna, perna de trás medida no lugar da da frente)
-const MV_LIMITE = { valgo: 45, valgoE: 45, valgoD: 45, canela: 70, pelve: 25, troncoLat: 30 };
+const MV_LIMITE = {
+  valgo: 45,
+  valgoE: 45,
+  valgoD: 45,
+  canela: 60,
+  pelve: 25,
+  troncoLat: 30,
+  desvio: 50,
+  kasr: 3,
+  calcanhar: 40,
+};
+// versão das contas gravada com cada análise (2: calcanhar em graus, perna da frente pelo pé no chão, câmera de frente)
+const MV_VERSAO = 2;
+// inclinação do pé (graus): linha do calcanhar à ponta com o chão. Cresce quando o calcanhar sobe
+function mvPe(f, L) {
+  const c = psPt(f, PS_LADO[L].c, 0.3),
+    p = psPt(f, PS_LADO[L].p, 0.3);
+  return c && p ? (Math.atan2(p[1] - c[1], Math.abs(p[0] - c[0]) || 1e-6) * 180) / Math.PI : null;
+}
+// valor robusto do teste a partir do pico de cada repetição: tira o pico fora da curva (ponto que pulou) e faz a média
+// dos 3 maiores (no joelho na parede vale o máximo alcançado, medido em mais de uma tentativa: Bennell et al., 1998)
+function mvPicoRobusto(v) {
+  const a = v.filter((x) => x != null && isFinite(x));
+  if (!a.length) return { v: null, ok: [] };
+  const m = psMediana(a);
+  const mad = psMediana(a.map((x) => Math.abs(x - m))) || 0;
+  const tol = Math.max(8, 3 * mad);
+  const ok = a.filter((x) => Math.abs(x - m) <= tol);
+  const top = ok
+    .slice()
+    .sort((x, y) => y - x)
+    .slice(0, 3);
+  return { v: top.reduce((x, y) => x + y, 0) / top.length, ok };
+}
 const mvPlausivel = (k, v) => v == null || !isFinite(v) || !MV_LIMITE[k] || Math.abs(v) <= MV_LIMITE[k];
 /** fundos das repetições: picos da altura do quadril na imagem (y cresce para baixo), separados por 0,8 s */
 function mvFundos(ys, fps) {
@@ -217,9 +254,55 @@ function mvAnalisar(teste, fr, fps, lado) {
     const a = mvPts(f, P.quadrilE, P.quadrilD);
     return a ? (a[0][0] + a[1][0]) / 2 : null;
   };
+  // tamanho da coxa em pé (o maior do vídeo), para saber quando ela some apontando para a câmera
+  const coxaRef = {};
+  [LE, LD].forEach((L) => {
+    coxaRef[L === LE ? 'E' : 'D'] = psPercentil(
+      fr.map((f) => {
+        const a = mvPts(f, L.q, L.j);
+        return a ? Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) : null;
+      }),
+      0.9,
+    );
+  });
   const fppa = (f, L) => {
     const a = mvPts(f, L.q, L.j, L.t);
-    return a && mvCoxaVisivel(a[0], a[1], a[2]) ? mvFppa(a[0], a[1], a[2], meioX(f)) : null;
+    return a && mvCoxaVisivel(a[0], a[1], a[2], coxaRef[L === LE ? 'E' : 'D'], teste === 'unipodal' ? 0.45 : 0.6)
+      ? mvFppa(a[0], a[1], a[2], meioX(f))
+      : null;
+  };
+  // testes filmados de frente: com a câmera de lado os dois quadris ficam um atrás do outro e a largura some.
+  // De frente, a distância entre os pontos do quadril passa de 20% do comprimento da perna; de lado fica perto de 5%
+  const deFrente = () => {
+    const larg = psMediana(
+      fr.map((f) => {
+        const a = mvPts(f, P.quadrilE, P.quadrilD);
+        return a ? Math.abs(a[0][0] - a[1][0]) : null;
+      }),
+    );
+    const perna = psMediana([psPerna(fr, 'E'), psPerna(fr, 'D')].filter(Boolean));
+    return larg == null || !perna || larg / perna >= 0.12;
+  };
+  // repetição de verdade: o quadril desceu. Em relação ao tronco (não muda com a distância da câmera), a altura do
+  // quadril sobre os tornozelos precisa cair pelo menos 15% da altura em pé. Quadro em pé no começo ou no fim
+  // (pessoa chegando perto da câmera) não conta como repetição
+  const altQ = (f) => {
+    const a = mvPts(f, P.quadrilE, P.quadrilD, LE.t, LD.t, P.ombroE, P.ombroD);
+    if (!a) return null;
+    const q = mvMeio(a[0], a[1]),
+      t = mvMeio(a[2], a[3]),
+      o = mvMeio(a[4], a[5]);
+    const tronco = Math.hypot(o[0] - q[0], o[1] - q[1]);
+    return tronco > 1 ? (t[1] - q[1]) / tronco : null;
+  };
+  const desceram = (ids, fator = 0.85) => {
+    const emPe = psPercentil(fr.map(altQ), 0.9);
+    if (emPe == null) return ids;
+    const ok = ids.filter((i) => {
+      const h = altQ(fr[i]);
+      return h == null || h <= fator * emPe;
+    });
+    return ok.length ? ok : ids;
   };
   // em cada repetição, o quadro mais fundo em que as duas coxas ainda aparecem (até 0,6 s antes ou depois do fundo)
   let trocouQuadro = false;
@@ -251,8 +334,9 @@ function mvAnalisar(teste, fr, fps, lado) {
     // quadro marcado: o do joelho que mais vai para dentro
     momento = (vE.v ?? -99) >= (vD.v ?? -99) ? vE.i : vD.i;
   };
+  const frontalOk = ['agach_frente', 'salto', 'unipodal'].includes(teste) ? deFrente() : true;
   if (teste === 'agach_frente') {
-    const ids = mvFundos(ys, fps);
+    const ids = desceram(mvFundos(ys, fps));
     reps = ids.length;
     frontal(ids);
     m.desvio = med('desvio', ids, (i) => {
@@ -265,7 +349,7 @@ function mvAnalisar(teste, fr, fps, lado) {
     // cada aterrissagem: o ponto mais baixo do quadril depois de cair do caixote. Mede todas (5 saltos) e usa a mediana.
     // Cada salto tem até 2 aterrissagens (a queda do caixote e a volta do salto): as que ficam a menos de 1,8 s uma da
     // outra contam como o mesmo salto
-    const ids = mvFundos(ys, fps);
+    const ids = desceram(mvFundos(ys, fps));
     reps = ids.filter((i, k) => !k || i - ids[k - 1] > 1.8 * fps).length;
     frontal(ids);
   } else if (teste === 'unipodal') {
@@ -309,7 +393,19 @@ function mvAnalisar(teste, fr, fps, lado) {
     const L = psLadoVisivel(fr).lado;
     const S = PS_LADO[L];
     const ysL = psSuavizar(fr.map((f) => (psPt(f, S.q, 0.35) || [0, null])[1]));
-    const ids = mvFundos(ysL, fps);
+    const joelho = (f) => {
+      const a = mvPts(f, S.q, S.j, S.t);
+      return a ? psAng(a[0], a[1], a[2]) : null;
+    };
+    // repetições pelo joelho dobrando (não muda com a distância da câmera); fundo de verdade: joelho dobrado pelo menos
+    // 30° (em pé ele fica perto de 180°)
+    const flex = psSuavizar(fr.map((f) => (joelho(f) == null ? null : 180 - joelho(f))));
+    const ids0 = flex.some((x) => x != null) ? mvFundos(flex, fps) : mvFundos(ysL, fps);
+    const idsOk = ids0.filter((i) => {
+      const a = joelho(fr[i]);
+      return a == null || a <= 150;
+    });
+    const ids = idsOk.length ? idsOk : ids0;
     reps = ids.length;
     // coxa em relação à linha paralela ao chão: positivo = quadril acima do joelho
     const prof = med('profundidade', ids, (i) => {
@@ -331,22 +427,15 @@ function mvAnalisar(teste, fr, fps, lado) {
       const a = mvPts(fr[i], S.q, S.o, S.t, S.j);
       return a ? mvVert(a[0], a[1]) - mvVert(a[2], a[3]) : null;
     });
-    // calcanhar: quanto subiu em relação ao início (em pé), em % do comprimento da perna
-    const n0 = Math.max(3, Math.round(fr.length * 0.12));
-    const base = psMediana(fr.slice(0, n0).map((f) => (psPt(f, S.c, 0.35) || [0, null])[1]));
-    const perna = psPerna(fr, L);
-    m.calcanhar =
-      base != null && perna
-        ? Math.max(
-            0,
-            psMediana(
-              ids.map((i) => {
-                const c = psPt(fr[i], S.c, 0.35);
-                return c ? ((base - c[1]) / perna) * 100 : null;
-              }),
-            ) ?? 0,
-          )
-        : null;
+    // calcanhar: quanto o pé inclinou no fundo em relação a quando está em pé (graus). Comparar a inclinação do pé, e
+    // não a altura do calcanhar, não sofre com a pessoa chegando perto da câmera nem com o ponto do calcanhar que treme
+    const retos = fr
+      .map((f) => [joelho(f), f])
+      .filter((x) => x[0] != null)
+      .sort((a, b) => b[0] - a[0]);
+    const base = psMediana(retos.slice(0, Math.max(3, Math.round(retos.length * 0.2))).map((x) => mvPe(x[1], L)));
+    const fundo = psMediana(ids.map((i) => mvPe(fr[i], L)));
+    m.calcanhar = base != null && fundo != null ? Math.max(0, fundo - base) : null;
     // braços: o quanto a linha ombro-punho sai do prolongamento do tronco (0 = alinhados acima da cabeça)
     m.bracos = med('bracos', ids, (i) => {
       const a = mvPts(fr[i], S.q, S.o, S.pu);
@@ -356,16 +445,33 @@ function mvAnalisar(teste, fr, fps, lado) {
     m.ladoFilmado = L;
     ladoMedido = L;
   } else if (teste === 'tornozelo') {
-    // a perna medida é a da frente: canela de pé, com o joelho bem acima do tornozelo. A de trás (ajoelhada ou na ponta
-    // do pé) fica deitada ou inclinada para trás; o app às vezes troca as duas
-    const emPe = (L) =>
-      fr.filter((f) => {
-        const a = mvPts(f, PS_LADO[L].t, PS_LADO[L].j);
-        return a && a[0][1] - a[1][1] > 0.5 * Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]);
-      }).length;
-    const nE = emPe('E'),
-      nD = emPe('D');
-    const fr0 = nE === nD ? lado || 'E' : nE > nD ? 'E' : 'D';
+    // a perna medida é a da frente: canela mais em pé e pé apoiado inteiro no chão. A de trás fica ajoelhada (canela
+    // deitada) ou na ponta do pé (pé inclinado); o app às vezes troca os nomes das duas
+    const nota = (L) => {
+      const S = PS_LADO[L];
+      const can = psMediana(
+        fr.map((f) => {
+          const a = mvPts(f, S.t, S.j);
+          return a ? mvVert(a[0], a[1]) : null;
+        }),
+      );
+      const pe = psMediana(fr.map((f) => mvPe(f, L)));
+      return can == null ? null : can + Math.abs(pe ?? 20);
+    };
+    const nE = nota('E'),
+      nD = nota('D');
+    const fr0 =
+      nE == null && nD == null
+        ? lado || 'E'
+        : nD == null
+          ? 'E'
+          : nE == null
+            ? 'D'
+            : Math.abs(nE - nD) < 5
+              ? lado || (nE <= nD ? 'E' : 'D')
+              : nE < nD
+                ? 'E'
+                : 'D';
     ladoMedido = fr0;
     const S = PS_LADO[fr0];
     const angs = fr.map((f) => {
@@ -373,20 +479,34 @@ function mvAnalisar(teste, fr, fps, lado) {
       return a ? mvVert(a[0], a[1]) : null;
     });
     const sv = psSuavizar(angs);
-    const alvo = psPercentil(sv, 0.95);
+    const picos = sv.some((x) => x != null) ? mvFundos(sv, fps) : [];
+    reps = picos.length;
+    const rob = mvPicoRobusto(picos.map((i) => sv[i]));
+    const alvo = rob.v ?? psPercentil(sv, 0.95);
     let mi = 0;
     sv.forEach((v, i) => v != null && Math.abs(v - alvo) < Math.abs((sv[mi] ?? 1e9) - alvo) && (mi = i));
     m.canela = alvo;
     momento = mi;
-    const picos = sv.some((x) => x != null) ? mvFundos(sv, fps) : [];
-    reps = picos.length;
-    serie.canela = picos.map((i) => sv[i]).filter((x) => x != null);
-    const n0 = Math.max(3, Math.round(fr.length * 0.12));
-    const base = psMediana(fr.slice(0, n0).map((f) => (psPt(f, S.c, 0.35) || [0, null])[1]));
-    const perna = psPerna(fr, fr0);
-    const c = psPt(fr[mi], S.c, 0.35);
-    if (base != null && perna && c && ((base - c[1]) / perna) * 100 > 3)
+    serie.canela = picos.map((i) => sv[i]).filter((x) => x != null && rob.ok.includes(x));
+    // calcanhar: o pé inclina quando o calcanhar sai do chão. Compara o pé no ponto mais à frente com o pé quando a
+    // canela está mais em pé (começo de cada repetição)
+    const emPe = sv
+      .map((v, i) => [v, i])
+      .filter((x) => x[0] != null)
+      .sort((a, b) => a[0] - b[0]);
+    const base = psMediana(emPe.slice(0, Math.max(3, Math.round(emPe.length * 0.25))).map((x) => mvPe(fr[x[1]], fr0)));
+    const noPico = psMediana((picos.length ? picos : [mi]).map((i) => mvPe(fr[i], fr0)));
+    if (base != null && noPico != null && noPico - base > 8)
       aviso = 'O calcanhar parece ter saído do chão no ponto mais à frente: a medida pode estar maior que a real.';
+  }
+  // teste de frente filmado de lado: joelho para dentro, abertura e quadril indo para um lado não têm como ser medidos
+  if (!frontalOk) {
+    ['valgoE', 'valgoD', 'kasr', 'desvio', 'valgo', 'pelve', 'troncoLat'].forEach((k) => {
+      if (k in m) m[k] = null;
+      delete serie[k];
+    });
+    aviso =
+      'A câmera não estava de frente para a pessoa (os dois lados do quadril aparecem um atrás do outro). Este teste é filmado de frente: grave de novo com a câmera de frente, na altura do quadril.';
   }
   if (trocouQuadro && ['agach_frente', 'salto'].includes(teste) && (m.valgoE != null || m.valgoD != null))
     aviso =
@@ -403,6 +523,7 @@ function mvAnalisar(teste, fr, fps, lado) {
   if (!aviso && reps < MV_REPS)
     aviso = `O app achou ${reps} ${reps === 1 ? 'repetição' : 'repetições'}. O teste pede no mínimo ${MV_REPS}: com menos, a medida fica menos confiável. Se possível, grave de novo com ${MV_REPS} repetições.`;
   Object.keys(m).forEach((k) => typeof m[k] === 'number' && (m[k] = Math.round(m[k] * 100) / 100));
+  m.versao = MV_VERSAO;
   // série só das medidas do teste, com 2 ou mais repetições, sem valores impossíveis
   const sr = {};
   (MV_ORDEM[teste] || []).forEach((k) => {
@@ -477,7 +598,7 @@ const MV_DIF = {
   desvio: 5,
   profundidade: 8,
   troncoTibia: 5,
-  calcanhar: 2,
+  calcanhar: 3,
   bracos: 6,
   pelve: 2,
   troncoLat: 2,
@@ -586,6 +707,36 @@ function mvResumoCorpo(itens) {
   });
   return out;
 }
+/** medidas de análises antigas (de antes da versão 2 das contas) que a revisão com os testes reais mostrou que saíam
+ *  erradas: calcanhar em outra unidade e com a base errada, joelho de frente no fundo do agachamento (antes da
+ *  conferência da coxa) e tornozelo medido na perna de trás. Devolve as chaves que não devem aparecer. */
+function mvAntigasErradas(x) {
+  const m = x.metricas || {},
+    q = x.qualidade || {};
+  // medidas conferidas pelo treinador (pontos arrastados à mão) valem como ele deixou
+  if (m.versao >= 2 || q.conferido_em) return [];
+  const out = [];
+  if (m.calcanhar != null) out.push('calcanhar');
+  if (['agach_frente', 'salto'].includes(x.teste) && !q.pontos) out.push('valgoE', 'valgoD');
+  if (x.teste === 'tornozelo' && m.canela != null && q.pontos && q.lado_medido) {
+    const f = { p: q.pontos };
+    const nota = (L) => {
+      const a = mvPts(f, PS_LADO[L].t, PS_LADO[L].j);
+      return a ? mvVert(a[0], a[1]) + Math.abs(mvPe(f, L) ?? 20) : null;
+    };
+    const med = nota(q.lado_medido),
+      outra = nota(q.lado_medido === 'E' ? 'D' : 'E');
+    if (med != null && outra != null && med > outra + 15) out.push('canela');
+  }
+  return out;
+}
+function mvMotivoAntigo(x, ks) {
+  const t = [];
+  if (ks.includes('calcanhar')) t.push('o calcanhar era medido de outro jeito');
+  if (ks.includes('valgoE') || ks.includes('valgoD')) t.push('o joelho era medido também no fundo, onde a coxa some');
+  if (ks.includes('canela')) t.push('o app mediu a perna de trás');
+  return t.join('; ');
+}
 /* movimento:puro:fim */
 
 // textos de cada medida (o que é, e o que fazer quando sai do comum)
@@ -602,14 +753,14 @@ const MV_EXPLICA = {
   troncoTibia:
     'Quanto o tronco inclina a mais do que a canela. Num agachamento equilibrado, tronco e canela ficam quase paralelos. Tronco bem mais à frente costuma vir de pouca mobilidade do tornozelo ou do quadril, ou de pouca força do core.',
   calcanhar:
-    'Quanto o calcanhar subiu no fundo do agachamento. Calcanhar saindo do chão costuma indicar pouca mobilidade do tornozelo.',
+    'Quanto o pé inclinou no fundo do agachamento em relação a quando está em pé (calcanhar subindo). Calcanhar saindo do chão costuma indicar pouca mobilidade do tornozelo.',
   bracos:
     'Quanto os braços saem da linha do tronco e caem para a frente. Pode indicar pouca mobilidade do ombro e da coluna torácica.',
   pelve:
     'Quanto o quadril do lado da perna levantada cai. Queda grande indica pouca força do glúteo médio do lado do apoio.',
   troncoLat: 'Quanto o tronco inclina para o lado para equilibrar. Costuma compensar pouca força do quadril.',
   canela:
-    'Ângulo da canela com a vertical com o calcanhar no chão (teste do joelho na parede). Menos de 35° indica tornozelo duro, o que se associa a lesões na corrida; diferença de mais de 5° entre as pernas também merece atenção.',
+    'Ângulo da canela com a vertical com o calcanhar no chão (teste do joelho na parede), pela média das 3 melhores repetições. Menos de 35° indica tornozelo duro, o que se associa a lesões na corrida; diferença de mais de 5° entre as pernas também merece atenção. Se o joelho encostou na parede com folga, a parede segurou o movimento e a medida sai menor que a mobilidade real.',
 };
 const MV_NIVEL_TXT = { ok: 'Dentro do comum', atencao: 'Atenção', fora: 'Fora do comum', info: 'Informativo' };
 const mvFmt = (k, v) => {
@@ -758,12 +909,29 @@ async function mvListar(alunoId) {
 // análises feitas antes da conferência das contas: valor impossível para o teste não aparece (e o relatório explica)
 function mvSaneia(x) {
   const m = { ...(x.metricas || {}) };
-  const fora = Object.keys(m).filter((k) => typeof m[k] === 'number' && !mvPlausivel(k, m[k]));
-  if (!fora.length) return x;
-  fora.forEach((k) => (m[k] = null));
   const q = x.qualidade || {};
-  const txt = `O app descartou ${fora.map((k) => MV_REF[k].nome.toLowerCase()).join(' e ')}: o valor saiu fora do possível para este teste (ponto em lugar errado, perna trocada ou coxa apontada para a câmera). Para medir, grave de novo.`;
-  return { ...x, metricas: m, descartadas: fora, qualidade: { ...q, aviso: q.aviso ? `${txt} ${q.aviso}` : txt } };
+  const fora = Object.keys(m).filter((k) => typeof m[k] === 'number' && k !== 'versao' && !mvPlausivel(k, m[k]));
+  // análises de antes da revisão das contas (sem versão): o que a revisão mostrou que saía errado não aparece
+  const antigas = mvAntigasErradas(x).filter((k) => m[k] != null && !fora.includes(k));
+  if (!fora.length && !antigas.length) return x;
+  fora.concat(antigas).forEach((k) => (m[k] = null));
+  const nomes = (ks) => ks.map((k) => MV_REF[k].nome.toLowerCase()).join(' e ');
+  const txt = [
+    fora.length
+      ? `O app descartou ${nomes(fora)}: o valor saiu fora do possível para este teste (ponto em lugar errado, perna trocada ou coxa apontada para a câmera). Para medir, grave de novo.`
+      : '',
+    antigas.length
+      ? `Esta análise foi feita antes da revisão das contas do app. ${nomes(antigas).replace(/^./, (c) => c.toUpperCase())} não ${antigas.length > 1 ? 'aparecem' : 'aparece'} porque podia sair errado (${mvMotivoAntigo(x, antigas)}). Para medir de novo, grave outro vídeo.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return {
+    ...x,
+    metricas: m,
+    descartadas: fora.concat(antigas),
+    qualidade: { ...q, aviso: q.aviso ? `${txt} ${q.aviso}` : txt },
+  };
 }
 async function mvUrls(x) {
   const urls = {};
