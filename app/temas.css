@@ -964,3 +964,4 @@ html[data-layout="placar"] #app:has(>.hoje-hero) .hoje-main>.stack{order:5}
 html[data-layout="placar"] #app:has(>.hoje-hero) #pend-sec{order:9}
 }
 }
+html[data-layout="cartaz"] .nx-car>:empty{display:none}

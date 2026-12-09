@@ -6343,3 +6343,72 @@ html.trava-scroll #rolar,body[style*="overflow: hidden"] #rolar{overflow:hidden}
   html.com-rolar,html.com-rolar body{height:auto;overflow:visible}
   #rolar{position:static;overflow:visible}
 }
+/* meditação: estatísticas e convite na tela Hoje */
+.med-stats{text-decoration:none}
+.med-ver-st{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:12px;font-size:.8rem;font-weight:700;color:rgba(255,255,255,.82)}
+.med-ver-st svg{width:16px;height:16px}
+.med-dodia .med-sug-play{background:linear-gradient(140deg,#e79bb3,#9b7bff)}
+.med-dodia .med-sug-play svg{width:22px;height:22px;margin:0}
+.med-antes{margin:10px 0 4px;text-align:center}
+.med-antes>span{display:block;font-size:.78rem;opacity:.75;margin-bottom:6px}
+.med-antes .med-chips{justify-content:center}
+.medst-hero{margin-top:6px;padding:26px 18px 20px;border-radius:26px;text-align:center;color:#fff;background:radial-gradient(90% 60% at 50% 0%,rgba(231,155,179,.28),transparent 60%),radial-gradient(120% 90% at 100% 100%,rgba(155,123,255,.3),transparent 55%),linear-gradient(170deg,#1f1640,#130d2c 60%,#0b0820);box-shadow:0 18px 40px -22px rgba(40,20,120,.8)}
+.medst-car{padding:60px 0;opacity:.7}
+.medst-lotus{width:150px;height:auto;display:block;margin:0 auto;filter:drop-shadow(0 10px 30px rgba(231,155,179,.45))}
+.medst-num{display:block;font-family:Georgia,'Times New Roman',serif;font-weight:400;font-size:4.6rem;line-height:1;margin-top:14px;letter-spacing:.02em}
+.medst-lbl{font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:1.25rem;margin-top:6px}
+.medst-dias{display:grid;grid-template-columns:repeat(7,1fr);max-width:300px;margin:24px auto 8px;font-size:.82rem;font-weight:700;color:rgba(255,255,255,.75)}
+.medst-dias .hj{color:#5fd4a8}
+.medst-barra{position:relative;max-width:300px;height:30px;margin:0 auto;border-radius:99px;background:rgba(255,255,255,.08)}
+.medst-barra i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,#1f9f78,#36c59a);box-shadow:0 0 18px rgba(54,197,154,.55)}
+.medst-barra i::after{content:"";position:absolute;right:8px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:#fff}
+.medst-estrela{position:absolute;right:4px;top:3px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:.85rem;color:rgba(255,255,255,.35);background:rgba(255,255,255,.08)}
+.medst-estrela.on{color:#fff;background:#f1b84a}
+.medst-frase{margin-top:16px;font-weight:700;font-size:.98rem;line-height:1.45}
+.medst-meta{margin-top:8px;font-size:.75rem;opacity:.65}
+.medst-link{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;padding:0;cursor:pointer}
+.medst-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.medst-grid div{padding:14px;border-radius:18px;background:var(--s1);border:1px solid var(--line)}
+.medst-grid b{display:block;font-family:var(--f-h);font-size:1.35rem;line-height:1.1}
+.medst-grid span{display:block;font-size:.74rem;color:var(--mute);margin-top:4px}
+.medst-cal-t{display:flex;justify-content:space-between;align-items:baseline}
+.medst-cal-t span{font-size:.78rem;color:var(--mute)}
+.medst-cal-s,.medst-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px;text-align:center}
+.medst-cal-s span{font-size:.66rem;font-weight:700;color:var(--mute)}
+.medst-cal i{font-style:normal;aspect-ratio:1;display:grid;place-items:center;border-radius:10px;font-size:.72rem;color:var(--mute);background:var(--s2)}
+.medst-cal i.v{background:none}
+.medst-cal i.n1{background:rgba(155,123,255,.25);color:inherit}
+.medst-cal i.n2{background:rgba(155,123,255,.45);color:#fff}
+.medst-cal i.n3{background:rgba(125,95,245,.7);color:#fff}
+.medst-cal i.n4{background:#6a4cf0;color:#fff}
+.medst-cal i.hj{outline:2px solid #9b7bff;outline-offset:1px}
+.medst-sem{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;height:140px;align-items:end}
+.medst-sem div{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.medst-sem i{display:block;width:100%;max-width:26px;border-radius:7px;background:rgba(155,123,255,.35)}
+.medst-sem .at i{background:linear-gradient(180deg,#b9a6ff,#6a4cf0)}
+.medst-sem em{font-style:normal;font-size:.62rem;color:var(--mute)}
+.medst-sem span{font-size:.6rem;color:var(--mute)}
+.medst-humor b{display:block;font-family:var(--f-h);font-size:1.3rem}
+.medst-humor span{font-size:.8rem;color:var(--mute)}
+.medst-bar{display:grid;grid-template-columns:110px 1fr 40px;align-items:center;gap:10px;margin:6px 0;font-size:.8rem}
+.medst-bar i{height:8px;border-radius:99px;background:var(--s2);overflow:hidden}
+.medst-bar em{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#6a4cf0,#b9a6ff)}
+.medst-bar b{text-align:right;font-size:.78rem}
+.medst-per{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px;text-align:center}
+.medst-per b{display:block;font-family:var(--f-h);font-size:1.05rem}
+.medst-per span{font-size:.66rem;color:var(--mute)}
+.medst-marcos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.medst-marcos div{padding:12px 8px;border-radius:16px;text-align:center;background:var(--s1);border:1px solid var(--line);opacity:.5}
+.medst-marcos div.ok{opacity:1;border-color:color-mix(in srgb,#9b7bff 45%,var(--line));background:linear-gradient(160deg,color-mix(in srgb,#9b7bff 16%,var(--s1)),var(--s1))}
+.medst-marcos span{display:grid;place-items:center;color:#9b7bff}
+.medst-marcos b{display:block;font-size:.78rem;margin-top:4px}
+.medst-marcos small{display:block;font-size:.64rem;color:var(--mute);margin-top:2px}
+.medh{position:relative;display:flex;gap:12px;align-items:flex-start;margin-top:12px;padding:16px 16px 14px;border-radius:20px;color:#fff;background:radial-gradient(120% 90% at 100% 0%,rgba(155,123,255,.4),transparent 55%),linear-gradient(160deg,#1a1240,#120c2e)}
+.medh-ic{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);color:#d9ccff}
+.medh small{display:block;font-size:.64rem;letter-spacing:.1em;font-weight:800;text-transform:uppercase;color:#b9a6ff}
+.medh b{display:block;font-size:1.05rem;margin-top:2px;padding-right:24px}
+.medh .grow>span{display:block;font-size:.8rem;color:rgba(255,255,255,.72);margin-top:2px}
+.medh-bts{display:flex;gap:8px;margin-top:10px}
+.medh .medh-bts .btn.ghost{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.15)}
+.medh-x{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:#fff;display:grid;place-items:center;cursor:pointer}
+.medh-x svg{width:14px;height:14px}

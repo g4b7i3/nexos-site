@@ -1049,6 +1049,7 @@ async function alunoHoje() {
     </div>
     <div id="rec-box"></div>
     <div id="agua-slot-m" class="agua-slot-m"></div>
+    <div id="medit-hoje"></div>
     ${corrNova ? `<button class="card-cta" id="card-nova" style="margin-top:12px"><span class="card-cta-ic">${I.cam}</span><div class="grow" style="text-align:left"><b>Corrida de ${fmtKm(corrNova.distancia_m, 1)} registrada!</b><span class="small">Gere o card e poste no seu story</span></div>${I.chev}</button>` : ''}
     <div id="ciclo-box"></div>
     </div><div class="hoje-side">
@@ -1115,6 +1116,8 @@ async function alunoHoje() {
       sm = document.getElementById('agua-slot-m');
     if (ab && sm && !matchMedia('(min-width:900px)').matches) sm.appendChild(ab);
   }
+  // meditação: convite do dia (fecha até amanhã)
+  meditHojeCard(document.getElementById('medit-hoje'));
   // check-in do dia: aparece o dia todo, até a pessoa responder (o mesmo vale para os lembretes)
   {
     if (!S.staff)

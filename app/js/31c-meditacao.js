@@ -207,6 +207,131 @@ const MEDIT_SESSOES = [
       [470, 'Mexa os dedos devagar e abra os olhos quando quiser.'],
     ],
   },
+  {
+    id: 'sos',
+    grupo: 'Para o dia a dia',
+    nome: 'SOS ansiedade',
+    min: 2,
+    desc: 'Dois minutos para quando bater a ansiedade: suspiro fisiológico e a técnica dos 5 sentidos para voltar ao presente.',
+    resp: [3, 0, 6, 0],
+    dupla: true,
+    roteiro: [
+      [0, 'Pare onde você está. Pode ser de pé ou sentado.'],
+      [6, 'Puxe o ar pelo nariz, puxe mais um pouco, e solte devagar pela boca.'],
+      [40, 'Agora olhe ao redor e encontre cinco coisas que você consegue ver.'],
+      [60, 'Quatro coisas que você consegue tocar. Sinta a textura de cada uma.'],
+      [78, 'Três sons que você escuta agora.'],
+      [92, 'Dois cheiros, e um gosto na boca.'],
+      [105, 'Mais um suspiro longo. Você está aqui, e está seguro.'],
+    ],
+  },
+  {
+    id: 'pausa',
+    grupo: 'Para o dia a dia',
+    nome: 'Pausa de 3 minutos',
+    min: 3,
+    desc: 'Uma parada no meio do dia: perceber como está, respirar e voltar com mais clareza.',
+    resp: null,
+    roteiro: [
+      [0, 'Onde você estiver, ajeite a postura e solte os ombros.'],
+      [8, 'Primeiro minuto: perceba o que está acontecendo agora. Pensamentos, emoções, sensações no corpo. Só note.'],
+      [65, 'Segundo minuto: leve toda a atenção para a respiração, o ar entrando e saindo.'],
+      [125, 'Terceiro minuto: abra a atenção para o corpo inteiro, do jeito que ele está.'],
+      [170, 'Leve essa calma para o que vem agora.'],
+    ],
+  },
+  {
+    id: 'foco',
+    grupo: 'Atenção plena',
+    nome: 'Foco para estudar e trabalhar',
+    min: 5,
+    desc: 'Contar as respirações para treinar a atenção e começar uma tarefa com a cabeça no lugar.',
+    resp: null,
+    roteiro: [
+      [0, 'Sente-se com as costas retas e os pés no chão. Deixe o celular de lado.'],
+      [10, 'Conte as respirações: inspira e solta é um. Vá até dez e recomece.'],
+      [70, 'Se perder a conta, sem problema. Volte para o um. É assim que a atenção é treinada.'],
+      [150, 'Perceba a diferença entre estar no piloto automático e estar presente.'],
+      [230, 'Escolha a primeira coisa que você vai fazer quando abrir os olhos.'],
+      [285, 'Abra os olhos e comece por ela.'],
+    ],
+  },
+  {
+    id: 'bondade',
+    grupo: 'Atenção plena',
+    nome: 'Bondade amorosa',
+    min: 7,
+    desc: 'Desejar o bem a si mesmo e aos outros. Diminui a autocrítica e aumenta as emoções positivas.',
+    resp: null,
+    roteiro: [
+      [0, 'Sente-se confortável e feche os olhos. Respire com calma.'],
+      [15, 'Pense em você mesmo e repita em silêncio: que eu esteja bem, que eu esteja em paz.'],
+      [80, 'Que eu seja gentil comigo, nos dias bons e nos dias difíceis.'],
+      [130, 'Agora pense numa pessoa que você ama. Deseje a ela: que você esteja bem, que você esteja em paz.'],
+      [200, 'Pense numa pessoa que você só conhece de vista. Deseje o mesmo a ela.'],
+      [265, 'Pense em alguém com quem você teve dificuldade. Se conseguir, deseje o bem a essa pessoa também.'],
+      [335, 'Por fim, estenda esse desejo a todos: que todos estejam bem, que todos estejam em paz.'],
+      [400, 'Respire fundo e abra os olhos devagar.'],
+    ],
+  },
+  {
+    id: 'visualizar',
+    grupo: 'Treino e prova',
+    nome: 'Visualização da prova',
+    min: 6,
+    desc: 'Ensaiar a prova na mente, da largada à chegada. Atletas usam a visualização para chegar mais confiantes.',
+    resp: [4, 0, 6, 0],
+    roteiro: [
+      [0, 'Sente-se, feche os olhos e respire devagar algumas vezes.'],
+      [20, 'Imagine o lugar da largada. As pessoas, o barulho, a temperatura. Você está calmo.'],
+      [70, 'Foi dada a largada. Você sai no seu ritmo, sem se deixar levar pelos outros.'],
+      [125, 'Os primeiros quilômetros passam. A respiração está controlada e a passada, leve.'],
+      [180, 'Chega a parte difícil. Você sente o cansaço e responde: eu treinei para isso. Mantém o ritmo.'],
+      [245, 'Você vê a chegada. Acelera o que ainda tem, com a postura firme.'],
+      [295, 'Cruza a linha. Sinta a satisfação de ter feito a sua prova.'],
+      [335, 'Respire fundo, guarde essa sensação e abra os olhos.'],
+    ],
+  },
+  {
+    id: 'caminhar',
+    grupo: 'Treino e prova',
+    nome: 'Caminhada consciente',
+    min: 8,
+    desc: 'Para fazer andando, de olhos abertos: atenção nos passos, na respiração e no que está ao redor.',
+    resp: null,
+    roteiro: [
+      [0, 'Comece a caminhar devagar, num lugar seguro. Mantenha os olhos abertos.'],
+      [12, 'Perceba o pé tocando o chão: o calcanhar, a sola, os dedos.'],
+      [70, 'Combine a respiração com os passos. Três passos para inspirar, três para soltar.'],
+      [140, 'Repare nos braços balançando e nos ombros soltos.'],
+      [210, 'Agora abra a atenção para fora: as cores, os sons, o vento no rosto.'],
+      [290, 'Se a mente fugir, volte para os pés tocando o chão.'],
+      [370, 'Vá diminuindo o ritmo até parar. Sinta o corpo parado, respirando.'],
+      [450, 'Você terminou. Siga o seu dia com essa calma.'],
+    ],
+  },
+  {
+    id: 'progressivo',
+    grupo: 'Sono',
+    nome: 'Relaxamento muscular progressivo',
+    min: 12,
+    desc: 'Contrair e soltar cada parte do corpo, dos pés ao rosto. Ajuda a soltar a tensão e a dormir melhor.',
+    resp: null,
+    semFim: true,
+    roteiro: [
+      [0, 'Deite-se de costas, braços ao lado do corpo. Feche os olhos.'],
+      [15, 'Vamos contrair cada parte por alguns segundos e depois soltar de uma vez.'],
+      [35, 'Os pés: puxe os dedos para cima e aperte. Segure. Agora solte.'],
+      [90, 'As panturrilhas e as coxas: estique as pernas e contraia. Segure. Solte.'],
+      [150, 'O glúteo e a barriga: contraia. Segure. Solte e sinta a diferença.'],
+      [215, 'As mãos: feche bem os punhos. Segure. Abra devagar.'],
+      [275, 'Os braços e os ombros: leve os ombros até as orelhas. Segure. Solte.'],
+      [340, 'O rosto: aperte os olhos e a boca. Segure. Solte.'],
+      [400, 'Agora o corpo inteiro está solto e pesado. Só respire.'],
+      [500, 'A cada saída do ar, você afunda um pouco mais no colchão.'],
+      [620, 'Pode continuar assim e deixar o sono chegar.'],
+    ],
+  },
 ];
 // som de fundo das sessões guiadas e da respiração
 const MEDIT_SONS = [
@@ -1099,6 +1224,8 @@ function medOpcoesHTML() {
     <p class="sec-lbl">No seu tempo</p><div class="stack">${medCard('#/meditacao/livre', 'Meditação livre', 'Escolha o tempo, o som de fundo e o sino de intervalo. Sem voz.')}</div>`;
 }
 async function viewMeditacao(id) {
+  if (id === 'estatisticas') return meditEstatisticas();
+  if (!id) meditSincronizar().catch(() => {});
   if (id === 'mix') return medPaisagem(null);
   if (id && id.startsWith('i-')) {
     const inf = MED_INFINITAS.find((x) => 'i-' + x.id === id);
@@ -1133,18 +1260,25 @@ async function viewMeditacao(id) {
   $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a>
     <div class="med-topo">
       <div class="med-topo-cab"><span class="med-logo">${MEDIT_IC}</span><div><p class="med-eyebrow">Bem-estar</p><h1>Meditação</h1></div></div>
-      <div class="med-stats">
+      <a class="med-stats" href="#/meditacao/estatisticas" style="color:inherit">
         <div><b>${R.seq}</b><span>${R.seq === 1 ? 'dia seguido' : 'dias seguidos'}</span></div>
         <div><b>${R.min7}</b><span>min nesta semana</span></div>
         <div><b>${R.total}</b><span>min no total</span></div>
-      </div>
+      </a>
       <div class="med-semana-g">${R.semana
         .map(
           (x) =>
             `<div class="${x.m ? 'on' : ''}"><i style="height:${Math.max(6, (x.m / maxS) * 100)}%"></i><span>${DSEM[x.dia.getDay()].slice(0, 1)}</span></div>`,
         )
         .join('')}</div>
+      <a class="med-ver-st" href="#/meditacao/estatisticas">Ver estatísticas e conquistas ${I.chev}</a>
     </div>
+    ${(() => {
+      const dd = meditDoDia();
+      return dd.id === sugS.id
+        ? ''
+        : `<a class="med-sug med-dodia" href="#/meditacao/${dd.id}"><span class="med-sug-play">${MEDIT_IC}</span><span><small>MEDITAÇÃO DO DIA</small><b>${esc(dd.nome)}</b><em>${dd.min} min · ${esc(dd.grupo.toLowerCase())}</em></span></a>`;
+    })()}
     <a class="med-sug" href="#/meditacao/${sugS.id}"><span class="med-sug-play">${I.play}</span><span><small>${h < 11 ? 'PARA COMEÇAR O DIA' : h >= 21 || h < 4 ? 'PARA ESTA NOITE' : h >= 17 ? 'DEPOIS DO TREINO' : 'PARA AGORA'}</small><b>${esc(sugS.nome)}</b><em>${sugS.min} min · guiada por voz</em></span></a>
     ${medOpcoesHTML()}
     <p class="tiny dim" style="margin-top:18px">Use fone de ouvido para a melhor experiência. A meditação ajuda no bem-estar e não substitui acompanhamento de saúde. Se sentir tontura, volte a respirar no seu ritmo natural.</p>`;
@@ -1175,6 +1309,7 @@ function meditSessao(s) {
   $app.innerHTML = `<div class="med-play" id="m-raiz">
     <div class="med-play-top"><a class="med-x" href="#/meditacao" aria-label="Voltar">${I.back}</a><div class="grow" style="min-width:0"><p class="med-eyebrow">${esc(s.grupo)}</p><h1>${esc(s.nome)}</h1></div><button class="med-x" id="m-olhos" aria-label="Modo olhos fechados" title="Olhos fechados"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 10c2.5 3 5.5 4.5 9 4.5s6.5-1.5 9-4.5M7 13.5 5.5 16M12 14.5V17M17 13.5l1.5 2.5"/></svg></button></div>
     ${s.desc ? `<p class="med-desc">${esc(s.desc)}</p>` : ''}
+    <div class="med-antes" id="m-antes"><span>Antes de começar, como você está?</span><div class="med-chips">${MEDIT_HUMOR.map(([v, l]) => chip(false, `data-ha="${v}"`, l)).join('')}</div></div>
     <div class="med-palco"><span class="med-onda o1"></span><span class="med-onda o2"></span><div class="med-circ" id="m-circ"></div><div class="med-centro"><div class="med-fase" id="m-fase">Pronto</div><div class="med-conta" id="m-conta"></div></div></div>
     <p class="med-fala" id="m-fala">${esc(s.roteiro ? s.roteiro[0][1] : s.livre ? 'Sente-se confortável, feche os olhos e apenas respire. O sino avisa o fim.' : 'Siga o som e o círculo. Quando o tom sobe, inspire. Quando desce, solte o ar.')}</p>
     <div class="med-barra"><i id="m-prog"></i></div>
@@ -1203,6 +1338,18 @@ function meditSessao(s) {
   const tela = {};
   $app._med = tela;
   const el = (x) => document.getElementById(x);
+  // humor antes da sessão (opcional): nas estatísticas, compara com o de depois
+  el('m-antes')
+    .querySelectorAll('[data-ha]')
+    .forEach(
+      (b) =>
+        (b.onclick = () => {
+          st.ha = +b.dataset.ha;
+          el('m-antes')
+            .querySelectorAll('[data-ha]')
+            .forEach((x) => x.classList.toggle('on', x === b));
+        }),
+    );
   const minha = () => $app._med === tela && !!el('m-raiz');
   const fmt = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
   const pintarTempo = () => {
@@ -1275,9 +1422,13 @@ function meditSessao(s) {
   const salvar = () => {
     const m = Math.round((st.t / 60) * 10) / 10;
     if (m - st.feito < 0.5) return;
-    const h = meditHist().filter((x) => new Date(x.d).getTime() > Date.now() - 400 * 864e5);
-    h.push({ d: new Date().toISOString(), m: Math.round((m - st.feito) * 10) / 10, s: s.id, k: st.k });
-    store.set(MEDIT_KEY, h);
+    meditRegistrar({
+      d: new Date().toISOString(),
+      m: Math.round((m - st.feito) * 10) / 10,
+      s: s.id,
+      k: st.k,
+      ha: st.ha,
+    });
     st.feito = m;
   };
   const botaoPlay = () => {
@@ -1285,6 +1436,7 @@ function meditSessao(s) {
       ? '<svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>'
       : I.play;
     el('m-play').setAttribute('aria-label', st.rodando ? 'Pausar' : 'Começar');
+    if (st.rodando && el('m-antes')) el('m-antes').remove();
     el('m-raiz').classList.toggle('rodando', st.rodando);
   };
   const parar = (fim) => {
@@ -1314,12 +1466,7 @@ function meditSessao(s) {
       .forEach(
         (b) =>
           (b.onclick = () => {
-            const h = meditHist();
-            const ult = h.filter((x) => x.k === st.k).pop();
-            if (ult) {
-              ult.humor = +b.dataset.humor;
-              store.set(MEDIT_KEY, h);
-            }
+            meditHumor(st.k, +b.dataset.humor);
             el('m-fala').querySelector('.med-humor').innerHTML = `<span class="med-ok">Anotado. Bom trabalho.</span>`;
           }),
       );
@@ -1580,9 +1727,7 @@ function medPaisagem(pz) {
   const salvarHist = () => {
     const m = Math.round((st.t / 60) * 10) / 10;
     if (m - st.feito < 1) return;
-    const h = meditHist().filter((x) => new Date(x.d).getTime() > Date.now() - 400 * 864e5);
-    h.push({ d: new Date().toISOString(), m: Math.round((m - st.feito) * 10) / 10, s: 'pz-' + pz.id, k: st.k });
-    store.set(MEDIT_KEY, h);
+    meditRegistrar({ d: new Date().toISOString(), m: Math.round((m - st.feito) * 10) / 10, s: 'pz-' + pz.id, k: st.k });
     st.feito = m;
   };
   const pintar = () => {
@@ -1723,4 +1868,406 @@ function medPaisagem(pz) {
     }, 50);
   addEventListener('hashchange', aoTrocar);
   pintar();
+}
+
+/* ---------- histórico salvo na conta (vale em qualquer aparelho) ----------
+   Cada pedaço de sessão vira uma linha em nx_meditacao. O aparelho guarda uma cópia para abrir sem internet; o que
+   ficou só no aparelho sobe na próxima vez que a pessoa abre a meditação. */
+const meditId = () =>
+  typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        return (c === 'x' ? r : (r & 3) | 8).toString(16);
+      });
+function meditNome(id) {
+  if (!id) return 'Meditação';
+  if (id === 'livre') return 'Meditação livre';
+  const r = MEDIT_RESP.find((x) => x.id === id) || MEDIT_SESSOES.find((x) => x.id === id);
+  if (r) return r.nome;
+  if (id.startsWith('pz-i-')) {
+    const x = MED_INFINITAS.find((y) => 'pz-i-' + y.id === id);
+    return x ? x.nome : 'Sessão infinita';
+  }
+  if (id.startsWith('pz-som-')) return medNomeSom(id.slice(7));
+  if (id === 'pz-mix') return 'Seu som';
+  if (id.startsWith('pz-')) {
+    const x = MED_PAISAGENS.find((y) => 'pz-' + y.id === id);
+    return x ? x.nome : 'Sons da natureza';
+  }
+  return 'Meditação';
+}
+const meditLinha = (x) => ({
+  id: x.id,
+  org_id: S.org.id,
+  aluno_id: S.user.id,
+  feito_em: x.d,
+  minutos: x.m,
+  sessao: x.s || null,
+  tipo: meditTipo(x.s),
+  humor: x.humor || null,
+  humor_antes: x.ha || null,
+});
+const meditPodeEnviar = () => !!(S.user && S.org && S.org.id && typeof sb !== 'undefined');
+function meditGravarLocal(h) {
+  store.set(
+    MEDIT_KEY,
+    h.filter((x) => new Date(x.d).getTime() > Date.now() - 400 * 864e5),
+  );
+}
+async function meditEnviar(itens) {
+  if (!meditPodeEnviar() || !itens.length) return;
+  try {
+    const { error } = await sb.from('nx_meditacao').upsert(itens.map(meditLinha));
+    if (error) return;
+    const ids = new Set(itens.map((x) => x.id));
+    meditGravarLocal(meditHist().map((x) => (ids.has(x.id) ? { ...x, env: 1 } : x)));
+  } catch {}
+}
+function meditRegistrar(item) {
+  const x = { ...item, id: meditId() };
+  if (!x.ha) delete x.ha;
+  meditGravarLocal([...meditHist(), x]);
+  meditEnviar([x]);
+}
+function meditHumor(k, v) {
+  const h = meditHist();
+  const doK = h.filter((x) => x.k === k);
+  if (!doK.length) return;
+  doK.forEach((x) => {
+    x.humor = v;
+    x.env = 0;
+  });
+  meditGravarLocal(h);
+  meditEnviar(doK);
+}
+let meditSincEm = 0;
+async function meditSincronizar() {
+  if (!meditPodeEnviar() || S.staff) return;
+  if (Date.now() - meditSincEm < 60e3) return;
+  meditSincEm = Date.now();
+  // o que ficou só no aparelho (inclusive o de antes de existir a tabela) sobe agora
+  const h = meditHist().map((x) => (x.id ? x : { ...x, id: meditId() }));
+  meditGravarLocal(h);
+  await meditEnviar(h.filter((x) => !x.env));
+  // e o que foi feito em outro aparelho desce
+  try {
+    const { data } = await sb
+      .from('nx_meditacao')
+      .select('id,feito_em,minutos,sessao,humor,humor_antes')
+      .eq('aluno_id', S.user.id)
+      .gte('feito_em', new Date(Date.now() - 400 * 864e5).toISOString())
+      .order('feito_em')
+      .limit(5000);
+    if (!data) return;
+    const local = new Map(meditHist().map((x) => [x.id, x]));
+    data.forEach((r) => {
+      const x = local.get(r.id) || {};
+      local.set(r.id, {
+        ...x,
+        id: r.id,
+        d: r.feito_em,
+        m: +r.minutos,
+        s: r.sessao || x.s,
+        k: x.k || r.id,
+        humor: r.humor ?? x.humor,
+        ha: r.humor_antes ?? x.ha,
+        env: 1,
+      });
+    });
+    meditGravarLocal([...local.values()].sort((a, b) => new Date(a.d) - new Date(b.d)));
+  } catch {}
+}
+
+/* ---------- estatísticas (contas sem tela) ---------- */
+/* meditacao:puro:inicio (testado em scripts/testes/meditacao.test.js) */
+function meditTipo(id) {
+  if (!id) return 'outro';
+  if (/^(pz-|i-|som-)/.test(id)) return 'sons';
+  if (id === 'livre') return 'livre';
+  if (MEDIT_RESP.some((x) => x.id === id)) return 'respiracao';
+  return 'guiada';
+}
+const MEDIT_MARCOS = [
+  ['seq', 1, 'Primeiro passo', 'Primeira sessão'],
+  ['seq', 3, 'Três dias', '3 dias seguidos'],
+  ['seq', 7, 'Uma semana', '7 dias seguidos'],
+  ['seq', 21, 'Hábito', '21 dias seguidos'],
+  ['seq', 30, 'Um mês', '30 dias seguidos'],
+  ['seq', 100, 'Cem dias', '100 dias seguidos'],
+  ['seq', 365, 'Um ano', '365 dias seguidos'],
+  ['min', 60, 'Uma hora', '60 min no total'],
+  ['min', 300, 'Cinco horas', '300 min no total'],
+  ['min', 1000, 'Mil minutos', '1.000 min no total'],
+  ['ses', 10, 'Dez sessões', '10 sessões'],
+  ['ses', 50, 'Cinquenta sessões', '50 sessões'],
+  ['ses', 100, 'Cem sessões', '100 sessões'],
+];
+const meditDiaL = (x) => {
+  const d = new Date(x);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+/** h: [{ d (ISO), m (min), s (sessão), k (sessão inteira), humor, ha }]. agora: Date. metaDias: dias por semana */
+function meditStats(h, agora = new Date(), metaDias = 5) {
+  const porDia = {};
+  h.forEach((x) => (porDia[meditDiaL(x.d)] = (porDia[meditDiaL(x.d)] || 0) + x.m));
+  const dias = Object.keys(porDia).sort();
+  // sequência atual: conta de hoje para trás (ou de ontem, se hoje ainda não teve)
+  let seq = 0;
+  const d = new Date(agora);
+  if (!porDia[meditDiaL(d)]) d.setDate(d.getDate() - 1);
+  while (porDia[meditDiaL(d)]) {
+    seq++;
+    d.setDate(d.getDate() - 1);
+  }
+  // maior sequência da história
+  let maior = 0,
+    run = 0,
+    ant = null;
+  dias.forEach((k) => {
+    const t = new Date(k + 'T12:00:00').getTime();
+    run = ant != null && Math.round((t - ant) / 864e5) === 1 ? run + 1 : 1;
+    maior = Math.max(maior, run);
+    ant = t;
+  });
+  // sessões: cada sessão inteira (k) conta uma vez
+  const ses = {};
+  h.forEach((x) => {
+    const k = x.k || x.id || x.d;
+    if (!ses[k]) ses[k] = { k, d: x.d, m: 0, s: x.s, humor: null, ha: null };
+    ses[k].m += x.m;
+    if (x.humor) ses[k].humor = x.humor;
+    if (x.ha) ses[k].ha = x.ha;
+  });
+  const lista = Object.values(ses);
+  const total = h.reduce((a, x) => a + x.m, 0);
+  // semana de segunda a domingo
+  const seg = new Date(agora);
+  seg.setHours(12, 0, 0, 0);
+  seg.setDate(seg.getDate() - ((seg.getDay() + 6) % 7));
+  const semana = Array.from({ length: 7 }, (_, i) => {
+    const x = new Date(seg);
+    x.setDate(seg.getDate() + i);
+    const k = meditDiaL(x);
+    return { k, m: porDia[k] || 0, hoje: k === meditDiaL(agora), futuro: x > agora && k !== meditDiaL(agora) };
+  });
+  const sesSemana = lista.filter((x) => semana.some((y) => y.k === meditDiaL(x.d))).length;
+  const diasSemana = semana.filter((x) => x.m > 0).length;
+  // últimas 8 semanas (minutos)
+  const semanas = Array.from({ length: 8 }, (_, i) => {
+    const ini = new Date(seg);
+    ini.setDate(seg.getDate() - 7 * (7 - i));
+    const fim = new Date(ini);
+    fim.setDate(ini.getDate() + 7);
+    return {
+      ini,
+      m: h.filter((x) => new Date(x.d) >= ini && new Date(x.d) < fim).reduce((a, x) => a + x.m, 0),
+    };
+  });
+  // por tipo e por hora do dia
+  const tipos = {};
+  h.forEach((x) => (tipos[meditTipo(x.s)] = (tipos[meditTipo(x.s)] || 0) + x.m));
+  const periodos = { madrugada: 0, manha: 0, tarde: 0, noite: 0 };
+  lista.forEach((x) => {
+    const hr = new Date(x.d).getHours();
+    periodos[hr < 5 ? 'madrugada' : hr < 12 ? 'manha' : hr < 18 ? 'tarde' : 'noite']++;
+  });
+  // favoritas
+  const cont = {};
+  lista.forEach((x) => x.s && (cont[x.s] = (cont[x.s] || 0) + 1));
+  const favoritas = Object.entries(cont)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([s, n]) => ({ s, n }));
+  // humor: média depois e, quando marcou os dois, quanto melhorou
+  const comH = lista.filter((x) => x.humor);
+  const par = lista.filter((x) => x.humor && x.ha);
+  const humorMedio = comH.length ? comH.reduce((a, x) => a + x.humor, 0) / comH.length : null;
+  const melhora = par.length ? par.reduce((a, x) => a + (x.humor - x.ha), 0) / par.length : null;
+  const melhorou = par.filter((x) => x.humor > x.ha).length;
+  // mês atual
+  const mesK = meditDiaL(agora).slice(0, 7);
+  const diasMes = dias.filter((k) => k.startsWith(mesK)).length;
+  const minMes = dias.filter((k) => k.startsWith(mesK)).reduce((a, k) => a + porDia[k], 0);
+  const v = { seq: maior, min: total, ses: lista.length };
+  const marcos = MEDIT_MARCOS.map(([t, n, nome, desc]) => ({ t, n, nome, desc, ok: v[t] >= n }));
+  return {
+    porDia,
+    seq,
+    maior,
+    total,
+    sessoes: lista.length,
+    media: lista.length ? total / lista.length : 0,
+    diasTotal: dias.length,
+    semana,
+    sesSemana,
+    diasSemana,
+    metaDias,
+    metaOk: diasSemana >= metaDias,
+    semanas,
+    tipos,
+    periodos,
+    favoritas,
+    humorMedio,
+    melhora,
+    melhorou,
+    pares: par.length,
+    diasMes,
+    minMes,
+    marcos,
+    hojeMin: porDia[meditDiaL(agora)] || 0,
+  };
+}
+/** meditação do dia: muda todo dia e é a mesma para todo mundo naquele dia (só as guiadas) */
+function meditDoDia(agora = new Date(), lista = MEDIT_SESSOES) {
+  const n = Math.floor(new Date(meditDiaL(agora) + 'T12:00:00').getTime() / 864e5);
+  return lista[((n % lista.length) + lista.length) % lista.length];
+}
+/* meditacao:puro:fim */
+
+const MEDIT_TIPO_NOME = {
+  guiada: 'Guiadas',
+  respiracao: 'Respiração',
+  sons: 'Sons e natureza',
+  livre: 'Livre',
+  outro: 'Outras',
+};
+const MEDIT_LOTUS = `<svg viewBox="0 0 120 80" class="medst-lotus" aria-hidden="true"><defs><linearGradient id="mlg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3f6"/><stop offset="1" stop-color="#f2b8c9"/></linearGradient><linearGradient id="mlg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3eb"/><stop offset="1" stop-color="#e79bb3"/></linearGradient></defs><path d="M60 76C38 76 14 68 6 48c18-4 38 6 54 28z" fill="url(#mlg2)"/><path d="M60 76c22 0 46-8 54-28-18-4-38 6-54 28z" fill="url(#mlg2)"/><path d="M60 76C44 66 30 50 32 26c14 6 26 24 28 50z" fill="url(#mlg)"/><path d="M60 76c16-10 30-26 28-50-14 6-26 24-28 50z" fill="url(#mlg)"/><path d="M60 76C48 60 46 30 60 6c14 24 12 54 0 70z" fill="url(#mlg)"/></svg>`;
+const meditMeta = () => meditCfg().metaDias || 5;
+const meditFmtMin = (m) =>
+  m >= 60 ? `${Math.floor(m / 60)}h${String(Math.round(m % 60)).padStart(2, '0')}` : `${Math.round(m)} min`;
+
+async function meditEstatisticas() {
+  $app.innerHTML = `<a class="back" href="#/meditacao">${I.back} Meditação</a><div class="medst-hero"><p class="medst-car">Carregando…</p></div>`;
+  window.scrollTo(0, 0);
+  await Promise.race([meditSincronizar(), new Promise((r) => setTimeout(r, 2500))]);
+  if (location.hash !== '#/meditacao/estatisticas') return;
+  const E = meditStats(meditHist(), new Date(), meditMeta());
+  const DIAS_L = ['se', 'te', 'qu', 'qu', 'se', 'sá', 'do'];
+  const feitos = E.semana.filter((x) => x.m > 0).length;
+  const pctSem = Math.min(100, (E.diasSemana / E.metaDias) * 100);
+  const maxSem = Math.max(10, ...E.semanas.map((x) => x.m));
+  const totTipo = Object.values(E.tipos).reduce((a, x) => a + x, 0) || 1;
+  const totPer = Object.values(E.periodos).reduce((a, x) => a + x, 0) || 1;
+  const hoje = new Date();
+  const ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  const nDias = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
+  const vazio = (ini.getDay() + 6) % 7;
+  const maxDia = Math.max(10, ...Object.values(E.porDia));
+  const cal = [
+    ...Array.from({ length: vazio }, () => '<i class="v"></i>'),
+    ...Array.from({ length: nDias }, (_, i) => {
+      const k = meditDiaL(new Date(hoje.getFullYear(), hoje.getMonth(), i + 1));
+      const m = E.porDia[k] || 0;
+      const n = m ? Math.min(4, 1 + Math.floor((m / maxDia) * 4)) : 0;
+      return `<i class="n${n}${k === meditDiaL(hoje) ? ' hj' : ''}" title="${m ? Math.round(m) + ' min' : ''}">${i + 1}</i>`;
+    }),
+  ].join('');
+  const frase =
+    E.diasSemana === 0
+      ? 'Comece a semana com uma sessão curta.'
+      : E.metaOk
+        ? `Meta da semana cumprida: ${E.diasSemana} ${E.diasSemana === 1 ? 'dia' : 'dias'} com meditação.`
+        : `Você completou ${E.sesSemana} ${E.sesSemana === 1 ? 'sessão' : 'sessões'} esta semana. Continue assim.`;
+  const humorTxt = (v) => (MEDIT_HUMOR.find((x) => x[0] === Math.round(v)) || [0, ''])[1];
+  $app.innerHTML = `<a class="back" href="#/meditacao">${I.back} Meditação</a>
+    <section class="medst-hero">
+      ${MEDIT_LOTUS}
+      <b class="medst-num">${E.seq}</b>
+      <p class="medst-lbl">${E.seq === 1 ? 'dia consecutivo' : 'dias consecutivos'}</p>
+      <div class="medst-dias">${E.semana.map((x, i) => `<span class="${x.hoje ? 'hj' : ''}${x.m ? ' on' : ''}">${DIAS_L[i]}</span>`).join('')}</div>
+      <div class="medst-barra"><i style="width:${Math.max(feitos ? 8 : 0, pctSem)}%"></i><span class="medst-estrela${E.metaOk ? ' on' : ''}">★</span></div>
+      <p class="medst-frase">${frase}</p>
+      <p class="medst-meta">Meta: ${E.metaDias} ${E.metaDias === 1 ? 'dia' : 'dias'} por semana · <button type="button" class="medst-link" id="medst-meta">mudar</button></p>
+    </section>
+    <div class="medst-grid">
+      <div><b>${meditFmtMin(E.total)}</b><span>meditados no total</span></div>
+      <div><b>${E.sessoes}</b><span>${E.sessoes === 1 ? 'sessão' : 'sessões'}</span></div>
+      <div><b>${E.maior}</b><span>maior sequência</span></div>
+      <div><b>${E.sessoes ? Math.round(E.media) : 0} min</b><span>por sessão, em média</span></div>
+    </div>
+    <p class="sec-lbl">Este mês</p>
+    <div class="card medst-cal-c"><div class="medst-cal-t"><b>${hoje.toLocaleDateString('pt-BR', { month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</b><span>${E.diasMes} ${E.diasMes === 1 ? 'dia' : 'dias'} · ${meditFmtMin(E.minMes)}</span></div>
+      <div class="medst-cal-s">${DIAS_L.map((x) => `<span>${x}</span>`).join('')}</div><div class="medst-cal">${cal}</div></div>
+    <p class="sec-lbl">Minutos por semana</p>
+    <div class="card"><div class="medst-sem">${E.semanas
+      .map(
+        (x, i) =>
+          `<div class="${i === 7 ? 'at' : ''}"><em>${x.m ? Math.round(x.m) : ''}</em><i style="height:${Math.max(4, (x.m / maxSem) * 100)}%"></i><span>${x.ini.getDate()}/${x.ini.getMonth() + 1}</span></div>`,
+      )
+      .join('')}</div></div>
+    ${
+      E.humorMedio != null
+        ? `<p class="sec-lbl">Como você fica depois</p><div class="card medst-humor"><div><b>${humorTxt(E.humorMedio)}</b><span>é como você costuma terminar as sessões</span></div>${
+            E.pares
+              ? `<p class="small" style="margin-top:10px">Nas ${E.pares} ${E.pares === 1 ? 'sessão' : 'sessões'} em que você marcou o antes e o depois, ${E.melhorou === E.pares ? 'saiu melhor em todas' : `saiu melhor em ${E.melhorou}`}${E.melhora > 0 ? ` (em média, ${E.melhora.toFixed(1).replace('.', ',')} ${E.melhora >= 1.5 ? 'pontos' : 'ponto'} a mais na escala)` : ''}.</p>`
+              : '<p class="tiny dim" style="margin-top:8px">Marque como você está antes de começar, e o app mostra quanto a meditação muda o seu estado.</p>'
+          }</div>`
+        : ''
+    }
+    ${
+      E.total
+        ? `<p class="sec-lbl">O que você mais faz</p><div class="card">${Object.entries(E.tipos)
+            .sort((a, b) => b[1] - a[1])
+            .map(
+              ([t, m]) =>
+                `<div class="medst-bar"><span>${MEDIT_TIPO_NOME[t] || t}</span><i><em style="width:${(m / totTipo) * 100}%"></em></i><b>${Math.round((m / totTipo) * 100)}%</b></div>`,
+            )
+            .join('')}
+          <div class="medst-per">${[
+            ['manha', 'Manhã'],
+            ['tarde', 'Tarde'],
+            ['noite', 'Noite'],
+            ['madrugada', 'Madrugada'],
+          ]
+            .map(([k, l]) => `<div><b>${Math.round((E.periodos[k] / totPer) * 100)}%</b><span>${l}</span></div>`)
+            .join('')}</div>
+          ${E.favoritas.length ? `<p class="tiny dim" style="margin-top:12px">Favoritas</p><div class="stack" style="margin-top:6px">${E.favoritas.map((f) => `<div class="row" style="justify-content:space-between"><span class="small">${esc(meditNome(f.s))}</span><span class="tiny dim">${f.n}×</span></div>`).join('')}</div>` : ''}
+        </div>`
+        : ''
+    }
+    <p class="sec-lbl">Conquistas</p>
+    <div class="medst-marcos">${E.marcos.map((x) => `<div class="${x.ok ? 'ok' : ''}"><span>${x.ok ? MEDIT_IC : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/></svg>'}</span><b>${esc(x.nome)}</b><small>${esc(x.desc)}</small></div>`).join('')}</div>
+    <a class="btn" href="#/meditacao" style="margin-top:18px;width:100%;justify-content:center">Meditar agora</a>`;
+  document.getElementById('medst-meta').onclick = () => {
+    const c = meditCfg();
+    const ops = [3, 5, 7];
+    c.metaDias = ops[(ops.indexOf(c.metaDias || 5) + 1) % ops.length];
+    meditSalvarCfg(c);
+    meditEstatisticas();
+  };
+}
+
+/* ---------- cartão na tela Hoje: convida para meditar, e fecha até o dia seguinte ---------- */
+const MEDIT_FECHADO = 'nx-medit-hoje-fechado';
+function meditHojeCard(el) {
+  if (!el || S.staff) return;
+  const hojeK = meditDiaL(new Date());
+  if (store.get(MEDIT_FECHADO, '') === hojeK) return (el.innerHTML = '');
+  const E = meditStats(meditHist(), new Date(), meditMeta());
+  const h = new Date().getHours();
+  const id =
+    h < 11 ? 'manha' : h >= 21 || h < 4 ? 'dormir' : h >= 17 ? 'recuperar' : E.seq ? meditDoDia().id : 'acalmar';
+  const s = MEDIT_SESSOES.find((x) => x.id === id) || MEDIT_SESSOES[0];
+  const feito = E.hojeMin > 0;
+  el.innerHTML = `<div class="medh">
+    <button type="button" class="medh-x" aria-label="Fechar">${I.x}</button>
+    <span class="medh-ic">${MEDIT_IC}</span>
+    <div class="grow">
+      <small>Meditação${E.seq ? ` · ${E.seq} ${E.seq === 1 ? 'dia seguido' : 'dias seguidos'}` : ''}</small>
+      <b>${feito ? `Você meditou ${Math.round(E.hojeMin)} min hoje` : 'Quer meditar agora?'}</b>
+      <span>${feito ? 'Que tal mais uma sessão curta antes de dormir?' : `${esc(s.nome)} · ${s.min} min, guiada por voz`}</span>
+      <div class="medh-bts"><a class="btn sm" href="#/meditacao/${feito && h < 20 ? 'estatisticas' : s.id}">${feito && h < 20 ? 'Ver estatísticas' : 'Meditar'}</a><a class="btn sm ghost" href="#/meditacao">Todas</a></div>
+    </div></div>`;
+  el.querySelector('.medh-x').onclick = () => {
+    store.set(MEDIT_FECHADO, hojeK);
+    el.innerHTML = '';
+  };
+  // traz o que foi feito em outro aparelho e redesenha se mudou
+  const antes = E.hojeMin + '|' + E.seq;
+  meditSincronizar().then(() => {
+    const E2 = meditStats(meditHist(), new Date(), meditMeta());
+    if (el.isConnected && E2.hojeMin + '|' + E2.seq !== antes && store.get(MEDIT_FECHADO, '') !== hojeK)
+      meditHojeCard(el);
+  });
 }

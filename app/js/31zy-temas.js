@@ -113,8 +113,8 @@ function layoutMontar() {
   if (car) return;
   const c = document.createElement('div');
   c.className = 'nx-car';
-  ['#calor-hoje', '#agua-slot-m', '#meta-hoje', '#rec-box', '.hoje-tiles > a', '.semana-comp'].forEach((s) =>
-    app.querySelectorAll(s).forEach((el) => c.appendChild(el)),
+  ['#calor-hoje', '#agua-slot-m', '#medit-hoje', '#meta-hoje', '#rec-box', '.hoje-tiles > a', '.semana-comp'].forEach(
+    (s) => app.querySelectorAll(s).forEach((el) => c.appendChild(el)),
   );
   const l = document.createElement('p');
   l.className = 'sec-lbl nx-car-lbl';
