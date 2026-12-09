@@ -2132,7 +2132,8 @@ const MEDIT_TIPO_NOME = {
   livre: 'Livre',
   outro: 'Outras',
 };
-const MEDIT_LOTUS = `<svg viewBox="0 0 120 80" class="medst-lotus" aria-hidden="true"><defs><linearGradient id="mlg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3f6"/><stop offset="1" stop-color="#f2b8c9"/></linearGradient><linearGradient id="mlg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3eb"/><stop offset="1" stop-color="#e79bb3"/></linearGradient></defs><path d="M60 76C38 76 14 68 6 48c18-4 38 6 54 28z" fill="url(#mlg2)"/><path d="M60 76c22 0 46-8 54-28-18-4-38 6-54 28z" fill="url(#mlg2)"/><path d="M60 76C44 66 30 50 32 26c14 6 26 24 28 50z" fill="url(#mlg)"/><path d="M60 76c16-10 30-26 28-50-14 6-26 24-28 50z" fill="url(#mlg)"/><path d="M60 76C48 60 46 30 60 6c14 24 12 54 0 70z" fill="url(#mlg)"/></svg>`;
+// ensō: o círculo zen feito numa pincelada só (símbolo de meditação). O número de dias fica dentro dele
+const MEDIT_ENSO = `<svg viewBox="0 0 120 120" class="medst-enso" aria-hidden="true"><defs><linearGradient id="meg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9e4"/><stop offset=".55" stop-color="#c9b6ff"/><stop offset="1" stop-color="#8f74ff"/></linearGradient><filter id="mef" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.2"/></filter><mask id="mem"><circle cx="60" cy="60" r="47" fill="none" stroke="#fff" stroke-width="18" pathLength="100" stroke-dasharray="100" class="medst-enso-m" transform="rotate(-62 60 60)"/></mask></defs><path d="M82.1 18.4 L85.2 19.2 L88.0 20.5 L90.8 22.1 L93.3 23.9 L95.8 26.0 L98.1 28.2 L100.3 30.5 L102.3 33.1 L104.1 35.8 L105.7 38.6 L107.2 41.5 L108.4 44.5 L109.4 47.6 L110.2 50.8 L110.8 54.1 L111.2 57.3 L111.3 60.6 L111.2 63.9 L110.9 67.2 L110.4 70.5 L109.6 73.7 L108.7 76.9 L107.5 80.0 L106.1 83.0 L104.5 85.9 L102.7 88.7 L100.7 91.4 L98.6 93.9 L96.3 96.3 L93.8 98.5 L91.3 100.5 L88.6 102.4 L85.7 104.1 L82.8 105.6 L79.8 106.9 L76.7 108.0 L73.6 108.9 L70.4 109.6 L67.2 110.1 L63.9 110.4 L60.7 110.4 L57.4 110.3 L54.2 110.0 L51.0 109.4 L47.9 108.7 L44.8 107.8 L41.7 106.6 L38.8 105.3 L36.0 103.8 L33.2 102.2 L30.6 100.3 L28.0 98.3 L25.7 96.2 L23.4 93.9 L21.3 91.4 L19.4 88.9 L17.6 86.2 L16.0 83.4 L14.6 80.5 L13.4 77.6 L12.4 74.5 L11.6 71.4 L10.9 68.3 L10.5 65.1 L10.3 61.9 L10.3 58.7 L10.5 55.5 L11.0 52.4 L11.6 49.2 L12.5 46.2 L13.5 43.2 L14.8 40.3 L16.3 37.4 L17.9 34.7 L19.7 32.2 L21.8 29.7 L24.0 27.5 L26.4 25.5 L28.8 23.6 L31.3 21.7 L33.8 19.9 L36.4 18.4 L39.2 17.0 L42.0 15.7 L44.9 14.7 L47.9 13.9 L50.9 13.3 L53.9 12.8 L56.9 12.6 L60.0 12.6 L60.0 14.8 L57.1 14.8 L54.2 15.0 L51.3 15.4 L48.4 16.0 L45.6 16.8 L42.8 17.8 L40.1 18.9 L37.5 20.3 L35.0 21.8 L32.6 23.5 L30.3 25.3 L28.3 27.5 L26.5 29.8 L24.9 32.2 L23.4 34.7 L22.0 37.2 L20.8 39.8 L19.7 42.4 L18.9 45.1 L18.2 47.8 L17.7 50.6 L17.3 53.4 L17.2 56.1 L17.2 58.9 L17.4 61.7 L17.8 64.4 L18.3 67.0 L19.0 69.7 L19.9 72.2 L20.9 74.7 L22.1 77.2 L23.4 79.5 L24.9 81.7 L26.5 83.9 L28.2 85.9 L30.0 87.8 L31.9 89.6 L33.9 91.2 L36.1 92.8 L38.3 94.2 L40.5 95.4 L42.9 96.6 L45.3 97.6 L47.8 98.4 L50.3 99.1 L52.8 99.6 L55.4 100.0 L57.9 100.2 L60.5 100.3 L63.1 100.2 L65.7 99.9 L68.3 99.5 L70.8 98.9 L73.3 98.2 L75.8 97.4 L78.2 96.3 L80.5 95.2 L82.8 93.8 L85.0 92.4 L87.1 90.8 L89.1 89.0 L90.9 87.2 L92.7 85.2 L94.3 83.1 L95.8 80.9 L97.2 78.6 L98.4 76.2 L99.5 73.7 L100.4 71.2 L101.1 68.6 L101.6 65.9 L102.0 63.2 L102.2 60.5 L102.3 57.8 L102.1 55.1 L101.8 52.4 L101.3 49.7 L100.7 47.0 L99.8 44.4 L98.8 41.8 L97.6 39.3 L96.3 36.9 L94.8 34.5 L93.2 32.3 L91.4 30.1 L89.5 28.1 L87.5 26.1 L85.4 24.2 L83.2 22.4 L81.1 20.4Z" fill="url(#meg)" filter="url(#mef)" mask="url(#mem)"/></svg>`;
 const meditMeta = () => meditCfg().metaDias || 5;
 const meditFmtMin = (m) =>
   m >= 60 ? `${Math.floor(m / 60)}h${String(Math.round(m % 60)).padStart(2, '0')}` : `${Math.round(m)} min`;
@@ -2144,7 +2145,6 @@ async function meditEstatisticas() {
   if (location.hash !== '#/meditacao/estatisticas') return;
   const E = meditStats(meditHist(), new Date(), meditMeta());
   const DIAS_L = ['se', 'te', 'qu', 'qu', 'se', 'sá', 'do'];
-  const feitos = E.semana.filter((x) => x.m > 0).length;
   const pctSem = Math.min(100, (E.diasSemana / E.metaDias) * 100);
   const maxSem = Math.max(10, ...E.semanas.map((x) => x.m));
   const totTipo = Object.values(E.tipos).reduce((a, x) => a + x, 0) || 1;
@@ -2172,13 +2172,11 @@ async function meditEstatisticas() {
   const humorTxt = (v) => (MEDIT_HUMOR.find((x) => x[0] === Math.round(v)) || [0, ''])[1];
   $app.innerHTML = `<a class="back" href="#/meditacao">${I.back} Meditação</a>
     <section class="medst-hero">
-      ${MEDIT_LOTUS}
-      <b class="medst-num">${E.seq}</b>
-      <p class="medst-lbl">${E.seq === 1 ? 'dia consecutivo' : 'dias consecutivos'}</p>
-      <div class="medst-dias">${E.semana.map((x, i) => `<span class="${x.hoje ? 'hj' : ''}${x.m ? ' on' : ''}">${DIAS_L[i]}</span>`).join('')}</div>
-      <div class="medst-barra"><i style="width:${Math.max(feitos ? 8 : 0, pctSem)}%"></i><span class="medst-estrela${E.metaOk ? ' on' : ''}">★</span></div>
+      <div class="medst-circ">${MEDIT_ENSO}<div><b class="medst-num">${E.seq}</b><span class="medst-lbl">${E.seq === 1 ? 'dia seguido' : 'dias seguidos'}</span></div></div>
+      <div class="medst-dias">${E.semana.map((x, i) => `<span class="${x.hoje ? 'hj' : ''}${x.m ? ' on' : ''}${x.futuro ? ' fut' : ''}"><i></i>${DIAS_L[i]}</span>`).join('')}</div>
+      <div class="medst-meta-l"><i style="width:${pctSem}%"></i></div>
       <p class="medst-frase">${frase}</p>
-      <p class="medst-meta">Meta: ${E.metaDias} ${E.metaDias === 1 ? 'dia' : 'dias'} por semana · <button type="button" class="medst-link" id="medst-meta">mudar</button></p>
+      <p class="medst-meta">${Math.min(E.diasSemana, E.metaDias)} de ${E.metaDias} dias da meta da semana · <button type="button" class="medst-link" id="medst-meta">mudar</button></p>
     </section>
     <div class="medst-grid">
       <div><b>${meditFmtMin(E.total)}</b><span>meditados no total</span></div>
