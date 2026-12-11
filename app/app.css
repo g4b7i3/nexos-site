@@ -2490,6 +2490,7 @@ html[data-tema="escuro"] .cp-lin{stroke:rgba(190,210,245,.35)}
 .mic-t{font:700 .8rem var(--f-m)}
 @keyframes pulsa{50%{box-shadow:0 0 0 6px rgba(229,72,77,.25)}}
 .b-audio audio{width:240px;max-width:100%;height:36px;margin-top:2px}
+.b-exp{display:flex;align-items:center;gap:6px;font-style:italic;opacity:.7}.b-exp svg{width:15px;height:15px;flex:none}
 
 /* ===== momentos: visual Nexos (azul, moderno) ===== */
 .mom-card,.mom-card.retro-cta,.prova-modo{position:relative;overflow:hidden;border:1px solid rgba(var(--p1r),.22);color:#fff;background:radial-gradient(120% 90% at 100% 0%,rgba(var(--p1r),.28),transparent 55%),linear-gradient(150deg,var(--h1) 0%,var(--h2) 60%,var(--h3) 100%);box-shadow:0 14px 34px -18px rgba(8,30,80,.7)}

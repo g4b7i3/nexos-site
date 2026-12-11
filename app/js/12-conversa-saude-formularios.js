@@ -141,7 +141,7 @@ async function viewConversa(alunoId, box, staff, sessaoId, comQuem) {
     ${staff && ref ? '<div id="sug-conv" style="margin-bottom:10px"></div>' : ''}
     <form class="composer" id="f-msg">
       <div id="ref-box"></div>
-      <div class="row" style="gap:8px;align-items:flex-end"><textarea class="textarea" name="texto" rows="1" maxlength="2000" placeholder="${staff ? 'Escreva para o aluno…' : resp ? `Escreva para ${esc(firstName(resp.nome))}…` : 'Escreva para o seu treinador…'}" required></textarea>${staff ? botaoAudioHTML() : ''}<button class="btn send" aria-label="Enviar">${I.arrow}</button></div>
+      <div class="row" style="gap:8px;align-items:flex-end"><textarea class="textarea" name="texto" rows="1" maxlength="2000" placeholder="${staff ? 'Escreva para o aluno…' : resp ? `Escreva para ${esc(firstName(resp.nome))}…` : 'Escreva para o seu treinador…'}" required></textarea>${botaoAudioHTML()}<button class="btn send" aria-label="Enviar">${I.arrow}</button></div>
     </form>`;
   const $chat = box.querySelector('#chat'),
     f = box.querySelector('#f-msg');
@@ -265,7 +265,7 @@ async function viewConversa(alunoId, box, staff, sessaoId, comQuem) {
               ult = d;
               const meu = ladoMeu(m);
               const autor = porId[m.autor_id];
-              const bolha = `<div class="bubble ${meu ? 'me' : ''}" data-msg="${m.id}" data-reac="msg:${m.id}">${autor && (!meu || m.autor_id !== S.user.id) && !(staff && m.autor_id === alunoId) ? `<span class="b-autor">${esc(firstName(autor.nome))}</span>` : ''}${m.nx_sessoes ? `<span class="b-ref">Sobre: ${esc(m.nx_sessoes.treino_titulo || 'treino')} · ${fmtData(m.nx_sessoes.iniciado_em)}</span>` : ''}${m.recado_txt ? `<span class="b-ref b-recado"><b>${staff ? 'Respondeu ao seu recado' : 'Você respondeu ao recado do seu treinador'}</b>“${esc(m.recado_txt.length > 160 ? m.recado_txt.slice(0, 159) + '…' : m.recado_txt)}”</span>` : ''}${m.audio_path ? `<div class="b-audio" data-audio="${esc(m.audio_path)}"><audio controls preload="none"></audio></div>` : `<p>${esc(m.texto)}</p>`}<span class="b-meta">${fmtHora(m.criado_em)}${meu && m.lida ? ' · lida' : ''}</span></div>`;
+              const bolha = `<div class="bubble ${meu ? 'me' : ''}" data-msg="${m.id}" data-reac="msg:${m.id}">${autor && (!meu || m.autor_id !== S.user.id) && !(staff && m.autor_id === alunoId) ? `<span class="b-autor">${esc(firstName(autor.nome))}</span>` : ''}${m.nx_sessoes ? `<span class="b-ref">Sobre: ${esc(m.nx_sessoes.treino_titulo || 'treino')} · ${fmtData(m.nx_sessoes.iniciado_em)}</span>` : ''}${m.recado_txt ? `<span class="b-ref b-recado"><b>${staff ? 'Respondeu ao seu recado' : 'Você respondeu ao recado do seu treinador'}</b>“${esc(m.recado_txt.length > 160 ? m.recado_txt.slice(0, 159) + '…' : m.recado_txt)}”</span>` : ''}${m.audio_path && m.audio_expirado ? `<p class="b-exp">${MIC_IC}Áudio expirado${m.audio_seg ? ` · ${Math.floor(m.audio_seg / 60)}:${String(m.audio_seg % 60).padStart(2, '0')}` : ''}</p>` : m.audio_path ? `<div class="b-audio" data-audio="${esc(m.audio_path)}"${!meu && !m.audio_ouvido_em ? ` data-ouvir="${m.id}"` : ''}><audio controls preload="none"></audio></div>` : `<p>${esc(m.texto)}</p>`}<span class="b-meta">${fmtHora(m.criado_em)}${meu && m.lida ? ' · lida' : ''}</span></div>`;
               return sep + (!meu && autor ? `<div class="b-linha">${fotoHTML(autor, 'sm')}${bolha}</div>` : bolha);
             })
             .join('')
@@ -287,7 +287,7 @@ async function viewConversa(alunoId, box, staff, sessaoId, comQuem) {
     }
   };
   const ta = f.texto;
-  if (staff) bindAudio(box, alunoId, () => carregar());
+  bindAudio(box, alunoId, () => carregar(), alvo);
   ta.oninput = () => {
     ta.style.height = 'auto';
     ta.style.height = Math.min(160, ta.scrollHeight) + 'px';
@@ -334,7 +334,7 @@ async function viewConversa(alunoId, box, staff, sessaoId, comQuem) {
       navigator.vibrate && navigator.vibrate(15);
     } catch {}
     openSheet(
-      `${reacBarraHTML('msg:' + m.id)}<div class="msg-prev">${m.audio_path ? 'Mensagem de áudio' : esc(m.texto.length > 160 ? m.texto.slice(0, 159) + '…' : m.texto)}</div>
+      `${reacBarraHTML('msg:' + m.id)}<div class="msg-prev">${m.audio_path ? (m.audio_expirado ? 'Áudio expirado' : 'Mensagem de áudio') : esc(m.texto.length > 160 ? m.texto.slice(0, 159) + '…' : m.texto)}</div>
       <div class="stack" style="margin-top:16px">
         <button class="list-item msg-ac" id="mc-copiar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><b>Copiar</b></button>
         ${

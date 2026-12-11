@@ -3145,13 +3145,15 @@ async function momentosHoje(box, perfil, provaProx) {
   };
 }
 
-/* ---------- áudio do treinador na conversa ---------- */
+/* ---------- áudio na conversa (treinador e aluno) ----------
+   o arquivo some 2 dias depois de ouvido, ou 7 dias depois de enviado (função nx-audios-limpeza, todo dia);
+   a mensagem fica na conversa como "Áudio expirado" */
 function botaoAudioHTML() {
   return `<button type="button" class="btn ghost send mic" id="mic" aria-label="Gravar áudio">${MIC_IC}</button>`;
 }
 const MIC_IC =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-function bindAudio(box, alunoId, depois) {
+function bindAudio(box, alunoId, depois, treinadorId) {
   const b = box.querySelector('#mic');
   if (!b) return;
   let rec = null,
@@ -3208,6 +3210,7 @@ function bindAudio(box, alunoId, depois) {
           texto: `Mensagem de voz (${seg < 60 ? seg + ' s' : Math.floor(seg / 60) + ' min ' + (seg % 60) + ' s'})`,
           audio_path: path,
           audio_seg: seg,
+          treinador_id: treinadorId || null,
         })
         .select('id')
         .single();
@@ -3239,5 +3242,19 @@ async function carregarAudios(root) {
   (data || []).forEach((u, i) => {
     const a = els[i] && els[i].querySelector('audio');
     if (a && u.signedUrl) a.src = u.signedUrl;
+    // quem recebe ouviu: conta os 2 dias até o áudio ser apagado
+    const id = els[i] && els[i].dataset.ouvir;
+    if (a && id)
+      a.addEventListener(
+        'play',
+        () => {
+          delete els[i].dataset.ouvir;
+          sb.rpc('nx_audio_ouvido', { m: id }).then(
+            () => {},
+            () => {},
+          );
+        },
+        { once: true },
+      );
   });
 }
