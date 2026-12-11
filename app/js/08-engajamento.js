@@ -3153,8 +3153,9 @@ function botaoAudioHTML() {
 }
 const MIC_IC =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-function bindAudio(box, alunoId, depois, treinadorId) {
-  const b = box.querySelector('#mic');
+/** opt (Conversa do treino): { btn, tabela: 'nx_treino_msgs', linha: { ref, titulo, ... }, aviso: 'treino_msg' } */
+function bindAudio(box, alunoId, depois, treinadorId, opt) {
+  const b = (opt && opt.btn) || box.querySelector('#mic');
   if (!b) return;
   let rec = null,
     partes = [],
@@ -3201,22 +3202,22 @@ function bindAudio(box, alunoId, depois, treinadorId) {
         console.error(error);
         return toast('Não foi possível enviar o áudio.', true);
       }
+      const base = {
+        org_id: S.org.id,
+        aluno_id: alunoId,
+        autor_id: S.user.id,
+        texto: `Mensagem de voz (${seg < 60 ? seg + ' s' : Math.floor(seg / 60) + ' min ' + (seg % 60) + ' s'})`,
+        audio_path: path,
+        audio_seg: seg,
+      };
       const { data: nm, error: e2 } = await sb
-        .from('nx_mensagens')
-        .insert({
-          org_id: S.org.id,
-          aluno_id: alunoId,
-          autor_id: S.user.id,
-          texto: `Mensagem de voz (${seg < 60 ? seg + ' s' : Math.floor(seg / 60) + ' min ' + (seg % 60) + ' s'})`,
-          audio_path: path,
-          audio_seg: seg,
-          treinador_id: treinadorId || null,
-        })
+        .from((opt && opt.tabela) || 'nx_mensagens')
+        .insert(opt && opt.linha ? { ...base, ...opt.linha } : { ...base, treinador_id: treinadorId || null })
         .select('id')
         .single();
       b.disabled = false;
       if (e2) return toast('Não foi possível enviar o áudio.', true);
-      notificar('mensagem', nm && nm.id);
+      notificar((opt && opt.aviso) || 'mensagem', nm && nm.id);
       depois && depois();
     };
     rec.start();
@@ -3228,6 +3229,13 @@ function bindAudio(box, alunoId, depois, treinadorId) {
     }, 500);
     toast('Gravando. Toque de novo para enviar.');
   };
+}
+/** conteúdo da bolha: áudio, "Áudio expirado" ou o texto */
+function audioBolhaHTML(m, meu, tipo) {
+  if (!m.audio_path) return `<p>${esc(m.texto)}</p>`;
+  if (m.audio_expirado)
+    return `<p class="b-exp">${MIC_IC}Áudio expirado${m.audio_seg ? ` · ${Math.floor(m.audio_seg / 60)}:${String(m.audio_seg % 60).padStart(2, '0')}` : ''}</p>`;
+  return `<div class="b-audio" data-audio="${esc(m.audio_path)}"${!meu && !m.audio_ouvido_em ? ` data-ouvir="${m.id}"${tipo ? ` data-ouvir-t="${tipo}"` : ''}` : ''}><audio controls preload="none"></audio></div>`;
 }
 async function carregarAudios(root) {
   const els = [...root.querySelectorAll('[data-audio]')];
@@ -3249,7 +3257,7 @@ async function carregarAudios(root) {
         'play',
         () => {
           delete els[i].dataset.ouvir;
-          sb.rpc('nx_audio_ouvido', { m: id }).then(
+          sb.rpc(els[i].dataset.ouvirT === 'treino' ? 'nx_tmsg_audio_ouvido' : 'nx_audio_ouvido', { m: id }).then(
             () => {},
             () => {},
           );

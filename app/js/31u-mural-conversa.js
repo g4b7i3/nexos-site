@@ -245,7 +245,7 @@ async function abrirConversaTreino(ref, alunoId, titulo) {
     `<p class="eyebrow">${CT_IC} Conversa do treino</p><div class="h2" style="margin-top:4px">${esc(titulo || 'Treino')}</div>
     <p class="tiny dim" style="margin-top:4px">${S.staff ? 'Só você, a equipe e o aluno veem.' : 'Tire dúvidas e conte como foi. Seu treinador recebe na hora.'}</p>
     <div class="chat ct-chat" id="ct-chat"><p class="small muted">Carregando…</p></div>
-    <form id="ct-f" class="ct-f"><textarea class="textarea" id="ct-t" rows="2" maxlength="2000" placeholder="${S.staff ? 'Responder ao aluno' : 'Escreva para o seu treinador'}"></textarea><button class="btn" type="submit">Enviar</button></form>`,
+    <form id="ct-f" class="ct-f"><textarea class="textarea" id="ct-t" rows="2" maxlength="2000" placeholder="${S.staff ? 'Responder ao aluno' : 'Escreva para o seu treinador'}"></textarea>${botaoAudioHTML()}<button class="btn" type="submit">Enviar</button></form>`,
     async (box) => {
       const chat = box.querySelector('#ct-chat');
       const [equipe, alunoNome] = await Promise.all([
@@ -280,11 +280,12 @@ async function abrirConversaTreino(ref, alunoId, titulo) {
           ? ms
               .map((m) => {
                 const meu = m.autor_id === S.user.id;
-                return `<div class="bubble ${meu ? 'me' : ''}" data-reac="tmsg:${m.id}">${meu ? '' : `<span class="b-autor">${esc(firstName(nomeDe(m.autor_id)))}</span>`}<p>${esc(m.texto)}</p><span class="b-meta">${fmtDia(m.criado_em)} · ${fmtHora(m.criado_em)}</span></div>`;
+                return `<div class="bubble ${meu ? 'me' : ''}" data-reac="tmsg:${m.id}">${meu ? '' : `<span class="b-autor">${esc(firstName(nomeDe(m.autor_id)))}</span>`}${audioBolhaHTML(m, meu, 'treino')}<span class="b-meta">${fmtDia(m.criado_em)} · ${fmtHora(m.criado_em)}</span></div>`;
               })
               .join('')
           : `<p class="small muted">${S.staff ? 'Nenhuma mensagem neste treino ainda.' : 'Nenhuma mensagem ainda. Ficou com dúvida ou quer contar como foi? Escreva aqui.'}</p>`;
         chat.scrollTop = chat.scrollHeight;
+        carregarAudios(chat).catch(() => {});
         // o que o outro lado escreveu passa a contar como lido
         if (ms.some((m) => m.autor_id !== S.user.id && !m.lida_em))
           sb.from('nx_treino_msgs')
@@ -301,6 +302,18 @@ async function abrirConversaTreino(ref, alunoId, titulo) {
             );
       };
       await carregar();
+      // áudio na Conversa do treino (aluno e treinador); some 2 dias depois de ouvido ou 7 depois de enviado
+      bindAudio(
+        box,
+        alunoId,
+        async () => {
+          await carregar();
+          document.querySelectorAll(`[data-ct="${ref}"]`).forEach((b) => b.removeAttribute('data-ct-ok'));
+          ctContar(document);
+        },
+        null,
+        { tabela: 'nx_treino_msgs', linha: { ref, titulo: titulo || null }, aviso: 'treino_msg' },
+      );
       box.querySelector('#ct-f').onsubmit = async (e) => {
         e.preventDefault();
         const ta = box.querySelector('#ct-t'),

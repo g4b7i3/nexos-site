@@ -61,7 +61,7 @@ function taPlayerHTML(a, url, equipe) {
         ? `<div class="ta-resp-area"><button type="button" class="ta-resp">${CT_IC}<span>Responder ao treinador</span></button>
       <form class="ta-resp-f" hidden><div class="ta-rapidas">${TA_RAPIDAS.map((t) => `<button type="button" class="chip">${esc(t)}</button>`).join('')}</div>
         <textarea class="textarea" rows="2" maxlength="2000" placeholder="Escreva a sua resposta"></textarea>
-        <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn ghost sm ta-resp-x">Cancelar</button><button type="submit" class="btn sm grow">Enviar resposta</button></div></form></div>`
+        <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn ghost sm ta-resp-x">Cancelar</button><button type="button" class="btn ghost sm mic ta-mic" aria-label="Responder em áudio">${MIC_IC}</button><button type="submit" class="btn sm grow">Enviar resposta</button></div></form></div>`
         : ''
     }
     <audio preload="metadata" ${url ? `src="${esc(url)}"` : ''}></audio>
@@ -218,6 +218,19 @@ function taBindResposta(card, a, box) {
         ta.focus();
       }),
   );
+  const enviado = () => {
+    f.outerHTML = `<p class="ta-resp-ok">${I.check}<span>Resposta enviada. Seu treinador recebe o aviso e responde na <b>Conversa do treino</b>.</span></p>`;
+    bt.remove();
+    document.querySelectorAll(`[data-ct="${a.ref}"]`).forEach((b) => b.removeAttribute('data-ct-ok'));
+    if (typeof ctContar === 'function') ctContar(document);
+  };
+  // responder em áudio: vai para a Conversa do treino como mensagem de voz
+  bindAudio(card, S.user.id, enviado, null, {
+    btn: f.querySelector('.ta-mic'),
+    tabela: 'nx_treino_msgs',
+    linha: { org_id: a.org_id || S.org.id, ref: a.ref, titulo: box.dataset.taT || a.titulo || null },
+    aviso: 'treino_msg',
+  });
   f.onsubmit = async (e) => {
     e.preventDefault();
     const texto = ta.value.trim();
@@ -242,10 +255,7 @@ function taBindResposta(card, a, box) {
       return toast('Não foi possível enviar. Verifique a internet.', true);
     }
     notificar('treino_msg', data && data.id);
-    f.outerHTML = `<p class="ta-resp-ok">${I.check}<span>Resposta enviada. Seu treinador recebe o aviso e responde na <b>Conversa do treino</b>.</span></p>`;
-    bt.remove();
-    document.querySelectorAll(`[data-ct="${a.ref}"]`).forEach((b) => b.removeAttribute('data-ct-ok'));
-    if (typeof ctContar === 'function') ctContar(document);
+    enviado();
   };
 }
 

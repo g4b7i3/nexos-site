@@ -4574,7 +4574,7 @@ body.rm-apres-on #dock,body.rm-apres-on .side,body.rm-apres-on .toast{display:no
 .ct-n{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--s3,var(--line));color:var(--ink);font-size:.72rem;display:inline-grid;place-items:center}
 .ct-btn.novo{border-color:var(--acc)}.ct-btn.novo .ct-n{background:var(--acc);color:var(--on-acc,#fff)}
 .ct-chat{max-height:46vh;overflow-y:auto;margin-top:12px;min-height:80px}
-.ct-f{display:flex;gap:8px;align-items:flex-end;margin-top:10px}.ct-f textarea{flex:1;min-height:44px;resize:none}
+.ct-f{display:flex;gap:8px;align-items:flex-end;margin-top:10px}.ct-f .btn.mic{height:48px;width:48px;border-radius:14px}.ct-f .btn.mic.gravando{width:auto}.ct-f textarea{flex:1;min-height:44px;resize:none}
 .eyebrow svg{width:14px;height:14px;vertical-align:-2px}
 .section-h .btn{white-space:nowrap;flex:none}
 /* avaliação do movimento */
@@ -4986,7 +4986,7 @@ html[data-tema="claro"] .ta-av i{border-color:#fff}
 .ta-resp-area{margin-top:10px}
 .ta-resp{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--ink);font-size:.85rem;font-weight:700;cursor:pointer}
 .ta-resp svg{width:16px;height:16px;color:var(--acc)}
-.ta-resp-f .textarea{width:100%;min-height:64px;resize:none;margin-top:8px}
+.ta-resp-f .textarea{width:100%;min-height:64px;resize:none;margin-top:8px}.ta-resp-f .btn.mic{align-self:stretch;height:auto;width:48px}.ta-resp-f .btn.mic.gravando{width:auto}
 .ta-rapidas{display:flex;flex-wrap:wrap;gap:6px}
 .ta-resp-ok{display:flex;align-items:flex-start;gap:6px;font-size:.82rem;color:var(--mute);margin-top:4px}
 .ta-resp-ok svg{flex:none;width:15px;height:15px;color:var(--ok);margin-top:2px}
