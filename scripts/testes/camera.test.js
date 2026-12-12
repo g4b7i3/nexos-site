@@ -1,0 +1,244 @@
+// Teste automático da Câmera do treino: roda antes de cada publicação (scripts/versao.sh) e bloqueia se algo sair errado.
+// Confere os ângulos, o padrão de cada exercício e a contagem/nota das repetições com bonecos montados à mão.
+const fs = require('fs');
+const path = require('path');
+const src = fs.readFileSync(path.join(__dirname, '../../app/js/31zz15-camera-treino.js'), 'utf8');
+const i = src.indexOf('/* camera:puro:inicio'),
+  j = src.indexOf('/* camera:puro:fim */');
+if (i < 0 || j < 0) throw new Error('Bloco camera:puro não encontrado');
+const { cmvAng, cmvMedir, cmvPadrao, cmvAnalisador, CMV_PADROES } = new Function(
+  src.slice(i, j) + ';return {cmvAng, cmvMedir, cmvPadrao, cmvAnalisador, CMV_PADROES};',
+)();
+const erros = [];
+const ok = (c, m) => c || erros.push(m);
+const perto = (a, b, t = 1) => a != null && Math.abs(a - b) <= t;
+const rad = (g) => (g * Math.PI) / 180;
+
+// ângulo simples
+ok(perto(cmvAng([0, 0], [0, 100], [100, 100]), 90), 'ângulo reto');
+ok(perto(cmvAng([0, 0], [0, 100], [0, 200]), 180), 'ângulo raso');
+
+/* boneco de lado, olhando para a direita: joelho (ângulo interno), tronco inclinado para a frente, cotovelo */
+function ladoBoneco({ joelho = 178, tronco = 5, cotovelo = 170, braco = 10, calc = 0 }) {
+  const L = 150,
+    T = 200;
+  const dobra = 180 - joelho;
+  const s = rad(dobra * 0.4),
+    t = rad(dobra * 0.6);
+  const torn = [300, 600];
+  const jo = [torn[0] + L * Math.sin(s), torn[1] - L * Math.cos(s)];
+  const qu = [jo[0] - L * Math.sin(t), jo[1] - L * Math.cos(t)];
+  const om = [qu[0] + T * Math.sin(rad(tronco)), qu[1] - T * Math.cos(rad(tronco))];
+  const co = [om[0] + 110 * Math.sin(rad(braco)), om[1] + 110 * Math.cos(rad(braco))];
+  const a2 = rad(braco + (180 - cotovelo));
+  const pu = [co[0] + 100 * Math.sin(a2), co[1] + 100 * Math.cos(a2)];
+  const ca = [torn[0] - 25, torn[1] + 10 - calc],
+    pe = [torn[0] + 45, torn[1] + 12];
+  const or = [om[0] + 10, om[1] - 45],
+    na = [om[0] + 35, om[1] - 50];
+  const lm = Array.from({ length: 33 }, () => [0, 0, 0.9]);
+  const pos = (iE, iD, p) => {
+    lm[iE] = [p[0], p[1], 0.95];
+    lm[iD] = [p[0] + 3, p[1], 0.6];
+  };
+  lm[0] = [na[0], na[1], 0.95];
+  pos(7, 8, or);
+  pos(11, 12, om);
+  pos(13, 14, co);
+  pos(15, 16, pu);
+  pos(23, 24, qu);
+  pos(25, 26, jo);
+  pos(27, 28, torn);
+  pos(29, 30, ca);
+  pos(31, 32, pe);
+  return lm;
+}
+/* boneco de frente: quadril cai de 0 a 1 (descida), joelhos podem fechar para dentro */
+function frenteBoneco({ desce = 0, dentro = 0 }) {
+  const lm = Array.from({ length: 33 }, () => [0, 0, 0.9]);
+  const qy = 300 + desce * 120;
+  const set = (i, x, y) => (lm[i] = [x, y, 0.95]);
+  set(0, 300, 60);
+  set(7, 330, 70);
+  set(8, 270, 70);
+  set(11, 360, qy - 200);
+  set(12, 240, qy - 200);
+  set(13, 380, qy - 100);
+  set(14, 220, qy - 100);
+  set(15, 385, qy - 10);
+  set(16, 215, qy - 10);
+  set(23, 340, qy);
+  set(24, 260, qy);
+  const jx = 50 - dentro * 30;
+  set(25, 300 + jx, 450);
+  set(26, 300 - jx, 450);
+  set(27, 350, 600);
+  set(28, 250, 600);
+  set(29, 345, 610);
+  set(30, 255, 610);
+  set(31, 360, 615);
+  set(32, 240, 615);
+  return lm;
+}
+
+// medidas de um quadro
+const fL = cmvMedir(ladoBoneco({ joelho: 90, tronco: 30 }), 0);
+ok(fL.vista === 'lado', 'boneco de lado reconhecido como lado: ' + fL.vista);
+ok(perto(fL.joelho, 90, 1.5), 'joelho 90 medido: ' + fL.joelho);
+ok(perto(fL.tronco, 30, 1.5), 'tronco 30 medido: ' + fL.tronco);
+const fF = cmvMedir(frenteBoneco({}), 0);
+ok(fF.vista === 'frente', 'boneco de frente reconhecido: ' + fF.vista);
+ok(fF.valgo > 0.95, 'joelhos alinhados de frente: ' + fF.valgo);
+ok(cmvMedir(frenteBoneco({ dentro: 1 }), 0).valgo < 0.9, 'joelhos para dentro de frente');
+
+// padrões dos exercícios
+const P = (nome, grupo, categoria) => cmvPadrao({ nome, grupo, categoria }).id;
+const casos = [
+  ['Agachamento livre com barra', 'Pernas', 'Força', 'agachamento'],
+  ['Agachamento goblet', 'Pernas', 'Força', 'agachamento'],
+  ['Agachamento búlgaro', 'Glúteos', '', 'unilateral'],
+  ['Avanço com halteres', 'Pernas', 'Força', 'unilateral'],
+  ['Stiff com barra', 'Posterior', 'Força', 'dobradica'],
+  ['Levantamento terra sumô', 'Posterior', 'Força', 'dobradica'],
+  ['Swing com kettlebell unilateral', 'Posterior', 'Força', 'dobradica'],
+  ['Elevação pélvica com barra', 'Glúteos', 'Força', 'ponte'],
+  ['Supino reto com barra', 'Peito', 'Força', 'empurrar'],
+  ['Flexão de braços', 'Peito', 'Força', 'empurrar'],
+  ['Desenvolvimento com halteres', 'Ombros', 'Força', 'desenvolvimento'],
+  ['Remada curvada com barra', 'Costas', 'Força', 'remada'],
+  ['Puxada frontal', 'Costas', 'Força', 'puxada'],
+  ['Rosca direta com barra', 'Bíceps', 'Força', 'cotovelo'],
+  ['Tríceps francês', 'Tríceps', 'Força', 'cotovelo'],
+  ['Elevação lateral com halteres', 'Ombros', 'Força', 'elevacao'],
+  ['Crucifixo reto com halteres', 'Peito', 'Força', 'abrir'],
+  ['Cadeira extensora', 'Pernas', 'Máquina', 'joelhoMaq'],
+  ['Leg press', 'Pernas', 'Máquina', 'joelhoMaq'],
+  ['Prancha frontal', 'Core', 'Força', 'prancha'],
+  ['Agachamento isométrico na parede (cadeirinha)', 'Pernas', 'Força', 'cadeirinha'],
+  ['Salto vertical', 'Pliometria', 'Pliometria', 'salto'],
+  ['Panturrilha em pé', 'Panturrilha', 'Força', 'panturrilha'],
+  ['Power clean', 'Posterior', 'Levantamento olímpico', 'olimpico'],
+  ['Alongamento de reto femoral - banco', 'Pernas', '', 'segurar'],
+  ['Abdominal supra', 'Core', 'Força', 'abdominal'],
+  ['Exercício novo qualquer', 'Funcional', 'Funcional', 'geral'],
+];
+casos.forEach(([n, g, c, esp]) => ok(P(n, g, c) === esp, `padrão de "${n}": ${P(n, g, c)} (esperado ${esp})`));
+// todo padrão tem regras ou é de segurar
+Object.entries(CMV_PADROES).forEach(([k, pd]) =>
+  ok(pd.segurar || pd.regras.length || k === 'geral', 'padrão sem regras: ' + k),
+);
+
+/* repetições: anima o boneco a 30 quadros por segundo */
+function rodar(id, sub, quadroDe, seg, fps = 30) {
+  const a = cmvAnalisador(id, sub);
+  const reps = [];
+  for (let k = 0; k <= seg * fps; k++) {
+    const t = k / fps;
+    const r = a.quadro(cmvMedir(quadroDe(t), t));
+    if (r.evento === 'rep') reps.push(r.rep);
+  }
+  return { a, reps };
+}
+// 1 s parado, depois 3 agachamentos de 2,4 s (desce 1,2 s, sobe 1,2 s), parado 0,6 s entre eles
+const ciclo = (t, ini = 1, per = 3, dur = 2.4) => {
+  if (t < ini) return 0;
+  const u = (t - ini) % per;
+  return u > dur ? 0 : Math.sin((Math.PI * u) / dur);
+};
+const bom = rodar(
+  'agachamento',
+  null,
+  (t) => ladoBoneco({ joelho: 178 - ciclo(t) * 98, tronco: 5 + ciclo(t) * 30 }),
+  10.2,
+);
+ok(bom.reps.length === 3, 'agachamento de lado: 3 repetições contadas: ' + bom.reps.length);
+ok(
+  bom.reps.every((r) => r.nota >= 85),
+  'agachamento bom com nota alta: ' + bom.reps.map((r) => r.nota),
+);
+const raso = rodar(
+  'agachamento',
+  null,
+  (t) => ladoBoneco({ joelho: 178 - ciclo(t) * 55, tronco: 5 + ciclo(t) * 20 }),
+  10.2,
+);
+ok(raso.reps.length === 3, 'agachamento raso: 3 repetições: ' + raso.reps.length);
+ok(
+  raso.reps.every((r) => r.checks.some((x) => x.k === 'prof' && !x.ok)),
+  'agachamento raso: aviso de profundidade',
+);
+const inclinado = rodar(
+  'agachamento',
+  null,
+  (t) => ladoBoneco({ joelho: 178 - ciclo(t) * 98, tronco: 5 + ciclo(t) * 60 }),
+  10.2,
+);
+ok(
+  inclinado.reps.every((r) => r.checks.some((x) => x.k === 'tronco' && !x.ok)),
+  'agachamento com tronco caído: aviso',
+);
+// de frente, com os joelhos fechando no fundo
+const valgo = rodar('agachamento', null, (t) => frenteBoneco({ desce: ciclo(t), dentro: ciclo(t) }), 10.2);
+ok(valgo.reps.length === 3, 'agachamento de frente: 3 repetições: ' + valgo.reps.length);
+ok(
+  valgo.reps.every((r) => r.aviso && /Joelhos para fora/.test(r.aviso)),
+  'agachamento de frente: aviso de joelho para dentro: ' + valgo.reps.map((r) => r.aviso),
+);
+const semValgo = rodar('agachamento', null, (t) => frenteBoneco({ desce: ciclo(t), dentro: 0 }), 10.2);
+ok(
+  semValgo.reps.every((r) => !r.checks.some((x) => x.k === 'valgo' && !x.ok)),
+  'agachamento de frente alinhado: sem aviso de joelho',
+);
+// parado não conta nada
+const parado = rodar('agachamento', null, () => ladoBoneco({}), 6);
+ok(parado.reps.length === 0, 'parado: nenhuma repetição');
+// rosca (sentido descoberto sozinho): 3 repetições, e balançar o tronco gera aviso
+const rosca = rodar('cotovelo', null, (t) => ladoBoneco({ cotovelo: 170 - ciclo(t) * 120 }), 10.2);
+ok(rosca.reps.length === 3, 'rosca: 3 repetições: ' + rosca.reps.length);
+ok(
+  rosca.reps.every((r) => r.nota >= 85),
+  'rosca limpa com nota alta: ' + rosca.reps.map((r) => r.nota),
+);
+const roscaEmbalo = rodar(
+  'cotovelo',
+  null,
+  (t) => ladoBoneco({ cotovelo: 170 - ciclo(t) * 120, tronco: 5 - ciclo(t) * 18 }),
+  10.2,
+);
+ok(
+  roscaEmbalo.reps.every((r) => r.checks.some((x) => x.k === 'balanco' && !x.ok)),
+  'rosca com embalo: aviso',
+);
+// modo geral acha sozinho a articulação que mexe
+const geral = rodar('geral', null, (t) => ladoBoneco({ cotovelo: 170 - ciclo(t) * 100 }), 10.2);
+ok(geral.reps.length >= 2, 'modo geral conta as repetições: ' + geral.reps.length);
+ok(/cotovelo/.test(geral.a.st.sinal || ''), 'modo geral escolheu o cotovelo: ' + geral.a.st.sinal);
+// prancha: quadril caído gera aviso e não conta como tempo bom
+const pranchaBoneco = (cai) => {
+  const lm = Array.from({ length: 33 }, () => [0, 0, 0.9]);
+  const set = (iE, iD, x, y) => ((lm[iE] = [x, y, 0.95]), (lm[iD] = [x + 2, y - 2, 0.6]));
+  lm[0] = [560, 330, 0.95];
+  set(7, 8, 540, 335);
+  set(11, 12, 500, 350);
+  set(13, 14, 500, 420);
+  set(15, 16, 540, 420);
+  set(23, 24, 320, 350 + cai);
+  set(25, 26, 220, 365);
+  set(27, 28, 120, 380);
+  set(29, 30, 105, 385);
+  set(31, 32, 115, 400);
+  return lm;
+};
+const pr = rodar('prancha', null, () => pranchaBoneco(0), 3);
+ok(pr.a.resumo().bom >= 2.5, 'prancha alinhada conta o tempo: ' + pr.a.resumo().bom);
+const prCai = rodar('prancha', null, () => pranchaBoneco(45), 3);
+ok(
+  prCai.a.resumo().bom < 0.5 && /Quadril caiu/.test(prCai.a.st.aviso || ''),
+  'prancha com quadril caído avisa: ' + prCai.a.st.aviso,
+);
+
+if (erros.length) {
+  console.error('Câmera do treino: ' + erros.length + ' erro(s)\n - ' + erros.join('\n - '));
+  process.exit(1);
+}
+console.log('camera.test.js: ok');

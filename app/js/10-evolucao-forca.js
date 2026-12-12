@@ -887,6 +887,7 @@ async function viewExecucao(treinoId, preview) {
             <div class="ex-actions">
               ${tSeg ? `<button class="btn sm" data-tempo="${tSeg}">${I.timer} Cronômetro ${tempoTxt(tSeg)}</button>` : ''}
               ${it.descanso_seg && !(emCombo && !fimCombo) ? `<button class="btn ghost sm" data-rest="${it.descanso_seg}">${I.timer} Descanso</button>` : ''}
+              ${preview ? '' : `<button type="button" class="btn ghost sm" data-cam="${it.id}">${CMV_IC} Câmera</button>`}
               ${ex.video_url ? (ehVideoArquivo(ex.video_url) ? `<button type="button" class="btn ghost sm" data-vid>${I.play} Vídeo</button>` : `<a class="btn ghost sm" href="${esc(ex.video_url)}" target="_blank" rel="noopener">${I.play} Vídeo</a>`) : ''}
             </div>
           </div>
@@ -959,6 +960,17 @@ async function viewExecucao(treinoId, preview) {
   };
   $app.onclick = (e) => {
     const card = e.target.closest('[data-item]');
+    // câmera ao vivo para conferir a técnica deste exercício (abre por cima, sem sair do treino)
+    const camB = e.target.closest('[data-cam]');
+    if (camB) {
+      const it = itens.find((x) => String(x.id) === camB.dataset.cam);
+      const ex = (it && it.nx_exercicios) || {};
+      cmvAbrir(
+        { id: it && it.exercicio_id, nome: ex.nome, grupo: ex.grupo, categoria: ex.categoria },
+        { treinoId: treinoId },
+      );
+      return;
+    }
     const vidB = e.target.closest('[data-vid]');
     if (vidB) {
       const card = vidB.closest('.ex');

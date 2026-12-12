@@ -910,6 +910,7 @@ function alunoMais() {
       ${it('#/historico/fotos', I.cam, 'Fotos de evolução', 'Antes e depois, avaliação postural')}
       ${fC ? it('#/historico/previsoes', I.hist, 'Testes e previsões', 'Tempos estimados e zonas de treino') : ''}
       ${it('#/movimento', MV_IC, 'Avaliação do movimento', fC ? 'Análise da corrida, agachamento, salto e tornozelo por vídeo' : 'Agachamento, salto e tornozelo por vídeo')}
+      ${it('#/camera', CMV_IC, 'Câmera do treino', 'Técnica ao vivo em qualquer exercício: esqueleto, repetições e correção na hora')}
       ${it('#/scan', SC_IC, 'Scan corporal', 'Quatro fotos, nota da postura e plano de exercícios')}
       ${it('#/salto', SL_IC, 'Salto vertical (CMJ)', 'Altura, potência e força das pernas por vídeo')}
     </div>

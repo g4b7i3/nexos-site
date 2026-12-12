@@ -1886,6 +1886,7 @@ function staffMais() {
       ${it('#/videos-envio', VE_IC, 'Enviar vídeos de exercícios', 'Vários vídeos de uma vez, com nome e grupo muscular, direto para a biblioteca')}
       ${it('#/avaliacoes-equipe', I.check, 'Avaliações dos alunos', 'Scan corporal, análise da corrida, movimento, física e postural de todos, com o que espera por você')}
       ${it('#/avaliacoes-equipe/scan', SC_IC, 'Scan corporal dos alunos', 'Postura e composição corporal pelas fotos, com os que esperam a sua análise')}
+      ${it('#/camera', CMV_IC, 'Câmera do treino', 'Técnica ao vivo em qualquer exercício e as séries que os alunos fizeram com a câmera')}
       ${it('#/salto', SL_IC, 'Salto vertical (CMJ)', 'Teste de salto por vídeo: altura, potência, força e RSI de cada aluno')}
       ${it('#/agenda', AG_IC, 'Agenda', 'Videochamadas, avaliações, treinos presenciais e outros compromissos')}
       ${it('#/nexos', MURAL_IC, 'Mural da Nexos', 'Recados para os alunos: avisos, treinões, camisa nova')}

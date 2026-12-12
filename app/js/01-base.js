@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261211165748';
+const NX_BUILD = 'v20261212050346';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -1284,6 +1284,7 @@ async function router() {
       if (a === 'perfis') return await viewPerfis(b);
       if (a === 'salto') return await viewSalto(b, c);
       if (a === 'mais') return staffMais();
+      if (a === 'camera') return await viewCameraTreino();
       if (a === 'espaco') return void location.replace(S.staff ? '/treinador/espaco/' : '/app/espaco/'); // Viagem pelo espaço (página fora do app)
       if (a === 'tv') return await viewTv(b);
       if (a === 'meditacao') return await viewMeditacao(b);
@@ -1386,6 +1387,7 @@ async function router() {
     if (a === 'passada') return await viewPassada(b);
     if (a === 'metronomo') return await viewMetronomo(b);
     if (a === 'movimento') return await viewMovimento(b);
+    if (a === 'camera') return await viewCameraTreino();
     if (a === 'salto') return await viewSalto(b, c);
     if (a === 'scan') return await viewScan(b);
     if (a === 'tenis') return await viewTenis();
