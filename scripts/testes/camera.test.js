@@ -121,6 +121,9 @@ const casos = [
   ['Alongamento de reto femoral - banco', 'Pernas', '', 'segurar'],
   ['Abdominal supra', 'Core', 'Força', 'abdominal'],
   ['Exercício novo qualquer', 'Funcional', 'Funcional', 'geral'],
+  ['Salto com afundo alternado', 'Pliometria', 'Pliometria', 'unilateral'],
+  ['Salto tesoura', 'Pliometria', 'Pliometria', 'unilateral'],
+  ['Rosca alternada com halteres', 'Bíceps', 'Força', 'cotovelo'],
 ];
 casos.forEach(([n, g, c, esp]) => ok(P(n, g, c) === esp, `padrão de "${n}": ${P(n, g, c)} (esperado ${esp})`));
 // todo padrão tem regras ou é de segurar
@@ -236,6 +239,34 @@ ok(
   prCai.a.resumo().bom < 0.5 && /Quadril caiu/.test(prCai.a.st.aviso || ''),
   'prancha com quadril caído avisa: ' + prCai.a.st.aviso,
 );
+
+// avanço alternado: cada descida conta uma, com a perna da frente (5 de cada = 10)
+function avancoBoneco({ desce = 0, frente = 'E' }) {
+  const lm = frenteBoneco({ desce });
+  const qy = 300 + desce * 120;
+  const jE = frente === 'E' ? qy + 40 + (1 - desce) * 110 : 450 + desce * 110;
+  const jD = frente === 'D' ? qy + 40 + (1 - desce) * 110 : 450 + desce * 110;
+  lm[25] = [350, jE, 0.95];
+  lm[26] = [250, jD, 0.95];
+  return lm;
+}
+const alt = cmvAnalisador('unilateral', 'alternado');
+let k2 = 0;
+for (let n = 0; n < 4; n++) {
+  const fr = n % 2 ? 'D' : 'E';
+  for (let q = 0; q <= 60; q++) {
+    const t = k2++ / 30;
+    alt.quadro(cmvMedir(avancoBoneco({ desce: Math.sin((Math.PI * q) / 60), frente: fr }), t));
+  }
+}
+const rsAlt = alt.resumo();
+ok(rsAlt.reps === 4, 'avanço alternado: 4 repetições: ' + rsAlt.reps);
+ok(
+  rsAlt.porLado && rsAlt.porLado.E === 2 && rsAlt.porLado.D === 2,
+  'avanço alternado: 2 de cada lado: ' + JSON.stringify(rsAlt.porLado),
+);
+const pa = cmvPadrao({ nome: 'Rosca alternada com halteres', grupo: 'Bíceps' });
+ok(pa.sub === 'alternado', 'rosca alternada marcada como alternado');
 
 if (erros.length) {
   console.error('Câmera do treino: ' + erros.length + ' erro(s)\n - ' + erros.join('\n - '));

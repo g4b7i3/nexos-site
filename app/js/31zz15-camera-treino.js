@@ -180,6 +180,12 @@ function cmvMedir(lm, t) {
   f.orelhaOmbro = cmvDist(or, o) / troncoLen;
   f.punhos = Math.abs(P(15)[0] - P(16)[0]) / (largOmbro || troncoLen * 0.6);
   f.braco = cmvAng(q, o, c); // braço em relação ao tronco
+  // perna da frente no avanço: de lado, o pé mais à frente; de frente, o joelho mais alto (o de trás desce até perto do chão)
+  f.pernaFrente =
+    vista === 'lado' ? ((P(27)[0] - P(28)[0]) * frente >= 0 ? 'E' : 'D') : P(25)[1] <= P(26)[1] ? 'E' : 'D';
+  f.cotoveloMin = Math.min(f.cotoveloE, f.cotoveloD);
+  f.cotoveloMax = Math.max(f.cotoveloE, f.cotoveloD);
+  f.abdMax = Math.max(f.abdE, f.abdD);
   // antebraço em relação à vertical (pega giros de ombro e movimentos de punho no modo geral)
   f.antebracoE = cmvGrau(Math.atan2(P(15)[0] - P(13)[0], P(15)[1] - P(13)[1]));
   f.antebracoD = cmvGrau(Math.atan2(P(16)[0] - P(14)[0], P(16)[1] - P(14)[1]));
@@ -289,6 +295,8 @@ const CMV_PADROES = {
     mostra: 'joelhoMin',
     dir: 1,
     amp: 7,
+    minRep: 0.45,
+    ladoRep: (f) => f.pernaFrente,
     pontos: [11, 12, 23, 24, 25, 26, 27, 28],
     rastro: 'quadril',
     regras: [
@@ -592,6 +600,8 @@ const CMV_PADROES = {
     vista: 'lado',
     dica: 'Celular de lado ou de frente, a uns 2 metros, braços inteiros na tela',
     sinal: 'cotovelo',
+    sinalAlt: 'cotoveloMax',
+    ladoRep: (f) => (f.cotoveloE >= f.cotoveloD ? 'E' : 'D'),
     dir: 1,
     amp: 40,
     pontos: [0, 11, 12, 13, 14, 15, 16, 23, 24],
@@ -788,6 +798,8 @@ const CMV_PADROES = {
     vista: 'lado',
     dica: 'Celular de lado, a uns 2 metros, braço e tronco na tela',
     sinal: 'cotovelo',
+    sinalAlt: 'cotoveloMin',
+    ladoRep: (f) => (f.cotoveloE <= f.cotoveloD ? 'E' : 'D'),
     dir: 0,
     amp: 40,
     pontos: [11, 13, 15, 23],
@@ -841,7 +853,7 @@ const CMV_PADROES = {
         (v) => v <= 20,
         'Os dois braços juntos',
         10,
-        { un: '°', vista: 'frente', semSub: 'unilateral' },
+        { un: '°', vista: 'frente', semSub: ['unilateral', 'alternado'] },
       ),
     ],
   },
@@ -850,6 +862,8 @@ const CMV_PADROES = {
     vista: 'frente',
     dica: 'Celular de frente, a uns 2 metros, braços inteiros na tela',
     sinal: 'abd',
+    sinalAlt: 'abdMax',
+    ladoRep: (f) => (f.abdE >= f.abdD ? 'E' : 'D'),
     dir: 1,
     amp: 40,
     pontos: [11, 12, 13, 14, 15, 16, 23, 24],
@@ -903,7 +917,7 @@ const CMV_PADROES = {
         (v) => v <= 15,
         'Suba os dois braços na mesma altura',
         15,
-        { un: '°', vista: 'frente', semSub: 'unilateral' },
+        { un: '°', vista: 'frente', semSub: ['unilateral', 'alternado'] },
       ),
     ],
   },
@@ -1388,13 +1402,18 @@ function cmvPadrao(ex) {
     )
   )
     return P('geral', rapido);
+  if (tem(/afundo|avanco|passada|lunge|bulgaro|tesoura/) && !tem(/passada lateral|rotacao|desenvolvimento|aceleracao/))
+    return P('unilateral', tem(/alternad|salto|saltad|tesoura|caminhando/) ? 'alternado' : null);
   if (tem(/encolhimento|shrug|elevacao escapular/) && !tem(/pernas/)) return P('encolhimento');
   if (tem(/clean|snatch|arranco|jerk|hang |tripla extensao/) && !tem(/thruster/)) return P('olimpico');
   if (
     tem(/triceps|rosca|biceps|curl|frances|testa|zottman|scott|extensao de cotovelo/) &&
     !tem(/supino|flexao de braco|flexao fechada|mergulho|paralelas/)
   )
-    return P('cotovelo', tem(/unilateral|alternad|concentrad|um halter|cruzada/) ? 'unilateral' : null);
+    return P(
+      'cotovelo',
+      tem(/alternad/) ? 'alternado' : tem(/unilateral|concentrad|um halter|cruzada/) ? 'unilateral' : null,
+    );
   if (tem(/salto|jump|pulo|saltit|burpee|polichinelo|skipping|drop|bound|box skip|saltada|impulsao/))
     return P('salto', tem(/unilateral|unipodal|alternad|uma perna/) ? 'uni' : 'duplo');
   if (
@@ -1448,7 +1467,10 @@ function cmvPadrao(ex) {
       /crucifixo inverso|crucifixo invertido|voador inverso|face pull|abertura com elastico|pull apart|elevacao lateral|elevacao frontal|elevacao posterior|iron cross|escaption/,
     )
   )
-    return P('elevacao', tem(/unilateral|alternad|um halter|uma mao|combinada/) ? 'unilateral' : null);
+    return P(
+      'elevacao',
+      tem(/alternad/) ? 'alternado' : tem(/unilateral|um halter|uma mao|combinada/) ? 'unilateral' : null,
+    );
   if (tem(/crucifixo|crossover|peck ?deck|voador|fly/)) return P('abrir');
   if (tem(/puxada|barra fixa|pull ?up|chin ?up|pulldown|pulldow|graviton|muscle.?up|subida na corda/))
     return P('puxada');
@@ -1458,7 +1480,10 @@ function cmvPadrao(ex) {
       /desenvolvimento|push press|militar|arnold|landmine|handstand|parada de mao|press$|^press |bradford|log lift|circus/,
     )
   )
-    return P('desenvolvimento', tem(/push press|jammer|explosiv|jerk/) ? 'explosivo' : null);
+    return P(
+      'desenvolvimento',
+      tem(/push press|jammer|explosiv|jerk/) ? 'explosivo' : tem(/alternad|gangorra/) ? 'alternado' : null,
+    );
   return P('geral', rapido);
 }
 
@@ -1474,7 +1499,7 @@ function cmvAnalisador(id, sub) {
     base: null,
     r: null,
     dir: pd.dir || 0,
-    sinal: pd.sinal === 'auto' ? null : pd.sinal,
+    sinal: pd.sinal === 'auto' ? null : (sub === 'alternado' && pd.sinalAlt) || pd.sinal,
     fr: [],
     janela: [],
     s: null,
@@ -1489,7 +1514,9 @@ function cmvAnalisador(id, sub) {
   };
   // regra que precisa de um ângulo de câmera só vale quando a pessoa está nesse ângulo
   const regraValida = (rg, vista) =>
-    (!rg.vista || rg.vista === vista) && (!rg.soSub || rg.soSub === sub) && (!rg.semSub || rg.semSub !== sub);
+    (!rg.vista || rg.vista === vista) &&
+    (!rg.soSub || rg.soSub === sub) &&
+    (!rg.semSub || ![].concat(rg.semSub).includes(sub));
   const avTxt = (rg, c, v) => (typeof rg.aviso === 'function' ? rg.aviso(c, v) : rg.aviso);
   function valorSinal(f) {
     if (st.sinal === 'tornSobe') return f.tornSobe;
@@ -1574,6 +1601,7 @@ function cmvAnalisador(id, sub) {
       dur: c.tFim - c.t0,
       amp: Math.abs(ex),
       vista: vistaRep,
+      lado: pd.ladoRep && (pd.sinalAlt ? sub === 'alternado' : true) ? pd.ladoRep(pico) : null,
     };
     st.reps.push(rep);
     st.aviso = rep.aviso;
@@ -1673,7 +1701,8 @@ function cmvAnalisador(id, sub) {
     const e = st.dir * (st.s - st.r0);
     const pico = Math.max(...st.fr.map((x) => st.dir * (x._s - st.r0)));
     const dur = f.t - st.fr[0].t;
-    if (e < pd.amp * 0.2 && dur > 0.25) {
+    // volta perto de onde começou (no alternado, a menos de 1/4 do fundo: quem troca de perna emenda uma na outra)
+    if (e < (sub === 'alternado' ? Math.max(pd.amp * 0.2, pico * 0.25) : pd.amp * 0.2) && dur > (pd.minRep || 0.3)) {
       st.fase = 'repouso';
       st.r = st.r0 * 0.5 + st.s * 0.5;
       if (pico >= pd.amp) return { evento: 'rep', rep: avaliar() };
@@ -1709,6 +1738,9 @@ function cmvAnalisador(id, sub) {
       segundos: Math.round(st.total * 10) / 10,
       bom: Math.round(st.bom * 10) / 10,
       vista: vista ? vista[0] : null,
+      porLado: st.reps.some((r) => r.lado)
+        ? { E: st.reps.filter((r) => r.lado === 'E').length, D: st.reps.filter((r) => r.lado === 'D').length }
+        : null,
     };
   }
   return { st, quadro, resumo };
@@ -1842,7 +1874,7 @@ async function cmvAbrir(ex, opc = {}) {
       <div class="cmv-tit"><b>${esc(ex.nome || pd.nome)}</b><small>${esc(pd.nome)} · melhor ${CMV_VISTA_TXT[pd.vista] || 'de frente ou de lado'}</small></div>
       <button type="button" class="cmv-b" data-voz aria-label="Voz">${CMV_VOZ_IC}</button><button type="button" class="cmv-b" data-troca aria-label="Trocar câmera">${CMV_TROCA_IC}</button></div>
     <div class="cmv-hud"><div class="cmv-ang"><b data-ang>–</b><small data-angl>${pd.segurar ? 'segundos' : CMV_SINAL_TXT[pd.mostra || pd.sinal] || 'Movimento'}</small></div>
-      <div class="cmv-cont"><b data-n>0</b><small>${pd.segurar ? 'na posição' : 'repetições'}</small></div></div>
+      <div class="cmv-cont"><b data-n>0</b><small data-nl>${pd.segurar ? 'na posição' : 'repetições'}</small></div></div>
     <div class="cmv-reps" data-reps></div>
     <div class="cmv-dica" data-dica hidden></div>
     <div class="cmv-aviso" data-aviso hidden></div>
@@ -2174,6 +2206,10 @@ async function cmvAbrir(ex, opc = {}) {
           if (r.evento === 'rep') {
             ultRep = r.rep;
             $('[data-n]').textContent = ana.st.reps.length;
+            if (r.rep.lado) {
+              const pl = ana.resumo().porLado;
+              $('[data-nl]').textContent = pl.E === pl.D ? `${pl.E} de cada lado` : `esq. ${pl.E} · dir. ${pl.D}`;
+            }
             pintaRep(r.rep);
             mostraAviso(r.rep.aviso || `Boa! Nota ${r.rep.nota}`, !r.rep.aviso);
             falar(r.rep.aviso || String(r.rep.n));
@@ -2244,7 +2280,7 @@ async function cmvAbrir(ex, opc = {}) {
     fim.innerHTML = `<div class="cmv-res-c">
       <p class="cmv-res-k">${esc(ex.nome || pd.nome)}</p>
       <div class="cmv-res-n" style="--c:${cmvCorNota(nota)}"><b>${nota ?? '–'}</b><small>${pd.segurar ? '% do tempo na posição certa' : 'nota média da técnica'}</small></div>
-      <div class="cmv-res-l">${pd.segurar ? `<span><b>${Math.floor(rs.segundos)} s</b> no total</span><span><b>${Math.floor(rs.bom)} s</b> na posição certa</span>` : `<span><b>${rs.reps}</b> repetiç${rs.reps === 1 ? 'ão' : 'ões'}</span>${rs.reps ? `<span><b>${Math.max(...rs.notas)}</b> melhor</span><span><b>${Math.min(...rs.notas)}</b> pior</span>` : ''}`}</div>
+      <div class="cmv-res-l">${pd.segurar ? `<span><b>${Math.floor(rs.segundos)} s</b> no total</span><span><b>${Math.floor(rs.bom)} s</b> na posição certa</span>` : `<span><b>${rs.reps}</b> repetiç${rs.reps === 1 ? 'ão' : 'ões'}</span>${rs.porLado ? `<span><b>${rs.porLado.E}</b> esq. · <b>${rs.porLado.D}</b> dir.</span>` : ''}${rs.reps ? `<span><b>${Math.max(...rs.notas)}</b> melhor</span><span><b>${Math.min(...rs.notas)}</b> pior</span>` : ''}`}</div>
       ${rs.notas.length ? `<div class="cmv-res-reps">${rs.notas.map((n, i) => `<span style="--c:${cmvCorNota(n)}"><small>${i + 1}</small><b>${n}</b></span>`).join('')}</div>` : ''}
       ${
         rs.avisos.length
