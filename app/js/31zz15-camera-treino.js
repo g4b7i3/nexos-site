@@ -1777,6 +1777,18 @@ async function cmvMotor(prog) {
   return _cmvMotor;
 }
 
+// deixa a análise pronta antes de abrir a câmera (só quando o modelo já está guardado no celular, para não gastar dados)
+async function cmvAquecer(baixar) {
+  try {
+    if (!baixar) {
+      const c = await caches.open('nx-modelos-v1');
+      if (!(await c.match(CMV_MODELO_URL))) return;
+    }
+    const conex = navigator.connection;
+    if (conex && conex.saveData) return;
+    await cmvMotor();
+  } catch {}
+}
 const cmvFmt = (v, un) => {
   if (v == null || !isFinite(v)) return '–';
   if (un === 's') return v.toFixed(1).replace('.', ',') + ' s';
@@ -1832,6 +1844,7 @@ async function cmvAbrir(ex, opc = {}) {
     <div class="cmv-hud"><div class="cmv-ang"><b data-ang>–</b><small data-angl>${pd.segurar ? 'segundos' : CMV_SINAL_TXT[pd.mostra || pd.sinal] || 'Movimento'}</small></div>
       <div class="cmv-cont"><b data-n>0</b><small>${pd.segurar ? 'na posição' : 'repetições'}</small></div></div>
     <div class="cmv-reps" data-reps></div>
+    <div class="cmv-dica" data-dica hidden></div>
     <div class="cmv-aviso" data-aviso hidden></div>
     <div class="cmv-prep" data-prep><div class="cmv-prep-c"><span class="cmv-prep-ic">${CMV_IC}</span><b data-prept>Preparando a câmera</b><p data-prepd>${esc(pd.dica)}.</p><div class="cmv-barra"><i data-prog></i></div></div></div>
     <div class="cmv-pe"><button type="button" class="cmv-lista" data-lista aria-expanded="false"><span data-vista>–</span>${I.chev}</button><button type="button" class="btn cmv-fim" data-fim>Terminar série</button></div>
@@ -1886,7 +1899,7 @@ async function cmvAbrir(ex, opc = {}) {
   async function ligar() {
     if (stream) stream.getTracks().forEach((t) => t.stop());
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: face, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+      video: { facingMode: face, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
       audio: false,
     });
     v.srcObject = stream;
@@ -1933,10 +1946,17 @@ async function cmvAbrir(ex, opc = {}) {
   el.querySelector('[data-fim]').onclick = () => terminar();
   try {
     prep('Ligando a câmera', pd.dica + '.');
+    let baixando = false;
+    const pMotor = cmvMotor((x) => {
+      if (!baixando) {
+        baixando = true;
+        prep('Carregando a análise', 'Na primeira vez baixa uns 6 MB. Depois fica guardado no celular.');
+      }
+      $('[data-prog]').style.width = Math.round(x * 100) + '%';
+    });
     await ligar();
     if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen').catch(() => null);
-    prep('Carregando a análise', 'Na primeira vez baixa uns 6 MB. Depois fica guardado no celular.');
-    motor = await cmvMotor((x) => ($('[data-prog]').style.width = Math.round(x * 100) + '%'));
+    motor = await pMotor;
   } catch (e) {
     const neg = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
     prep(
@@ -1949,8 +1969,9 @@ async function cmvAbrir(ex, opc = {}) {
     return;
   }
   if (!vivo) return;
-  prep('Mostre o corpo inteiro', pd.dica + '. Comece quando o esqueleto aparecer.');
+  prep(null);
   $('.cmv-barra').hidden = true;
+  mostraDica(pd.dica);
 
   // encaixa o vídeo na tela (como object-fit: cover) e converte os pontos para a tela
   const caixa = () => {
@@ -2090,6 +2111,11 @@ async function cmvAbrir(ex, opc = {}) {
         : `<p class="cmv-checks-t">${pd.regras.length ? 'As conferências aparecem depois da primeira repetição' : 'Neste exercício o app mostra o tempo e o corpo na tela'}</p>`;
   }
   pintaChecks(null);
+  function mostraDica(t) {
+    const d = $('[data-dica]');
+    d.hidden = !t;
+    if (t) d.textContent = t;
+  }
   let avisoTimer = null;
   function mostraAviso(t, bom, fixo) {
     const a = $('[data-aviso]');
@@ -2115,8 +2141,7 @@ async function cmvAbrir(ex, opc = {}) {
       if (pts) {
         const lm = pts.map((p) => [p.x * b.vw, p.y * b.vh, p.visibility ?? 1]);
         // suaviza o tremido sem atrasar o movimento
-        if (lmS)
-          lm.forEach((p, i) => ((p[0] = lmS[i][0] * 0.45 + p[0] * 0.55), (p[1] = lmS[i][1] * 0.45 + p[1] * 0.55)));
+        if (lmS) lm.forEach((p, i) => ((p[0] = lmS[i][0] * 0.2 + p[0] * 0.8), (p[1] = lmS[i][1] * 0.2 + p[1] * 0.8)));
         lmS = lm;
         // de lado o braço e a perna de trás ficam escondidos: basta um dos dois lados de cada ponto aparecer
         const visto = (i) =>
@@ -2127,7 +2152,7 @@ async function cmvAbrir(ex, opc = {}) {
           semCorpo = 0;
           if (!corpoVisto) {
             corpoVisto = true;
-            prep(null);
+            mostraDica(null);
             falar(pd.segurar ? 'Pode começar. Segure a posição.' : 'Pode começar');
           }
           if (tIni == null) tIni = agora;
@@ -2331,4 +2356,6 @@ async function viewCameraTreino() {
         : `<p class="muted small">${S.staff ? 'Quando um aluno usar a câmera no treino, a série aparece aqui com a nota e o que ajustar.' : 'Nenhuma série ainda. Escolha um exercício abaixo ou use o botão Câmera dentro do treino.'}</p>`;
   }
   cmvSeries();
+  // quem abre esta tela vai usar a câmera: já prepara a análise
+  setTimeout(() => cmvAquecer(true), 400);
 }

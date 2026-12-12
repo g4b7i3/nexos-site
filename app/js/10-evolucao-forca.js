@@ -958,6 +958,8 @@ async function viewExecucao(treinoId, preview) {
     store.set(key, st);
     pintaAjuste(inp.dataset.carga);
   };
+  // se a análise da câmera já está guardada no celular, deixa pronta para o botão Câmera abrir na hora
+  if (!preview) setTimeout(() => typeof cmvAquecer === 'function' && cmvAquecer(false), 2500);
   $app.onclick = (e) => {
     const card = e.target.closest('[data-item]');
     // câmera ao vivo para conferir a técnica deste exercício (abre por cima, sem sair do treino)

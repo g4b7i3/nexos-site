@@ -6447,6 +6447,8 @@ html.cmv-on,html.cmv-on body{overflow:hidden}
 .cmv-rep b{display:block;font-weight:800;font-size:1rem;color:var(--c);margin-top:2px}
 .cmv-rep.nova{animation:cmvPop .35s ease-out}
 @keyframes cmvPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.12)}100%{transform:none}}
+.cmv-dica{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 150px);padding:10px 14px;border-radius:14px;background:rgba(10,16,32,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-weight:700;font-size:.9rem;line-height:1.3;text-align:center}
+.cmv-dica[hidden]{display:none}
 .cmv-aviso{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);padding:12px 16px;border-radius:16px;background:rgba(229,72,77,.92);font-weight:800;font-size:1.08rem;line-height:1.25;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .cmv-aviso.bom{background:rgba(47,191,113,.92)}
 .cmv-pe{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:center;padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 14px);background:linear-gradient(transparent,rgba(0,0,0,.65))}
