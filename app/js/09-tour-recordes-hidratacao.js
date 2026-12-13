@@ -523,34 +523,28 @@ function rpcFechado(r) {
     return false;
   }
 }
-// a imagem do story (1080 × 1920): fundo escuro liso, tempo grande, anterior contra hoje
+// a imagem do story: sem fundo (PNG transparente, para colar por cima da foto), tempo grande, anterior contra hoje
 async function rpcImagem(r) {
   const W = 1080,
-    H = 1920,
-    M = 96,
-    X = M + 34,
-    T = 210,
-    B = H - 210;
+    X = 60,
+    L = W - 2 * X;
   const cv = document.createElement('canvas');
   cv.width = W;
-  cv.height = H;
+  cv.height = 1400;
   const g = cv.getContext('2d');
   const rp = r.tipo === 'rp',
-    AC = rp ? '#f5c451' : '#6f9bff',
+    AC = rp ? '#f5c451' : '#7ea6ff',
     MONO = '"JetBrains Mono", ui-monospace, monospace';
   await Promise.all(
-    ['800 100px Unbounded', '600 100px Unbounded', `500 40px ${MONO}`, `700 40px ${MONO}`, '600 40px Manrope'].map(
-      (f) => document.fonts.load(f).catch(() => {}),
+    ['800 100px Unbounded', '600 100px Unbounded', `500 40px ${MONO}`, `700 40px ${MONO}`].map((f) =>
+      document.fonts.load(f).catch(() => {}),
     ),
   );
-  g.fillStyle = '#05070d';
-  g.fillRect(0, 0, W, H);
-  const gl = g.createRadialGradient(W * 0.3, 900, 20, W * 0.3, 900, 620);
-  gl.addColorStop(0, rp ? 'rgba(245,196,81,.13)' : 'rgba(111,155,255,.15)');
-  gl.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = gl;
-  g.fillRect(0, 0, W, H);
-  let wH = 40;
+  // sombra leve para ler em cima de qualquer foto
+  g.shadowColor = 'rgba(0,0,0,.45)';
+  g.shadowBlur = 16;
+  let y = 40,
+    wH = 40;
   try {
     const wm = await new Promise((ok, no) => {
       const im = new Image();
@@ -559,10 +553,10 @@ async function rpcImagem(r) {
       im.src = 'icons/wordmark.svg';
     });
     wH = (wm.height / wm.width) * 230 || 40;
-    g.drawImage(wm, X, T + 40, 230, wH);
+    g.drawImage(wm, X, y, 230, wH);
   } catch {}
   const quando = new Date(r.data || Date.now());
-  g.fillStyle = 'rgba(255,255,255,.55)';
+  g.fillStyle = 'rgba(255,255,255,.8)';
   g.font = `500 28px ${MONO}`;
   g.textAlign = 'right';
   g.fillText(
@@ -570,57 +564,60 @@ async function rpcImagem(r) {
       '.' +
       quando.getFullYear(),
     W - X,
-    T + 36 + wH,
+    y + wH - 4,
   );
   g.textAlign = 'left';
   // rótulo
+  y += wH + 120;
   g.fillStyle = AC;
-  g.fillRect(X, 622, 16, 16);
+  g.fillRect(X, y - 16, 16, 16);
   g.font = `700 32px ${MONO}`;
   let px = X + 34;
   for (const ch of rp ? 'NOVO RECORDE PESSOAL' : 'MELHOR TEMPO DO ANO') {
-    g.fillText(ch, px, 638);
+    g.fillText(ch, px, y);
     px += g.measureText(ch).width + 4;
   }
   // distância e tempo
-  g.fillStyle = 'rgba(255,255,255,.92)';
+  y += 122;
+  g.fillStyle = '#fff';
   g.font = '600 76px Unbounded';
-  g.fillText(r.nome.toUpperCase(), X - 4, 760);
+  g.fillText(r.nome.toUpperCase(), X - 4, y);
   const tempo = rpcRelogio(r.t);
   let fs = 300;
   g.font = `800 ${fs}px Unbounded`;
-  while (g.measureText(tempo).width > W - 2 * X && fs > 140) g.font = `800 ${(fs -= 10)}px Unbounded`;
-  g.fillStyle = '#fff';
-  g.fillText(tempo, X - 10, 760 + fs * 0.92);
-  let y = 760 + fs * 0.92 + 90;
+  while (g.measureText(tempo).width > L && fs > 140) g.font = `800 ${(fs -= 10)}px Unbounded`;
+  g.fillText(tempo, X - 10, y + fs * 0.92);
+  y += fs * 0.92 + 90;
   // barras: anterior contra hoje
-  const L = W - 2 * X,
-    barra = (yy, frac, cor, rot, val) => {
-      g.fillStyle = 'rgba(255,255,255,.08)';
-      g.fillRect(X, yy, L, 6);
-      g.fillStyle = cor;
-      g.fillRect(X, yy, L * frac, 6);
-      g.font = `500 26px ${MONO}`;
-      g.fillStyle = 'rgba(255,255,255,.5)';
-      g.fillText(rot, X, yy - 18);
-      g.textAlign = 'right';
-      g.fillStyle = cor === AC ? '#fff' : 'rgba(255,255,255,.7)';
-      g.fillText(val, X + L, yy - 18);
-      g.textAlign = 'left';
-    };
-  barra(y, 1, 'rgba(255,255,255,.35)', rp ? 'ANTERIOR' : 'MELHOR DO ANO ANTES', rpcRelogio(r.antes));
+  const barra = (yy, frac, cor, rot, val) => {
+    g.fillStyle = 'rgba(255,255,255,.28)';
+    g.fillRect(X, yy, L, 6);
+    g.fillStyle = cor;
+    g.fillRect(X, yy, L * frac, 6);
+    g.font = `500 26px ${MONO}`;
+    g.fillStyle = 'rgba(255,255,255,.8)';
+    g.fillText(rot, X, yy - 18);
+    g.textAlign = 'right';
+    g.fillStyle = '#fff';
+    g.fillText(val, X + L, yy - 18);
+    g.textAlign = 'left';
+  };
+  barra(y, 1, 'rgba(255,255,255,.7)', rp ? 'ANTERIOR' : 'MELHOR DO ANO ANTES', rpcRelogio(r.antes));
   barra(y + 96, r.t / r.antes, AC, 'HOJE', tempo);
   y += 206;
   // linhas de dados
-  g.strokeStyle = 'rgba(255,255,255,.14)';
+  g.strokeStyle = 'rgba(255,255,255,.4)';
   g.lineWidth = 2;
-  const linha = (rot, val, cor) => {
+  const regua = () => {
     g.beginPath();
     g.moveTo(X, y);
     g.lineTo(W - X, y);
     g.stroke();
+  };
+  const linha = (rot, val, cor) => {
+    regua();
     g.font = `500 30px ${MONO}`;
-    g.fillStyle = 'rgba(255,255,255,.5)';
+    g.fillStyle = 'rgba(255,255,255,.8)';
     g.fillText(rot, X, y + 62);
     g.font = `700 34px ${MONO}`;
     g.fillStyle = cor || '#fff';
@@ -629,26 +626,15 @@ async function rpcImagem(r) {
     g.textAlign = 'left';
     y += 96;
   };
-  linha('DIFERENÇA', '−' + rpcRelogio(r.antes - r.t), '#4ee08f');
+  linha('DIFERENÇA', '−' + rpcRelogio(r.antes - r.t), '#5cf09c');
   linha('RITMO', fmtPace(r.t / (+r.k / 1000)).replace('/km', ' /KM'));
-  g.beginPath();
-  g.moveTo(X, y);
-  g.lineTo(W - X, y);
-  g.stroke();
-  // rodapé: primeiro e último nome
-  const nm = String(r.pessoa || '')
-    .trim()
-    .split(/\s+/);
-  const quem = nm.length > 1 ? nm[0] + ' ' + nm[nm.length - 1] : nm[0] || '';
-  g.fillStyle = '#fff';
-  let fn = 40;
-  g.font = `600 ${fn}px Manrope`;
-  while (g.measureText(quem).width > L && fn > 26) g.font = `600 ${(fn -= 2)}px Manrope`;
-  g.fillText(quem, X, B - 92);
-  g.fillStyle = 'rgba(255,255,255,.5)';
-  g.font = `500 26px ${MONO}`;
-  g.fillText('NEXOSPERFORMANCEESAUDE.COM.BR', X, B - 44);
-  return cv;
+  regua();
+  // corta a sobra de baixo
+  const out = document.createElement('canvas');
+  out.width = W;
+  out.height = Math.ceil(y + 40);
+  out.getContext('2d').drawImage(cv, 0, 0);
+  return out;
 }
 // o card no Hoje: prévia da imagem, compartilhar, baixar, copiar e o X para fechar
 function rpcMostrar(box, lista) {
@@ -656,7 +642,6 @@ function rpcMostrar(box, lista) {
   const vis = lista.filter((r) => !rpcFechado(r));
   if (!vis.length) return (box.innerHTML = '');
   const r = vis[0];
-  r.pessoa = S.me && S.me.nome;
   const rp = r.tipo === 'rp',
     arq = `nexos-${rp ? 'recorde' : 'melhor-do-ano'}-${r.nome.toLowerCase().replace(/\s+/g, '-')}.png`;
   box.innerHTML = `<div class="rpc ${rp ? '' : 'rpc-ano'}">
@@ -677,9 +662,9 @@ function rpcMostrar(box, lista) {
   const pronto = rpcImagem(r).then((cv) => {
     const p = box.querySelector('.rpc-prev canvas');
     if (p) {
-      p.width = 270;
-      p.height = 480;
-      p.getContext('2d').drawImage(cv, 0, 0, 270, 480);
+      p.width = 360;
+      p.height = Math.round((360 * cv.height) / cv.width);
+      p.getContext('2d').drawImage(cv, 0, 0, p.width, p.height);
     }
     return cv;
   });
