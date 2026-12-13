@@ -2301,6 +2301,7 @@ html[data-tema="escuro"] .cp-lin{stroke:rgba(190,210,245,.35)}
 .rpc-x{position:absolute;top:8px;right:8px;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.08);color:#fff;border:0;z-index:1}
 .rpc-x svg{width:14px;height:14px}
 .rpc-prev{position:relative;flex:none;width:96px;padding:6px;border-radius:10px;border:1px dashed rgba(255,255,255,.18);background:repeating-conic-gradient(rgba(255,255,255,.06) 0 25%,transparent 0 50%) 0 0/12px 12px}
+.rpc-prev.claro{background-color:#e9edf3}
 .rpc-prev canvas{width:100%;height:auto;display:block}
 .rpc-txt{position:relative;min-width:0;flex:1}
 .rpc-ey{display:flex;align-items:center;gap:7px;font:700 .66rem/1 var(--f-m);letter-spacing:.14em;text-transform:uppercase;color:var(--ac);padding-right:30px}
@@ -2310,6 +2311,9 @@ html[data-tema="escuro"] .cp-lin{stroke:rgba(190,210,245,.35)}
 .rpc-bts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.rpc-bts [data-a="share"]{grid-column:1/-1}
 .rpc .rpc-bts .btn.sm{padding:7px 9px;font-size:.74rem}
 .rpc .rpc-bts .btn.ghost{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.14)}
+.rpc-cores{display:flex;align-items:center;gap:8px;margin-top:10px}.rpc-cores span{font-size:.72rem;color:rgba(255,255,255,.6);margin-right:2px}
+.rpc-cores button{width:24px;height:24px;border-radius:50%;background:var(--c);border:2px solid rgba(255,255,255,.25);padding:0;cursor:pointer}
+.rpc-cores button.on{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
 .rpc-mais{margin-top:8px;font-size:.72rem;color:rgba(255,255,255,.5)}
 /* barra do aluno: no celular 4 + Mais; no computador o menu lateral mostra tudo */
 .dock a.so-desk{display:none}

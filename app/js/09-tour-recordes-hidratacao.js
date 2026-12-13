@@ -524,7 +524,28 @@ function rpcFechado(r) {
   }
 }
 // a imagem do story: sem fundo (PNG transparente, para colar por cima da foto), tempo grande, anterior contra hoje
-async function rpcImagem(r) {
+// cores da fonte do card (a escolha fica guardada no celular)
+const RPC_CORES = [
+  ['branco', '#ffffff'],
+  ['preto', '#0b0d12'],
+  ['azul', '#2f6bff'],
+  ['dourado', '#f5c451'],
+];
+function rpcCorSalva() {
+  try {
+    const c = localStorage.getItem('nx-rpc-cor');
+    return RPC_CORES.some(([k]) => k === c) ? c : 'branco';
+  } catch {
+    return 'branco';
+  }
+}
+async function rpcImagem(r, corNome = 'branco') {
+  const cor = (RPC_CORES.find(([k]) => k === corNome) || RPC_CORES[0])[1],
+    escuro = corNome === 'preto',
+    tom = (a) => {
+      const n = parseInt(cor.slice(1), 16);
+      return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+    };
   const W = 1080,
     X = 60,
     L = W - 2 * X;
@@ -533,7 +554,7 @@ async function rpcImagem(r) {
   cv.height = 1400;
   const g = cv.getContext('2d');
   const rp = r.tipo === 'rp',
-    AC = rp ? '#f5c451' : '#7ea6ff',
+    AC = escuro ? (rp ? '#b77a00' : '#2b5bdb') : rp ? '#f5c451' : '#7ea6ff',
     MONO = '"JetBrains Mono", ui-monospace, monospace';
   await Promise.all(
     ['800 100px Unbounded', '600 100px Unbounded', `500 40px ${MONO}`, `700 40px ${MONO}`].map((f) =>
@@ -541,7 +562,7 @@ async function rpcImagem(r) {
     ),
   );
   // sombra leve para ler em cima de qualquer foto
-  g.shadowColor = 'rgba(0,0,0,.45)';
+  g.shadowColor = escuro ? 'rgba(255,255,255,.55)' : 'rgba(0,0,0,.45)';
   g.shadowBlur = 16;
   let y = 40,
     wH = 40;
@@ -553,10 +574,19 @@ async function rpcImagem(r) {
       im.src = 'icons/wordmark.svg';
     });
     wH = (wm.height / wm.width) * 230 || 40;
-    g.drawImage(wm, X, y, 230, wH);
+    // a marca na cor escolhida
+    const mc = document.createElement('canvas');
+    mc.width = 460;
+    mc.height = Math.ceil(wH * 2);
+    const mg = mc.getContext('2d');
+    mg.drawImage(wm, 0, 0, mc.width, mc.height);
+    mg.globalCompositeOperation = 'source-in';
+    mg.fillStyle = cor;
+    mg.fillRect(0, 0, mc.width, mc.height);
+    g.drawImage(mc, X, y, 230, wH);
   } catch {}
   const quando = new Date(r.data || Date.now());
-  g.fillStyle = 'rgba(255,255,255,.8)';
+  g.fillStyle = tom(0.8);
   g.font = `500 28px ${MONO}`;
   g.textAlign = 'right';
   g.fillText(
@@ -579,7 +609,7 @@ async function rpcImagem(r) {
   }
   // distância e tempo
   y += 122;
-  g.fillStyle = '#fff';
+  g.fillStyle = cor;
   g.font = '600 76px Unbounded';
   g.fillText(r.nome.toUpperCase(), X - 4, y);
   const tempo = rpcRelogio(r.t);
@@ -590,23 +620,23 @@ async function rpcImagem(r) {
   y += fs * 0.92 + 90;
   // barras: anterior contra hoje
   const barra = (yy, frac, cor, rot, val) => {
-    g.fillStyle = 'rgba(255,255,255,.28)';
+    g.fillStyle = tom(0.28);
     g.fillRect(X, yy, L, 6);
     g.fillStyle = cor;
     g.fillRect(X, yy, L * frac, 6);
     g.font = `500 26px ${MONO}`;
-    g.fillStyle = 'rgba(255,255,255,.8)';
+    g.fillStyle = tom(0.8);
     g.fillText(rot, X, yy - 18);
     g.textAlign = 'right';
-    g.fillStyle = '#fff';
+    g.fillStyle = cor;
     g.fillText(val, X + L, yy - 18);
     g.textAlign = 'left';
   };
-  barra(y, 1, 'rgba(255,255,255,.7)', rp ? 'ANTERIOR' : 'MELHOR DO ANO ANTES', rpcRelogio(r.antes));
+  barra(y, 1, tom(0.7), rp ? 'ANTERIOR' : 'MELHOR DO ANO ANTES', rpcRelogio(r.antes));
   barra(y + 96, r.t / r.antes, AC, 'HOJE', tempo);
   y += 206;
   // linhas de dados
-  g.strokeStyle = 'rgba(255,255,255,.4)';
+  g.strokeStyle = tom(0.4);
   g.lineWidth = 2;
   const regua = () => {
     g.beginPath();
@@ -617,10 +647,10 @@ async function rpcImagem(r) {
   const linha = (rot, val, cor) => {
     regua();
     g.font = `500 30px ${MONO}`;
-    g.fillStyle = 'rgba(255,255,255,.8)';
+    g.fillStyle = tom(0.8);
     g.fillText(rot, X, y + 62);
     g.font = `700 34px ${MONO}`;
-    g.fillStyle = cor || '#fff';
+    g.fillStyle = cor || cor;
     g.textAlign = 'right';
     g.fillText(val, W - X, y + 62);
     g.textAlign = 'left';
@@ -651,6 +681,7 @@ function rpcMostrar(box, lista) {
       <span class="rpc-ey"><i></i>${rp ? 'Novo recorde pessoal' : 'Melhor tempo do ano'}</span>
       <b>${esc(r.nome)} em ${rpcRelogio(r.t)}</b>
       <small>${rp ? 'Antes' : 'Melhor do ano antes'} ${rpcRelogio(r.antes)}, ${fmtDurLongo(r.antes - r.t)} mais rápido. Parabéns!</small>
+      <div class="rpc-cores" role="radiogroup" aria-label="Cor da fonte"><span>Cor</span>${RPC_CORES.map(([k, c]) => `<button type="button" data-cor="${k}" style="--c:${c}" aria-label="${k}"></button>`).join('')}</div>
       <div class="rpc-bts">
         <button class="btn sm" data-a="share">Compartilhar</button>
         <button class="btn sm ghost" data-a="copy">Copiar</button>
@@ -659,15 +690,34 @@ function rpcMostrar(box, lista) {
       ${vis.length > 1 ? `<p class="rpc-mais">Mais ${vis.length - 1} ${vis.length > 2 ? 'conquistas' : 'conquista'} hoje. Feche este card para ver.</p>` : ''}
     </div>
   </div>`;
-  const pronto = rpcImagem(r).then((cv) => {
-    const p = box.querySelector('.rpc-prev canvas');
-    if (p) {
-      p.width = 360;
-      p.height = Math.round((360 * cv.height) / cv.width);
-      p.getContext('2d').drawImage(cv, 0, 0, p.width, p.height);
-    }
-    return cv;
-  });
+  let corNome = rpcCorSalva(),
+    pronto;
+  const desenhar = () => {
+    box.querySelectorAll('[data-cor]').forEach((b) => b.classList.toggle('on', b.dataset.cor === corNome));
+    box.querySelector('.rpc-prev').classList.toggle('claro', corNome === 'preto');
+    pronto = rpcImagem(r, corNome).then((cv) => {
+      const p = box.querySelector('.rpc-prev canvas');
+      if (p) {
+        p.width = 360;
+        p.height = Math.round((360 * cv.height) / cv.width);
+        const pg = p.getContext('2d');
+        pg.clearRect(0, 0, p.width, p.height);
+        pg.drawImage(cv, 0, 0, p.width, p.height);
+      }
+      return cv;
+    });
+  };
+  desenhar();
+  box.querySelectorAll('[data-cor]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        corNome = b.dataset.cor;
+        try {
+          localStorage.setItem('nx-rpc-cor', corNome);
+        } catch {}
+        desenhar();
+      }),
+  );
   const blob = () => pronto.then((cv) => new Promise((ok) => cv.toBlob(ok, 'image/png')));
   box.querySelector('.rpc-x').onclick = () => {
     try {
