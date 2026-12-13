@@ -980,12 +980,14 @@ async function viewRecordes() {
   const back = `<a class="back" href="#/mais">${I.back} Mais</a>`;
   $app.innerHTML = `${back}<p class="eyebrow">Corrida</p><h1 class="h1">Meus recordes</h1>
     <p class="small muted" style="margin-top:6px">Calculados pelas parciais de cada km, então valem também os trechos dentro de corridas maiores. Corridas na esteira não entram.</p>
-    <div class="stack" style="margin-top:16px">${DIST_REC.map(([d, n]) => {
-      const b = best[d];
-      return b
-        ? `<a class="card rec-item" href="#/corrida/${b.c.id}" style="color:inherit"><span class="rec-ic">${TROFEU_IC}</span><div class="grow"><span class="eyebrow">${n}</span><div class="h2" style="margin-top:2px">${fmtDurLongo(b.t)}</div><div class="small muted">${fmtPace(b.t / d)} · ${fmtDia(isoDia(b.c.data))}${b.ant ? ` · melhorou ${fmtDurLongo(b.ant - b.t)}` : ''}</div></div>${I.chev}</a>`
-        : `<div class="card rec-item vazio"><span class="rec-ic">${TROFEU_IC}</span><div class="grow"><span class="eyebrow">${n}</span><div class="small muted" style="margin-top:4px">Ainda sem marca nessa distância.</div></div></div>`;
-    }).join('')}</div>`;
+    <div class="stack" style="margin-top:16px">${DIST_REC.filter(([d]) => d <= 21.1 || best[d])
+      .map(([d, n]) => {
+        const b = best[d];
+        return b
+          ? `<a class="card rec-item" href="#/corrida/${b.c.id}" style="color:inherit"><span class="rec-ic">${TROFEU_IC}</span><div class="grow"><span class="eyebrow">${n}</span><div class="h2" style="margin-top:2px">${fmtDurLongo(b.t)}</div><div class="small muted">${fmtPace(b.t / d)} · ${fmtDia(isoDia(b.c.data))}${b.ant ? ` · melhorou ${fmtDurLongo(b.ant - b.t)}` : ''}</div></div>${I.chev}</a>`
+          : `<div class="card rec-item vazio"><span class="rec-ic">${TROFEU_IC}</span><div class="grow"><span class="eyebrow">${n}</span><div class="small muted" style="margin-top:4px">Ainda sem marca nessa distância.</div></div></div>`;
+      })
+      .join('')}</div>`;
 }
 async function viewAguaAluno() {
   loading();

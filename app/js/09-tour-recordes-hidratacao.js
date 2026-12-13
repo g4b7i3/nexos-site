@@ -444,7 +444,12 @@ const DIST_REC = [
   [1, '1 km'],
   [5, '5 km'],
   [10, '10 km'],
+  [15, '15 km'],
   [21.0975, 'Meia maratona'],
+  [30, '30 km'],
+  [42.195, 'Maratona'],
+  [50, '50 km'],
+  [100, '100 km'],
 ];
 function melhoresDaCorrida(c) {
   const out = {};
@@ -452,7 +457,8 @@ function melhoresDaCorrida(c) {
   const sp = (c.parciais || []).filter((p) => !p.parcial && p.seg > 0).map((p) => p.seg);
   DIST_REC.forEach(([d]) => {
     let best = null;
-    const n = Math.round(d) === 21 ? 21 : d;
+    // distância quebrada (meia, maratona): soma os km inteiros e ajusta pela fração
+    const n = Math.floor(d);
     if (sp.length >= n) {
       let s = sp.slice(0, n).reduce((a, b) => a + b, 0);
       best = s;
@@ -460,7 +466,7 @@ function melhoresDaCorrida(c) {
         s += sp[i] - sp[i - n];
         if (s < best) best = s;
       }
-      if (n === 21) best = (best * d) / 21;
+      if (n !== d) best = (best * d) / n;
     }
     const dm = d * 1000;
     if (best == null && c.distancia_m >= dm * 0.995 && c.distancia_m <= dm * 1.03)

@@ -317,7 +317,12 @@ const EST_DIST = [
   ['1000', '1 km'],
   ['5000', '5 km'],
   ['10000', '10 km'],
+  ['15000', '15 km'],
   ['21098', 'Meia maratona'],
+  ['30000', '30 km'],
+  ['42195', 'Maratona'],
+  ['50000', '50 km'],
+  ['100000', '100 km'],
 ];
 // melhores de uma corrida antiga: os do relógio (coluna est) ou, sem a série, os das parciais
 function estMelhoresDe(h) {
@@ -356,7 +361,7 @@ function estRecorde(c, hist, Q) {
   }).filter(Boolean);
   if (!recs.length) return null;
   const maior = recs[recs.length - 1];
-  const dist = (n) => (n === 'Meia maratona' ? 'na meia maratona' : `nos ${n}`);
+  const dist = (n) => (n === 'Meia maratona' ? 'na meia maratona' : n === 'Maratona' ? 'na maratona' : `nos ${n}`);
   const txt = Q.v(
     `Parabéns! Você baixou a sua melhor marca ${dist(maior.nome)} em ${estDifTxt(maior.antes - maior.t)}. É o resultado da constância nos treinos.`,
     `${Q.Nome} baixou a melhor marca ${dist(maior.nome)} em ${estDifTxt(maior.antes - maior.t)}. Vale dar os parabéns.`,
@@ -401,8 +406,8 @@ function estMelhores(c, hist, Q) {
   if (top.length) {
     const l = top[top.length - 1];
     txt = Q.v(
-      `${l.nome === 'Meia maratona' ? 'Sua melhor meia maratona' : `Seu melhor ${l.nome}`} do ano saiu dentro desta corrida, em ${fmtDurLongo(l.t)}.`,
-      `${Q.Nome} fez ${l.nome === 'Meia maratona' ? 'a melhor meia maratona' : `o melhor ${l.nome}`} do ano dentro desta corrida, em ${fmtDurLongo(l.t)}.`,
+      `${/maratona/i.test(l.nome) ? `Sua melhor ${l.nome.toLowerCase()}` : `Seu melhor ${l.nome}`} do ano saiu dentro desta corrida, em ${fmtDurLongo(l.t)}.`,
+      `${Q.Nome} fez ${/maratona/i.test(l.nome) ? `a melhor ${l.nome.toLowerCase()}` : `o melhor ${l.nome}`} do ano dentro desta corrida, em ${fmtDurLongo(l.t)}.`,
     );
     if (top.length > 1)
       txt += ` E ${top.length === 2 ? 'mais uma marca' : `mais ${top.length - 1} marcas`} do ano junto.`;
