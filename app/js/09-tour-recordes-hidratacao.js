@@ -475,22 +475,253 @@ function melhoresDaCorrida(c) {
   });
   return out;
 }
-function recordesDoDia(corridas, dia_) {
-  const antes = {},
-    hoje = {};
+/* ---------- card de conquista para os stories: recorde pessoal ou melhor tempo do ano, no dia da corrida ---------- */
+// por distância: o melhor de hoje contra o melhor de antes (de sempre e do ano). Recorde pessoal vem antes do melhor do ano.
+function conquistasDoDia(corridas, dia_) {
+  const ano = dia_.slice(0, 4),
+    hoje = {},
+    antes = {},
+    anoAntes = {};
   corridas.forEach((c) => {
-    const m = melhoresDaCorrida(c),
-      alvo = isoDia(c.data) === dia_ ? hoje : isoDia(c.data) < dia_ ? antes : null;
-    if (!alvo) return;
-    Object.entries(m).forEach(([d, t]) => {
-      if (alvo[d] == null || t < alvo[d]) alvo[d] = t;
+    if (c.tipo === 'esteira' || !ehCorrHist(c)) return;
+    const d = isoDia(c.data),
+      m = estMeus(c) || {};
+    Object.entries(m).forEach(([k, t]) => {
+      if (k === '400' || !(t > 0)) return;
+      if (d === dia_) {
+        if (!hoje[k] || t < hoje[k].t) hoje[k] = { t, id: c.id, data: c.data };
+      } else if (d < dia_) {
+        if (antes[k] == null || t < antes[k]) antes[k] = t;
+        if (d.slice(0, 4) === ano && (anoAntes[k] == null || t < anoAntes[k])) anoAntes[k] = t;
+      }
     });
   });
-  return DIST_REC.filter(([d]) => hoje[d] != null && antes[d] != null && hoje[d] < antes[d]).map(([d, n]) => ({
-    n,
-    t: hoje[d],
-    antes: antes[d],
-  }));
+  const out = [];
+  EST_DIST.forEach(([k, nome]) => {
+    const h = hoje[k];
+    if (!h) return;
+    if (antes[k] != null && h.t < antes[k])
+      out.push({ tipo: 'rp', k, nome, t: h.t, antes: antes[k], id: h.id, data: h.data });
+    else if (anoAntes[k] != null && h.t < anoAntes[k])
+      out.push({ tipo: 'ano', k, nome, t: h.t, antes: anoAntes[k], id: h.id, data: h.data });
+  });
+  // a distância mais longa primeiro, e recorde pessoal na frente do melhor do ano
+  return out.reverse().sort((a, b) => (a.tipo === b.tipo ? 0 : a.tipo === 'rp' ? -1 : 1));
+}
+const rpcRelogio = (s) => {
+  s = Math.round(s);
+  const h = Math.floor(s / 3600),
+    m = Math.floor((s % 3600) / 60),
+    x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+};
+const rpcChave = (r) => `nx-rpc-${r.id}-${r.k}`;
+function rpcFechado(r) {
+  try {
+    return localStorage.getItem(rpcChave(r)) === '1';
+  } catch {
+    return false;
+  }
+}
+// a imagem do story (1080 × 1920): fundo escuro liso, tempo grande, anterior contra hoje
+async function rpcImagem(r) {
+  const W = 1080,
+    H = 1920,
+    M = 96,
+    X = M + 34,
+    T = 210,
+    B = H - 210;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d');
+  const rp = r.tipo === 'rp',
+    AC = rp ? '#f5c451' : '#6f9bff',
+    MONO = '"JetBrains Mono", ui-monospace, monospace';
+  await Promise.all(
+    ['800 100px Unbounded', '600 100px Unbounded', `500 40px ${MONO}`, `700 40px ${MONO}`, '600 40px Manrope'].map(
+      (f) => document.fonts.load(f).catch(() => {}),
+    ),
+  );
+  g.fillStyle = '#05070d';
+  g.fillRect(0, 0, W, H);
+  const gl = g.createRadialGradient(W * 0.3, 900, 20, W * 0.3, 900, 620);
+  gl.addColorStop(0, rp ? 'rgba(245,196,81,.13)' : 'rgba(111,155,255,.15)');
+  gl.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gl;
+  g.fillRect(0, 0, W, H);
+  let wH = 40;
+  try {
+    const wm = await new Promise((ok, no) => {
+      const im = new Image();
+      im.onload = () => ok(im);
+      im.onerror = no;
+      im.src = 'icons/wordmark.svg';
+    });
+    wH = (wm.height / wm.width) * 230 || 40;
+    g.drawImage(wm, X, T + 40, 230, wH);
+  } catch {}
+  const quando = new Date(r.data || Date.now());
+  g.fillStyle = 'rgba(255,255,255,.55)';
+  g.font = `500 28px ${MONO}`;
+  g.textAlign = 'right';
+  g.fillText(
+    [quando.getDate(), quando.getMonth() + 1].map((n) => String(n).padStart(2, '0')).join('.') +
+      '.' +
+      quando.getFullYear(),
+    W - X,
+    T + 36 + wH,
+  );
+  g.textAlign = 'left';
+  // rótulo
+  g.fillStyle = AC;
+  g.fillRect(X, 622, 16, 16);
+  g.font = `700 32px ${MONO}`;
+  let px = X + 34;
+  for (const ch of rp ? 'NOVO RECORDE PESSOAL' : 'MELHOR TEMPO DO ANO') {
+    g.fillText(ch, px, 638);
+    px += g.measureText(ch).width + 4;
+  }
+  // distância e tempo
+  g.fillStyle = 'rgba(255,255,255,.92)';
+  g.font = '600 76px Unbounded';
+  g.fillText(r.nome.toUpperCase(), X - 4, 760);
+  const tempo = rpcRelogio(r.t);
+  let fs = 300;
+  g.font = `800 ${fs}px Unbounded`;
+  while (g.measureText(tempo).width > W - 2 * X && fs > 140) g.font = `800 ${(fs -= 10)}px Unbounded`;
+  g.fillStyle = '#fff';
+  g.fillText(tempo, X - 10, 760 + fs * 0.92);
+  let y = 760 + fs * 0.92 + 90;
+  // barras: anterior contra hoje
+  const L = W - 2 * X,
+    barra = (yy, frac, cor, rot, val) => {
+      g.fillStyle = 'rgba(255,255,255,.08)';
+      g.fillRect(X, yy, L, 6);
+      g.fillStyle = cor;
+      g.fillRect(X, yy, L * frac, 6);
+      g.font = `500 26px ${MONO}`;
+      g.fillStyle = 'rgba(255,255,255,.5)';
+      g.fillText(rot, X, yy - 18);
+      g.textAlign = 'right';
+      g.fillStyle = cor === AC ? '#fff' : 'rgba(255,255,255,.7)';
+      g.fillText(val, X + L, yy - 18);
+      g.textAlign = 'left';
+    };
+  barra(y, 1, 'rgba(255,255,255,.35)', rp ? 'ANTERIOR' : 'MELHOR DO ANO ANTES', rpcRelogio(r.antes));
+  barra(y + 96, r.t / r.antes, AC, 'HOJE', tempo);
+  y += 206;
+  // linhas de dados
+  g.strokeStyle = 'rgba(255,255,255,.14)';
+  g.lineWidth = 2;
+  const linha = (rot, val, cor) => {
+    g.beginPath();
+    g.moveTo(X, y);
+    g.lineTo(W - X, y);
+    g.stroke();
+    g.font = `500 30px ${MONO}`;
+    g.fillStyle = 'rgba(255,255,255,.5)';
+    g.fillText(rot, X, y + 62);
+    g.font = `700 34px ${MONO}`;
+    g.fillStyle = cor || '#fff';
+    g.textAlign = 'right';
+    g.fillText(val, W - X, y + 62);
+    g.textAlign = 'left';
+    y += 96;
+  };
+  linha('DIFERENÇA', '−' + rpcRelogio(r.antes - r.t), '#4ee08f');
+  linha('RITMO', fmtPace(r.t / (+r.k / 1000)).replace('/km', ' /KM'));
+  g.beginPath();
+  g.moveTo(X, y);
+  g.lineTo(W - X, y);
+  g.stroke();
+  // rodapé: primeiro e último nome
+  const nm = String(r.pessoa || '')
+    .trim()
+    .split(/\s+/);
+  const quem = nm.length > 1 ? nm[0] + ' ' + nm[nm.length - 1] : nm[0] || '';
+  g.fillStyle = '#fff';
+  let fn = 40;
+  g.font = `600 ${fn}px Manrope`;
+  while (g.measureText(quem).width > L && fn > 26) g.font = `600 ${(fn -= 2)}px Manrope`;
+  g.fillText(quem, X, B - 92);
+  g.fillStyle = 'rgba(255,255,255,.5)';
+  g.font = `500 26px ${MONO}`;
+  g.fillText('NEXOSPERFORMANCEESAUDE.COM.BR', X, B - 44);
+  return cv;
+}
+// o card no Hoje: prévia da imagem, compartilhar, baixar, copiar e o X para fechar
+function rpcMostrar(box, lista) {
+  if (!box) return;
+  const vis = lista.filter((r) => !rpcFechado(r));
+  if (!vis.length) return (box.innerHTML = '');
+  const r = vis[0];
+  r.pessoa = S.me && S.me.nome;
+  const rp = r.tipo === 'rp',
+    arq = `nexos-${rp ? 'recorde' : 'melhor-do-ano'}-${r.nome.toLowerCase().replace(/\s+/g, '-')}.png`;
+  box.innerHTML = `<div class="rpc ${rp ? '' : 'rpc-ano'}">
+    <button class="rpc-x" aria-label="Fechar">${I.x || '×'}</button>
+    <div class="rpc-prev"><canvas></canvas></div>
+    <div class="rpc-txt">
+      <span class="rpc-ey"><i></i>${rp ? 'Novo recorde pessoal' : 'Melhor tempo do ano'}</span>
+      <b>${esc(r.nome)} em ${rpcRelogio(r.t)}</b>
+      <small>${rp ? 'Antes' : 'Melhor do ano antes'} ${rpcRelogio(r.antes)}, ${fmtDurLongo(r.antes - r.t)} mais rápido. Parabéns!</small>
+      <div class="rpc-bts">
+        <button class="btn sm" data-a="share">Compartilhar</button>
+        <button class="btn sm ghost" data-a="copy">Copiar</button>
+        <button class="btn sm ghost" data-a="down">Baixar</button>
+      </div>
+      ${vis.length > 1 ? `<p class="rpc-mais">Mais ${vis.length - 1} ${vis.length > 2 ? 'conquistas' : 'conquista'} hoje. Feche este card para ver.</p>` : ''}
+    </div>
+  </div>`;
+  const pronto = rpcImagem(r).then((cv) => {
+    const p = box.querySelector('.rpc-prev canvas');
+    if (p) {
+      p.width = 270;
+      p.height = 480;
+      p.getContext('2d').drawImage(cv, 0, 0, 270, 480);
+    }
+    return cv;
+  });
+  const blob = () => pronto.then((cv) => new Promise((ok) => cv.toBlob(ok, 'image/png')));
+  box.querySelector('.rpc-x').onclick = () => {
+    try {
+      localStorage.setItem(rpcChave(r), '1');
+    } catch {}
+    rpcMostrar(box, lista);
+  };
+  const baixar = async () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await blob());
+    a.download = arq;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  box.querySelector('[data-a="down"]').onclick = () => baixar().catch(() => toast('Não foi possível baixar.', true));
+  box.querySelector('[data-a="share"]').onclick = async () => {
+    try {
+      const file = new File([await blob()], arq, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) return await navigator.share({ files: [file] });
+      await baixar();
+    } catch (e) {
+      if (e.name !== 'AbortError') toast('Não foi possível compartilhar. Use “Baixar”.', true);
+    }
+  };
+  box.querySelector('[data-a="copy"]').onclick = async () => {
+    if (!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem))
+      return toast('Este celular não deixa copiar imagem. Use “Compartilhar” ou “Baixar”.', true);
+    try {
+      // o ClipboardItem nasce na hora do toque (exigência do iPhone); a imagem chega logo depois
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob() })]);
+      toast(
+        /Android/i.test(navigator.userAgent)
+          ? 'Card copiado! No story, abra o texto (Aa) e cole pelo teclado. Se não aparecer, use “Baixar”.'
+          : 'Card copiado! No story do Instagram, toque na tela e escolha “Colar”.',
+      );
+    } catch {
+      toast('Não foi possível copiar. Use “Compartilhar” ou “Baixar”.', true);
+    }
+  };
 }
 
 /* ---------- hidratação: copo que enche a cada registro ---------- */
@@ -1148,18 +1379,13 @@ async function alunoHoje() {
   }
   if (fC)
     sb.from('nx_corridas')
-      .select('id,data,tipo,distancia_m,duracao_s,parciais')
+      .select('id,data,tipo,distancia_m,duracao_s,parciais,est')
       .eq('aluno_id', S.user.id)
       .lte('data', new Date(Date.now() + 864e5).toISOString())
       .order('data', { ascending: false })
       .limit(600)
-      .then(({ data }) => {
-        const recs = recordesDoDia(data || [], hoje),
-          b = document.getElementById('rec-box');
-        if (!b || !recs.length) return;
-        b.innerHTML = `<div class="rec-card"><span class="rec-ic">${TROFEU_IC}</span><div class="grow"><span class="eyebrow">${recs.length > 1 ? 'Novos recordes pessoais' : 'Novo recorde pessoal'}</span>${recs.map((r) => `<div class="rec-l"><b>${r.n} em ${fmtDurLongo(r.t)}</b><small>antes ${fmtDurLongo(r.antes)} · ${fmtDurLongo(r.antes - r.t)} mais rápido</small></div>`).join('')}</div></div>`;
-      })
-      .catch(() => {});
+      .then(({ data }) => rpcMostrar(document.getElementById('rec-box'), conquistasDoDia(data || [], hoje)))
+      .catch((e) => console.error(e));
   momentosHoje(document.getElementById('momentos'), perfC, provaProx).catch((e) => console.error(e));
   // a leitura do tempo sugere o treino só enquanto ele não foi feito; com todas as corridas do dia feitas, não sugere mais
   if (fC) {
