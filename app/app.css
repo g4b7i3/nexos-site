@@ -6502,3 +6502,18 @@ html.cmv-on,html.cmv-on body{overflow:hidden}
 .cmv-ex{width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit}
 .cmv-serie-n{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:var(--c);border:2px solid var(--c)}
 .ex-actions [data-cam] svg{width:16px;height:16px}
+
+.est-rp{border:1px solid rgba(227,179,65,.55);background:linear-gradient(135deg,rgba(255,206,92,.16),rgba(255,206,92,.03)),var(--s1)}
+.est-rp .eyebrow{color:#c4851c}
+.est-rp-cab{display:flex;gap:12px;align-items:center}
+.est-rp-tit{display:block;font-size:1.15rem;margin-top:2px}
+.est-rp-l{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.est-rp-d{font-weight:800;font-size:.95rem}
+.est-rp-v{display:flex;align-items:center;gap:14px;margin-top:8px}
+.est-rp-v>div{flex:1;min-width:0}
+.est-rp-v small{display:block;font-size:.7rem;color:var(--mute);letter-spacing:.04em}
+.est-rp-v s{display:block;font-size:1.05rem;color:var(--mute);text-decoration-thickness:1.5px}
+.est-rp-v b{display:block;font-size:1.3rem;font-variant-numeric:tabular-nums}
+.est-rp-v em{display:block;font-style:normal;font-size:.74rem;color:var(--mute)}
+.est-rp-seta{color:#c4851c;font-weight:800}
+.est-rp-dif{display:inline-block;margin-top:8px;padding:4px 10px;border-radius:99px;background:rgba(47,191,113,.14);color:#1f9a5a;font-size:.78rem;font-weight:800}

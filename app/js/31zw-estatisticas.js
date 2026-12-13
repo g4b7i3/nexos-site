@@ -94,6 +94,7 @@ async function estCorrida(box, c, pc, membro, plano) {
   if (!box.isConnected) return;
   const hist = (data || []).filter((h) => comDist(h) && ehCorrHist(h));
   const partes = [
+    estRecorde(c, hist, Q),
     estEsforcoRel(c, hist, pc, Q),
     estParecidas(c, hist, Q),
     estMelhores(c, hist, Q),
@@ -326,8 +327,50 @@ function estMelhoresDe(h) {
   if (out['21098'] == null && out['21097'] != null) out['21098'] = out['21097'];
   return out;
 }
+// melhores desta corrida: os do relógio e os das parciais (o que for mais rápido em cada distância)
+function estMeus(c) {
+  const out = { ...((c.est && c.est.m) || {}) };
+  Object.entries(estMelhoresDe({ ...c, m: null })).forEach(([k, t]) => {
+    if (out[k] == null || t < out[k]) out[k] = t;
+  });
+  return Object.keys(out).length ? out : null;
+}
+
+/* ---------- recorde pessoal: esta corrida bateu a melhor marca de antes (anterior, novo e a diferença) ---------- */
+function estRecorde(c, hist, Q) {
+  const meu = c.tipo === 'esteira' ? null : estMeus(c);
+  if (!meu) return null;
+  const antes = hist.filter((h) => h.id !== c.id && Date.parse(h.data) < Date.parse(c.data) && h.tipo !== 'esteira');
+  const recs = EST_DIST.map(([k, nome]) => {
+    if (meu[k] == null) return null;
+    let melhor = null,
+      quando = null;
+    antes.forEach((h) => {
+      const t = estMelhoresDe(h)[k];
+      if (t != null && (melhor == null || t < melhor)) {
+        melhor = t;
+        quando = h.data;
+      }
+    });
+    return melhor != null && meu[k] < melhor ? { k, nome, t: meu[k], antes: melhor, quando } : null;
+  }).filter(Boolean);
+  if (!recs.length) return null;
+  const maior = recs[recs.length - 1];
+  const dist = (n) => (n === 'Meia maratona' ? 'na meia maratona' : `nos ${n}`);
+  const txt = Q.v(
+    `Parabéns! Você baixou a sua melhor marca ${dist(maior.nome)} em ${estDifTxt(maior.antes - maior.t)}. É o resultado da constância nos treinos.`,
+    `${Q.Nome} baixou a melhor marca ${dist(maior.nome)} em ${estDifTxt(maior.antes - maior.t)}. Vale dar os parabéns.`,
+  );
+  const html = `<div class="card est-card est-rp"><div class="est-rp-cab"><span class="rec-ic">${TROFEU_IC}</span><div><span class="eyebrow">${recs.length > 1 ? 'Novos recordes pessoais' : 'Novo recorde pessoal'}</span><b class="est-rp-tit">${Q.v('Parabéns!', `Parabéns, ${Q.nome}!`)}</b></div></div>${recs
+    .map(
+      (r) =>
+        `<div class="est-rp-l"><span class="est-rp-d">${r.nome}</span><div class="est-rp-v"><div><small>Anterior</small><s>${fmtDurLongo(r.antes)}</s><em>${r.quando ? fmtDia(r.quando) : ''}</em></div><span class="est-rp-seta">→</span><div><small>Novo</small><b>${fmtDurLongo(r.t)}</b><em>${fmtPace(r.t / (+r.k / 1000))}</em></div></div><span class="est-rp-dif">${estDifTxt(r.antes - r.t)} mais rápido</span></div>`,
+    )
+    .join('')}${estLeitura(txt)}</div>`;
+  return { html };
+}
 function estMelhores(c, hist, Q) {
-  const meu = (c.est && c.est.m) || null;
+  const meu = estMeus(c);
   if (!meu || c.tipo === 'esteira') return null;
   const ano = new Date(c.data).getFullYear();
   const doAno = hist.filter(
