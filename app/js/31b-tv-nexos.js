@@ -201,6 +201,7 @@ const TV_NATAL = [
     sub: 'Filmes completos e dublados',
     itens: [
       TV_NATAL_HERO,
+      tvYt('7OnI6vfp44M', 'Missão Resgate de Natal', 'CineOpinião', 'abre no YouTube', { fora: true }),
       tvYt('ctbDaK5iUHE', 'O Papai Noel Trapalhão (Leslie Nielsen)', 'NetMovies Comédia', '2000 · comédia'),
       tvYt('5NSrxlggHlQ', 'De Repente... É Natal', 'NetMovies Família', '1 h 46'),
       tvYt('CUHQnw0VwTQ', 'Presente de Natal (Bruce Davison e Dee Wallace)', 'NetMovies Família', '2020 · drama'),
