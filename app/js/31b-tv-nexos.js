@@ -185,6 +185,107 @@ const TV_SECOES = [
   },
 ];
 
+// Especial de Natal: aparece no topo da TV em dezembro e no dia 1º de janeiro (mesmos critérios: só canais de quem tem os direitos)
+const tvEpocaNatal = () => {
+  const d = new Date();
+  return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1);
+};
+const TV_NATAL_HERO = tvYt(
+  'ctbDaK5iUHE',
+  'O Papai Noel Trapalhão (Leslie Nielsen)',
+  'NetMovies Comédia',
+  '2000 · comédia',
+);
+const TV_NATAL = [
+  {
+    id: 'natal',
+    nome: 'Especial de Natal',
+    sub: 'Filmes completos e dublados',
+    itens: [
+      TV_NATAL_HERO,
+      tvYt('5NSrxlggHlQ', 'De Repente... É Natal', 'NetMovies Família', '1 h 46'),
+      tvYt('CUHQnw0VwTQ', 'Presente de Natal (Bruce Davison e Dee Wallace)', 'NetMovies Família', '2020 · drama'),
+      tvYt('TmQanWvbeT8', 'Encontrando um Amor no Natal (Kevin Sorbo)', 'NetMovies Família', '2023'),
+      tvYt('AwD2uhCz0FA', 'Um Pedido de Natal', 'NetMovies Família', '2016 · drama'),
+      tvYt('FSDt6kTuz_s', 'Transmissão de Natal (Dean Cain)', 'NetMovies', '1 h 24 · comédia romântica'),
+      tvYt('IMzfkm560T0', '12 Presentes de Natal (Katrina Law)', 'NetMovies Drama', '1 h 24'),
+      tvYt('1KDJkXNeVG8', 'Sobrevivendo às Festas com os Parentes', 'NetMovies', '1 h 38 · comédia'),
+      tvYt('HaC3-lYPeGc', 'Todos os Cães do Natal', 'Bigtime Filmes', '1 h 42 · comédia'),
+    ],
+  },
+  {
+    id: 'natal-romance',
+    nome: 'Romances de Natal',
+    itens: [
+      tvYt('GLriG28deXc', 'Um Natal de Descobertas', 'NetMovies Romance', '2014'),
+      tvYt('etbYYd4Dqks', 'A Árvore de Natal', 'NetMovies Romance', '2014'),
+      tvYt('vAPxGVDxVg4', 'Meu Doce Natal', 'Swen Family', '2020'),
+      tvYt('TEJ_3BHwXdU', 'Um Lindo Natal', 'Swen Family', '2017'),
+      tvYt('T5xZk0-A0-c', 'Um Casamento Feito no Natal', 'Swen Family', '1 h 54'),
+      tvYt('Vbr8jgiV6Ro', 'Um Toque de Felicidade', 'Swen Family', '2011'),
+      tvYt('UwPbQaoTaM4', 'Uma Estrela no Paraíso', 'Swen Family', '2015'),
+    ],
+  },
+  {
+    id: 'natal-familia',
+    nome: 'Natal em família',
+    sub: 'Aventura para todas as idades',
+    itens: [
+      tvYt('ahKrp_soIso', 'Um Natal Encantado', 'NetMovies', '2021 · aventura'),
+      tvYt('JxCoIFXU9xo', 'Uma Aventura de Natal', 'NetMovies', '2019 · aventura'),
+      tvYt('gTFxQXJnIHE', 'Lucia e o Cristal Mágico: uma aventura no Reino do Inverno', 'NetMovies Família', '1 h 31'),
+      tvYt('cI9AzgS8CkM', 'Mandie e o Natal Esquecido', 'Swen Family', '2011'),
+      tvYt('JNjtJ3NaKQw', 'O Clube da Quinta', 'Swen Family', '2022'),
+    ],
+  },
+  {
+    id: 'natal-en',
+    nome: 'Natal em inglês',
+    sub: 'Com legendas automáticas',
+    itens: [
+      tvYt('6nJ8n3MIiZY', 'A Christmas Karen', 'FilmRise Movies', '1 h 38', TV_EN),
+      tvYt('GJytAtSuEew', 'The Santa Trap', 'FilmRise Movies', '1 h 29', TV_EN),
+      tvYt('ixSUguTtviw', 'A Christmas Hero', 'FilmRise Movies', '1 h 31', TV_EN),
+      tvYt('XWq1GGUKzzk', 'The Boy Who Saved Christmas', 'Popcornflix', '1 h 34', TV_EN),
+    ],
+  },
+  {
+    id: 'natal-terror',
+    nome: 'Natal de arrepiar',
+    sub: 'Terror',
+    itens: [
+      tvYt('RM2j2iLQArg', 'Era Uma Vez no Natal', 'Booh!', '2017'),
+      tvYt('Dj1g0AOV8m0', 'Krampus: O Acordo', 'Booh!', '1 h 27'),
+    ],
+  },
+];
+const TV_NATAL_KIDS = [
+  {
+    id: 'natal-kids',
+    nome: 'Natal das crianças',
+    itens: [
+      tvYt('nk1aEyGLPxk', 'O primeiro Natal da Peppa', 'Peppa Pig Brasil', '2 h'),
+      tvYt('eHb352N9x3w', 'Masha e o Urso · Especial de Natal', 'Masha e o Urso', '54 min'),
+      tvYt('bYzS-K6A5a4', 'O Show da Luna · Especial de Natal', 'O Show da Luna!', '50 min'),
+      tvYt('DYA0Re4YaYM', 'Turma da Mônica · Maratona de Natal', 'Turma da Mônica', '1 h 14'),
+      tvYt('RdmsiOTjj9E', 'Turma da Mônica · Feliz Natal pra Todos', 'Turma da Mônica', '26 min'),
+      tvYt('UwCZeGg3pdg', 'Turma da Mônica · Véspera de Natal', 'Turma da Mônica', '26 min'),
+      tvYt('rzDQZcwfNiw', 'Turma da Mônica · As Doze Badaladas dos Sinos de Natal', 'Turma da Mônica', '26 min'),
+      tvYt('7hOORD_7OTw', 'Masha e o Urso · Salvando o Natal', 'Masha e o Urso', '26 min'),
+      tvYt('vQFPl2LIk9Q', 'Peppa Pig · Especial de Natal', 'Peppa Pig Brasil', '4 h'),
+      tvYt('soTSNrc8TX8', 'Galinha Pintadinha Mini · O Segredo do Natal', 'Galinha Pintadinha', '6 min'),
+    ],
+  },
+  {
+    id: 'natal-musica',
+    nome: 'Músicas de Natal',
+    itens: [
+      tvYt('7P6UClAE8Vc', 'Turma da Mônica · Maratona de músicas de Natal', 'Turma da Mônica', '20 min'),
+      tvYt('eulFsmcNHos', 'Mundo Bita · Natal do Bita', 'Mundo Bita', '3 min'),
+    ],
+  },
+];
+
 // Infantil: só abre pelo card "Infantil" (canais oficiais em português)
 const TV_INFANTIL = [
   {
@@ -258,8 +359,11 @@ const tvCard = (x, s) =>
 /** tela da TV: #/tv (sala principal) e #/tv/infantil */
 async function viewTv(sala) {
   const infantil = sala === 'infantil';
-  const secoes = infantil ? TV_INFANTIL : TV_SECOES;
-  const hero = infantil ? TV_INFANTIL[0].itens[0] : TV_HERO;
+  const natal = tvEpocaNatal();
+  const secoes = infantil
+    ? [...TV_INFANTIL.slice(0, 1), ...(natal ? TV_NATAL_KIDS : []), ...TV_INFANTIL.slice(1)]
+    : [...(natal ? TV_NATAL : []), ...TV_SECOES];
+  const hero = infantil ? TV_INFANTIL[0].itens[0] : natal ? TV_NATAL_HERO : TV_HERO;
   const porSec = Object.fromEntries(secoes.map((s) => [s.id, s]));
   const busca = { id: 'busca', nome: 'Resultados', itens: [] };
   porSec.busca = busca;
@@ -269,7 +373,7 @@ async function viewTv(sala) {
     <p class="muted" style="margin-top:4px">${infantil ? 'Desenhos e músicas em português, dos canais oficiais.' : 'Filmes e documentários de corrida, filmes completos e gratuitos e uma sala para as crianças.'}</p>
     <button type="button" class="tv-hero" data-tv="${esc(hero.id)}" data-sec="${esc(secoes[0].id)}">
       <img src="${tvCapaG(hero)}" alt="" onerror="this.onerror=null;this.src='${tvCapa(hero)}'">
-      <span class="tv-hero-txt">${hero.aoVivo ? '<span class="tv-selo vivo"><i></i>AO VIVO</span>' : '<span class="tv-selo">EM DESTAQUE</span>'}<b>${esc(hero.t)}</b><small>${esc(hero.canal)}${hero.d ? ' · ' + esc(hero.d) : ''}</small><span class="tv-assistir">${TV_PLAY} Assistir</span></span>
+      <span class="tv-hero-txt">${hero.aoVivo ? '<span class="tv-selo vivo"><i></i>AO VIVO</span>' : `<span class="tv-selo">${natal && !infantil ? 'ESPECIAL DE NATAL' : 'EM DESTAQUE'}</span>`}<b>${esc(hero.t)}</b><small>${esc(hero.canal)}${hero.d ? ' · ' + esc(hero.d) : ''}</small><span class="tv-assistir">${TV_PLAY} Assistir</span></span>
     </button>
     ${infantil ? '' : '<div id="tv-busca"></div>'}
         ${infantil ? '' : `<a class="tv-kids" href="#/tv/infantil"><img src="${tvCapa(TV_INFANTIL[0].itens[0])}" alt="" loading="lazy"><span><b>Infantil</b><small>Desenhos e músicas em português · canal ao vivo</small></span>${I.chev}</a>`}
