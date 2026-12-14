@@ -190,10 +190,7 @@ const tvEpocaNatal = () => {
   const d = new Date();
   return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1);
 };
-// fora: abre direto no YouTube (app ou site), sem tocar dentro da TV Nexos
-const TV_NATAL_HERO = tvYt('ajsMaZxSBkA', 'Esqueceram de Mim', 'Sessão Poltrona', '1990 · abre no YouTube', {
-  fora: true,
-});
+const TV_NATAL_HERO = tvYt('ajsMaZxSBkA', 'Esqueceram de Mim', 'Sessão Poltrona', '1990 · comédia');
 const TV_NATAL = [
   {
     id: 'natal',
@@ -201,7 +198,7 @@ const TV_NATAL = [
     sub: 'Filmes completos e dublados',
     itens: [
       TV_NATAL_HERO,
-      tvYt('7OnI6vfp44M', 'Missão Resgate de Natal', 'CineOpinião', 'abre no YouTube', { fora: true }),
+      tvYt('7OnI6vfp44M', 'Missão Resgate de Natal', 'CineOpinião', 'filme de Natal'),
       tvYt('ctbDaK5iUHE', 'O Papai Noel Trapalhão (Leslie Nielsen)', 'NetMovies Comédia', '2000 · comédia'),
       tvYt('5NSrxlggHlQ', 'De Repente... É Natal', 'NetMovies Família', '1 h 46'),
       tvYt('CUHQnw0VwTQ', 'Presente de Natal (Bruce Davison e Dee Wallace)', 'NetMovies Família', '2020 · drama'),
