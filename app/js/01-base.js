@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261214035511';
+const NX_BUILD = 'v20261214035848';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -67,6 +67,15 @@ function sazonalAplicar() {
   else delete de.dataset.sazonal;
   if (natal && d.getDate() === 25) de.dataset.dia25 = '';
   else delete de.dataset.dia25;
+  // camadas das luzes do fundo (só existem na época)
+  const luzes = document.getElementById('nx-luzes');
+  if (natal && !luzes && document.body) {
+    const el = document.createElement('div');
+    el.id = 'nx-luzes';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = '<i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l5"></i>';
+    document.body.prepend(el);
+  } else if (!natal && luzes) luzes.remove();
 }
 function aplicarTema(t) {
   sazonalAplicar();

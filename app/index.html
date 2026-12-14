@@ -31,7 +31,7 @@ var feito=false;function sair(){if(feito)return;feito=true;sp.classList.add('sai
 var t=setInterval(function(){var a=document.getElementById('app');if(a&&a.firstElementChild&&!a.querySelector('.boot')){clearInterval(t);sair()}},100);setTimeout(function(){clearInterval(t);sair()},8000)})();</script>
 <div id="rolar">
 <div id="app" class="app">
-  <div class="boot"><img src="icons/simbolo.svg" alt="" class="boot-logo"><div class="boot-bar"><i></i></div></div><script>try{(function(){var de=document.documentElement,i=document.querySelector('.boot-logo');if(i&&de.dataset.sazonal==='natal')i.src='icons/simbolo'+(de.dataset.tema==='escuro'?'':'-escuro')+'-natal.svg'})()}catch(e){}</script>
+  <div class="boot"><img src="icons/simbolo.svg" alt="" class="boot-logo"><div class="boot-bar"><i></i></div></div><script>try{(function(){var de=document.documentElement,i=document.querySelector('.boot-logo');if(i&&de.dataset.sazonal==='natal')i.src='icons/simbolo'+(de.dataset.tema==='escuro'?'':'-escuro')+'-natal.svg';if(de.dataset.sazonal==='natal'&&!document.getElementById('nx-luzes')){var l=document.createElement('div');l.id='nx-luzes';l.setAttribute('aria-hidden','true');l.innerHTML='<i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l5"></i>';document.body.prepend(l)}})()}catch(e){}</script>
 </div>
 </div>
 <nav class="dock" id="dock" hidden></nav>
