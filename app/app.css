@@ -6583,3 +6583,4 @@ html[data-sazonal="natal"][data-sazonal][data-sazonal][data-sazonal] .sec-lbl{co
 html[data-sazonal="natal"][data-sazonal][data-sazonal][data-sazonal] .sec-lbl:before{content:"";display:inline-block;width:9px;height:9px;margin-right:4px;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22%3E%3Cpath d=%22M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z%22 fill=%22%23e0a43a%22/%3E%3C/svg%3E") no-repeat center/contain}
 @media (prefers-reduced-motion:reduce){html[data-sazonal] body:before,html[data-sazonal] body:after{animation:none!important}}
 html[data-sazonal="natal"][data-sazonal][data-sazonal][data-sazonal] .top-brand img{height:34px}
+html[data-sazonal="natal"][data-sazonal][data-sazonal][data-sazonal] .boot-logo{filter:none;opacity:1;width:110px}
