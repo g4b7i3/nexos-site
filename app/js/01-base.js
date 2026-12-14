@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261214034834';
+const NX_BUILD = 'v20261214035225';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -58,12 +58,11 @@ const MODO_DO_ESTILO = {
   gibi: 'claro',
   doce: 'claro',
 };
-// época do ano no visual Nexos (sem tema e com a paleta Nexos): Natal até 27/12, "Feliz Natal" só no dia 25
+// época do ano, em qualquer tema: Natal até 27/12, "Feliz Natal" só no dia 25
 function sazonalAplicar() {
   const de = document.documentElement,
     d = new Date();
-  const natal =
-    !de.dataset.estilo && (de.dataset.paleta || 'nexos') === 'nexos' && d.getMonth() === 11 && d.getDate() <= 27;
+  const natal = d.getMonth() === 11 && d.getDate() <= 27;
   if (natal) de.dataset.sazonal = 'natal';
   else delete de.dataset.sazonal;
   if (natal && d.getDate() === 25) de.dataset.dia25 = '';
