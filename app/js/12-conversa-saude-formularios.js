@@ -1043,7 +1043,10 @@ async function viewAnamnese(opts = {}) {
     if (!semData)
       await sb
         .from('nx_ciclo_inicios')
-        .upsert({ org_id: S.org.id, aluno_id: S.user.id, data: ini }, { onConflict: 'aluno_id,data' });
+        .upsert(
+          { org_id: S.org.id, aluno_id: S.user.id, data: ini },
+          { onConflict: 'aluno_id,data', ignoreDuplicates: true },
+        );
     return true;
   };
   f.onsubmit = async (e) => {

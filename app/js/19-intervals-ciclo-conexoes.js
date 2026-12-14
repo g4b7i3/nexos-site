@@ -195,7 +195,10 @@ function ativarCiclo(depois) {
         if (!sem)
           await sb
             .from('nx_ciclo_inicios')
-            .upsert({ org_id: S.org.id, aluno_id: S.user.id, data: f.ini.value }, { onConflict: 'aluno_id,data' });
+            .upsert(
+              { org_id: S.org.id, aluno_id: S.user.id, data: f.ini.value },
+              { onConflict: 'aluno_id,data', ignoreDuplicates: true },
+            );
         if (S.me.sexo !== 'F') {
           await sb.from('nx_membros').update({ sexo: 'F' }).eq('org_id', S.org.id).eq('user_id', S.user.id);
           S.me.sexo = 'F';
@@ -207,6 +210,23 @@ function ativarCiclo(depois) {
     },
   );
 }
+/** registra o início da menstruação. Se já houver um início a até 10 dias dessa data, é a mesma menstruação:
+ * troca a data antiga pela nova (correção). Mesma data de novo não dá erro. Volta 'igual', 'novo', 'corrigido' ou null (falhou). */
+async function registrarInicioCiclo(data, inicios) {
+  const lista = inicios || [];
+  if (lista.includes(data)) return 'igual';
+  const dif = (a, b) => Math.abs(new Date(a + 'T12:00:00') - new Date(b + 'T12:00:00')) / 864e5;
+  const perto = lista.filter((d) => dif(d, data) <= 10);
+  if (perto.length) {
+    const { error } = await sb.from('nx_ciclo_inicios').delete().eq('aluno_id', S.user.id).in('data', perto);
+    if (error) return null;
+  }
+  const { error } = await sb
+    .from('nx_ciclo_inicios')
+    .upsert({ org_id: S.org.id, aluno_id: S.user.id, data }, { onConflict: 'aluno_id,data', ignoreDuplicates: true });
+  if (error) return null;
+  return perto.length ? 'corrigido' : 'novo';
+}
 /** folha para a aluna registrar a menstruação e ver a fase */
 function abrirCiclo(c, depois) {
   const inf = cicloInfo(c) || {};
@@ -216,26 +236,46 @@ function abrirCiclo(c, depois) {
     ${f ? `<p class="muted small" style="margin-top:6px">${inf.atraso ? 'A menstruação prevista ainda não foi registrada.' : `Dia ${inf.dia} de um ciclo de cerca de ${inf.ciclo} dias.`} ${f[2]}</p>` : '<p class="muted small" style="margin-top:6px">Registre o início da menstruação para o app calcular a sua fase e o seu treinador ajustar os treinos.</p>'}
     <button class="btn block" id="ci-hoje" style="margin-top:16px">Minha menstruação começou hoje</button>
     <label class="field" style="margin-top:12px"><span>Ou escolha a data em que começou</span><div class="row" style="gap:8px"><input class="input" type="date" id="ci-data" max="${hojeISO()}" value="${hojeISO()}"><button class="btn ghost sm" id="ci-salvar">Salvar</button></div></label>
+    <p class="tiny dim" style="margin-top:6px">Se a data estiver errada, é só escolher a certa e salvar: o app troca sozinho.</p>
     ${
       c && c.inicios && c.inicios.length
-        ? `<p class="tiny dim" style="margin-top:6px">Últimos registros: ${c.inicios
+        ? `<p class="tiny dim" style="margin-top:10px">Últimos registros (toque para apagar)</p><div class="chips" style="margin-top:6px">${c.inicios
             .slice(0, 4)
-            .map((d) => fmtCurto(d + 'T12:00:00'))
-            .join(' · ')}</p>`
+            .map(
+              (d) =>
+                `<button type="button" class="chip" data-ci-apaga="${esc(d)}">${fmtCurto(d + 'T12:00:00')} ${I.x || '×'}</button>`,
+            )
+            .join('')}</div>`
         : ''
     }
     <a class="link-btn small" href="#/saude" style="display:inline-block;margin-top:12px">Editar ou desativar o acompanhamento</a>
     <button class="btn ghost block" data-close style="margin-top:12px">Fechar</button>`,
     (r) => {
       const salvar = async (data) => {
-        const { error } = await sb
-          .from('nx_ciclo_inicios')
-          .upsert({ org_id: S.org.id, aluno_id: S.user.id, data }, { onConflict: 'aluno_id,data' });
-        if (error) return toast('Não foi possível salvar.', true);
+        const res = await registrarInicioCiclo(data, c && c.inicios);
+        if (!res) return toast('Não foi possível salvar. Confira a internet e tente de novo.', true);
         closeSheet();
-        toast('Registrado! A fase do seu ciclo foi atualizada.');
+        toast(
+          res === 'igual'
+            ? 'Essa data já estava registrada.'
+            : res === 'corrigido'
+              ? 'Data corrigida! A fase do seu ciclo foi atualizada.'
+              : 'Registrado! A fase do seu ciclo foi atualizada.',
+        );
         depois && depois();
       };
+      r.querySelectorAll('[data-ci-apaga]').forEach(
+        (b) =>
+          (b.onclick = async () => {
+            const d = b.dataset.ciApaga;
+            if (!confirm(`Apagar o registro de ${fmtCurto(d + 'T12:00:00')}?`)) return;
+            const { error } = await sb.from('nx_ciclo_inicios').delete().eq('aluno_id', S.user.id).eq('data', d);
+            if (error) return toast('Não foi possível apagar agora.', true);
+            closeSheet();
+            toast('Registro apagado.');
+            depois && depois();
+          }),
+      );
       r.querySelector('#ci-hoje').onclick = () => salvar(hojeISO());
       r.querySelector('#ci-salvar').onclick = () => {
         const v = r.querySelector('#ci-data').value;
@@ -306,7 +346,10 @@ async function marcarInicioSePreciso(diaK, inicios) {
   if (perto) return false;
   await sb
     .from('nx_ciclo_inicios')
-    .upsert({ org_id: S.org.id, aluno_id: S.user.id, data: diaK }, { onConflict: 'aluno_id,data' })
+    .upsert(
+      { org_id: S.org.id, aluno_id: S.user.id, data: diaK },
+      { onConflict: 'aluno_id,data', ignoreDuplicates: true },
+    )
     .then(
       () => {},
       () => {},
