@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261214035911';
+const NX_BUILD = 'v20261214040251';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -733,12 +733,12 @@ function staffSistema() {
     `<a class="hub-card" href="${h}" style="--d:${300 + n * 120}ms"><span class="hub-num">0${n + 1}</span><span class="hub-ic">${ic}</span><span class="hub-tx"><b>${t}</b><small>${d}</small></span><span class="hub-seta">${I.chev}</span><i class="hub-luz"></i></a>`;
   const hub = document.createElement('div');
   hub.id = 'nx-hub';
-  hub.innerHTML = `<canvas id="hub-cv"></canvas><div class="hub-grade"></div><div class="hub-brilho"></div><div class="hub-scan"></div>
+  hub.innerHTML = `<div class="nxl-hub" aria-hidden="true"><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l5"></i></div><canvas id="hub-cv"></canvas><div class="hub-grade"></div><div class="hub-brilho"></div><div class="hub-scan"></div>
     <div class="hub-lado"><div class="hub-orb">
       <span class="hub-anel a1"></span><span class="hub-anel a2"></span><span class="hub-anel a3"></span><span class="hub-radar"></span>
       <span class="hub-sat s1"></span><span class="hub-sat s2"></span><span class="hub-sat s3"></span>
       <span class="hub-onda"></span><span class="hub-onda o2"></span>
-      <img src="icons/simbolo.svg" alt="" class="hub-logo"></div></div>
+      <img src="icons/simbolo${document.documentElement.dataset.sazonal === 'natal' ? '-natal' : ''}.svg" alt="" class="hub-logo"></div></div>
     <div class="hub-c"><p class="hub-ey"><i></i>Nexos Performance e Saúde</p><h1 class="hub-h">Sistema<br>Nexos</h1><p class="hub-sub">Olá, ${esc(firstName(S.me && S.me.nome) || 'treinador')}. Escolha por onde começar.</p>
       <div class="hub-cards">${card('#/', I.today, 'Painel do treinador', 'Alunos, treinos, mensagens, planilhas e o dia a dia da assessoria', 0)}${card('#/laboratorio', LAB_IC, 'Laboratório Nexos', 'Dossiês de desempenho, visão da assessoria e evolução dos atletas', 1)}${card('#/aprimoramento', APR_IC, 'Aprimoramento intelectual', 'Estudo, questões e atualização científica da equipe', 2)}${card('#/dashboard', DASH_GRAF_IC, 'Dashboard', 'Feedbacks dados aos alunos e planilhas liberadas da semana', 3)}</div></div>
     <div class="hub-rod"><span>${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</span><span class="hub-on"><i></i>Sistema online</span></div>`;
