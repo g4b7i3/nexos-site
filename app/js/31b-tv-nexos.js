@@ -190,12 +190,10 @@ const tvEpocaNatal = () => {
   const d = new Date();
   return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1);
 };
-const TV_NATAL_HERO = tvYt(
-  'ctbDaK5iUHE',
-  'O Papai Noel Trapalhão (Leslie Nielsen)',
-  'NetMovies Comédia',
-  '2000 · comédia',
-);
+// fora: abre direto no YouTube (app ou site), sem tocar dentro da TV Nexos
+const TV_NATAL_HERO = tvYt('ajsMaZxSBkA', 'Esqueceram de Mim', 'Sessão Poltrona', '1990 · abre no YouTube', {
+  fora: true,
+});
 const TV_NATAL = [
   {
     id: 'natal',
@@ -203,6 +201,7 @@ const TV_NATAL = [
     sub: 'Filmes completos e dublados',
     itens: [
       TV_NATAL_HERO,
+      tvYt('ctbDaK5iUHE', 'O Papai Noel Trapalhão (Leslie Nielsen)', 'NetMovies Comédia', '2000 · comédia'),
       tvYt('5NSrxlggHlQ', 'De Repente... É Natal', 'NetMovies Família', '1 h 46'),
       tvYt('CUHQnw0VwTQ', 'Presente de Natal (Bruce Davison e Dee Wallace)', 'NetMovies Família', '2020 · drama'),
       tvYt('TmQanWvbeT8', 'Encontrando um Amor no Natal (Kevin Sorbo)', 'NetMovies Família', '2023'),
@@ -383,7 +382,7 @@ async function viewTv(sala) {
           `<section class="tv-sec"><h2 class="tv-sec-t">${esc(s.nome)}${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</h2><div class="tv-trilho">${s.itens.map((x) => tvCard(x, s.id)).join('')}</div></section>`,
       )
       .join('')}
-    <p class="tiny dim tv-nota">Vídeos publicados no YouTube pelos próprios donos: marcas, provas, federações, produtoras e distribuidoras de filmes gratuitos. Os anúncios, quando aparecem, são do YouTube. Vídeos marcados com EN são em inglês: ative a legenda em português na engrenagem do player.</p>`;
+    <p class="tiny dim tv-nota">Vídeos do YouTube, quase todos publicados pelos próprios donos: marcas, provas, federações, produtoras e distribuidoras de filmes gratuitos. Os anúncios, quando aparecem, são do YouTube. Vídeos marcados com EN são em inglês: ative a legenda em português na engrenagem do player.</p>`;
   const achar = (id, sec) => {
     const s = porSec[sec];
     return { item: (s && s.itens.find((x) => x.id === id)) || null, secao: s };
@@ -392,7 +391,8 @@ async function viewTv(sala) {
     const c = e.target.closest('[data-tv]');
     if (!c) return;
     const { item, secao } = achar(c.dataset.tv, c.dataset.sec);
-    if (item) tvTocar(item, secao);
+    if (item && item.fora) window.open(tvFora(item), '_blank', 'noopener');
+    else if (item) tvTocar(item, secao);
   };
   if (!infantil) tvBusca(document.getElementById('tv-busca'), busca);
 }
