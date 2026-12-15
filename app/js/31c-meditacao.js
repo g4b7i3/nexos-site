@@ -692,8 +692,10 @@ const meditCfg = () => {
   return c;
 };
 const meditSalvarCfg = (c) => store.set(MEDIT_CFG, c);
+// cada sessão guarda de quem é (u): no mesmo aparelho podem entrar contas diferentes
+const meditDono = (x) => !x.u || !S.user || x.u === S.user.id;
 function meditHist() {
-  return (store.get(MEDIT_KEY, []) || []).filter((x) => x && x.d && x.m > 0);
+  return (store.get(MEDIT_KEY, []) || []).filter((x) => x && x.d && x.m > 0 && meditDono(x));
 }
 const meditDia = (d) => {
   const x = new Date(d);
@@ -1910,22 +1912,24 @@ const meditLinha = (x) => ({
 });
 const meditPodeEnviar = () => !!(S.user && S.org && S.org.id && typeof sb !== 'undefined');
 function meditGravarLocal(h) {
+  const outros = (store.get(MEDIT_KEY, []) || []).filter((x) => x && !meditDono(x));
   store.set(
     MEDIT_KEY,
-    h.filter((x) => new Date(x.d).getTime() > Date.now() - 400 * 864e5),
+    [...outros, ...h].filter((x) => new Date(x.d).getTime() > Date.now() - 400 * 864e5),
   );
 }
 async function meditEnviar(itens) {
   if (!meditPodeEnviar() || !itens.length) return;
   try {
     const { error } = await sb.from('nx_meditacao').upsert(itens.map(meditLinha));
-    if (error) return;
+    // recusado pelo banco (sessão gravada por outra conta neste aparelho): para de tentar de novo a cada abertura
+    if (error && error.code !== '42501') return;
     const ids = new Set(itens.map((x) => x.id));
     meditGravarLocal(meditHist().map((x) => (ids.has(x.id) ? { ...x, env: 1 } : x)));
   } catch {}
 }
 function meditRegistrar(item) {
-  const x = { ...item, id: meditId() };
+  const x = { ...item, id: meditId(), u: S.user ? S.user.id : undefined };
   if (!x.ha) delete x.ha;
   meditGravarLocal([...meditHist(), x]);
   meditEnviar([x]);
@@ -1947,7 +1951,7 @@ async function meditSincronizar() {
   if (Date.now() - meditSincEm < 60e3) return;
   meditSincEm = Date.now();
   // o que ficou só no aparelho (inclusive o de antes de existir a tabela) sobe agora
-  const h = meditHist().map((x) => (x.id ? x : { ...x, id: meditId() }));
+  const h = meditHist().map((x) => ({ ...x, id: x.id || meditId(), u: S.user.id }));
   meditGravarLocal(h);
   await meditEnviar(h.filter((x) => !x.env));
   // e o que foi feito em outro aparelho desce
@@ -1972,6 +1976,7 @@ async function meditSincronizar() {
         k: x.k || r.id,
         humor: r.humor ?? x.humor,
         ha: r.humor_antes ?? x.ha,
+        u: S.user.id,
         env: 1,
       });
     });

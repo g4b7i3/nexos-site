@@ -412,6 +412,8 @@ let pedidoInstalar = null;
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   pedidoInstalar = e;
+  // o pedido pode chegar antes do login terminar: só redesenha a tela quando ela já está aberta com a conta carregada
+  if (!S.user || !S.org || !S.me) return;
   if (location.hash === '#/conexoes') viewConexoes();
   if (location.hash === '#/instalar' && AREA === 'treinador') viewInstalarTreinador();
 });
