@@ -6672,10 +6672,10 @@ html[data-tema="escuro"] .yg,html[data-tema="escuro"] .yg-folha{--yc:var(--s1);-
 .yg-t-relaxar{background:linear-gradient(170deg,#eef0f8,#d3d9ec)}
 .yg-objs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .yg-obj{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:12px;border-radius:20px;color:#0b1834;min-height:150px}
-.yg-obj>span{width:72px;height:72px;border-radius:16px;background:rgba(255,255,255,.65);padding:6px;margin-bottom:auto}
+.yg-obj-img{width:72px;height:72px;border-radius:16px;background:rgba(255,255,255,.65);padding:6px;margin-bottom:auto}.yg-obj-tx{display:block;min-width:0}.yg-obj-tx b,.yg-obj-tx small{display:block}
 .yg-obj b{font-size:.95rem;margin-top:10px}.yg-obj small{font-size:.76rem;color:#4a5a7c;line-height:1.3}
 .yg-objs .yg-obj:last-child{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px;min-height:0}
-.yg-objs .yg-obj:last-child>span{margin:0}.yg-objs .yg-obj:last-child b{margin-top:0}
+.yg-objs .yg-obj:last-child .yg-obj-img{margin:0;flex:none}.yg-objs .yg-obj:last-child b{margin-top:0}
 .yg-progs{display:flex;flex-direction:column;gap:10px}
 .yg-prog{display:flex;align-items:center;gap:14px;padding:12px;border-radius:20px;background:var(--yc);box-shadow:var(--ysh);color:var(--ink)}
 .yg-prog-img{flex:none;width:76px;height:76px;border-radius:16px;background:#eef4fb;padding:6px}
@@ -6840,3 +6840,32 @@ html[data-tema="escuro"] .yg,html[data-tema="escuro"] .yg-folha{--yc:var(--s1);-
 .yg-comecar svg{width:16px;height:16px}
 .yg-meta3 span{min-width:0}.yg-meta3 b{max-width:100%;overflow-wrap:anywhere}
 .yg-semana .grow,.yg-prog .grow,.yg-seqlista .grow,.yg-ob-op .grow{min-width:0}
+/* Yoga em qualquer celular: telas estreitas, baixas e letra grande */
+.yg-posturas{grid-template-columns:repeat(auto-fill,minmax(max(96px,30%),1fr))}
+.yg-pos b,.yg-pos small,.yg-cap b,.yg-obj b,.yg-obj small,.yg-prog b,.yg-seqlista b,.yg-tit,.yg-ola,.yp-nome,.yp-sk{overflow-wrap:anywhere;hyphens:auto}
+.mob-banner .grow{min-width:0}.mob-banner b{overflow-wrap:anywhere}
+.yg-player{gap:0}
+.yp-palco{flex:1 1 0;min-height:110px}
+.yp-disco{width:min(64vw,260px,34dvh);height:auto}
+.yp-resp{width:min(76vw,320px,42dvh)}
+@media (max-height:740px){
+  .yp-palco{margin-top:4px}
+  .yp-nome{font-size:1.25rem}
+  .yp-linha{margin-top:8px;gap:12px}
+  .yp-tempo{width:84px;height:84px}.yp-tempo b{font-size:1.7rem}
+  .yp-dica{display:none}
+  .yp-ctl{margin-top:10px;gap:22px}
+  .yp-play{width:58px;height:58px}
+  .yp-prox{margin-top:10px;padding:6px 12px 6px 6px}.yp-prox-img{width:40px;height:40px}
+}
+@media (max-height:620px){
+  .yp-sk,.yp-tt{display:none}
+  .yp-prox{display:none}
+  .yp-disco{width:min(56vw,30dvh)}
+}
+@media (max-width:340px){
+  .yg-objs{grid-template-columns:minmax(0,1fr)}
+  .yg-obj{min-height:0;flex-direction:row;align-items:center;gap:12px}.yg-obj-img{margin:0;flex:none}.yg-obj b{margin-top:0}
+  .yg-carr{grid-auto-columns:78%}
+  .yg-banner-img{width:36%}
+}

@@ -560,7 +560,7 @@ function ygHome() {
     <div class="yg-pills" id="yg-pills">${[['todas', 'Todas'], ...YG_OBJ.map((o) => [o[0], o[1]])].map(([k, n]) => `<button type="button" class="${ygFiltro === k ? 'on' : ''}" data-obj="${k}">${n}</button>`).join('')}</div>
     <div class="yg-carr">${lista.map(ygCartao).join('')}</div>
     <div class="yg-h"><h2>Por objetivo</h2></div>
-    <div class="yg-objs">${YG_OBJ.map(([k, n, d, f]) => `<button type="button" class="yg-obj yg-t-${k}" data-obj2="${k}"><span>${ygImg(f)}</span><b>${n}</b><small>${d}</small></button>`).join('')}</div>
+    <div class="yg-objs">${YG_OBJ.map(([k, n, d, f]) => `<button type="button" class="yg-obj yg-t-${k}" data-obj2="${k}"><span class="yg-obj-img">${ygImg(f)}</span><span class="yg-obj-tx"><b>${n}</b><small>${d}</small></span></button>`).join('')}</div>
     <div class="yg-h"><h2>Programas</h2></div>
     <div class="yg-progs">${YG_PROG.map((p) => {
       const f = Math.min(p.seq.length, R.prog[p.id] || 0);
