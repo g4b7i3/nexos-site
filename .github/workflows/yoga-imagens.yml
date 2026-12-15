@@ -1,0 +1,37 @@
+# Ramo yoga-imagens: busca e trata as fotos das posturas de yoga (Wikimedia Commons, licença livre) e grava o resultado
+# no próprio ramo. Não roda no main e não mexe no app publicado.
+name: yoga-imagens
+on:
+  push:
+    branches: [yoga-imagens]
+    paths: ['scripts/yoga/*.py', 'scripts/yoga/*.json', '.github/workflows/yoga-imagens.yml']
+permissions:
+  contents: write
+concurrency:
+  group: yoga-imagens
+  cancel-in-progress: true
+jobs:
+  imagens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: yoga-imagens
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q pillow numpy "rembg[cpu]==2.0.67" onnxruntime
+      - name: Buscar candidatas
+        if: hashFiles('scripts/yoga/escolhidas.json') == ''
+        run: python3 scripts/yoga/buscar.py
+      - name: Tratar as escolhidas
+        if: hashFiles('scripts/yoga/escolhidas.json') != ''
+        run: python3 scripts/yoga/tratar.py
+      - name: Gravar no ramo
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add scripts/yoga/saida
+          git commit -m "yoga: imagens geradas [skip ci]" || echo "nada novo"
+          git push origin HEAD:yoga-imagens
