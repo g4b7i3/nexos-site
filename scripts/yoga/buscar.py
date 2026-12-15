@@ -25,6 +25,10 @@ POSES = {
     'bebe': ['Ananda Balasana', 'happy baby pose'],
     'savasana': ['Savasana', 'Shavasana', 'corpse pose yoga'],
 }
+SO = [x for x in os.environ.get('SO', '').split(',') if x]
+EXTRA = {'cachorro': ['downward dog', 'Adho Mukha Svanasana pose', 'downward facing dog yoga pose']}
+if SO:
+    POSES = {k: EXTRA.get(k, POSES.get(k, [])) for k in SO}
 OK = ('CC0', 'Public domain', 'CC BY', 'CC BY-SA')
 os.makedirs('scripts/yoga/saida', exist_ok=True)
 
@@ -78,6 +82,6 @@ for pose, termos in POSES.items():
                 print('imagem ruim', c['titulo'], e)
         d.rectangle([x, y + H, x + W, y + H + 26], fill='#0b1834')
         d.text((x + 6, y + H + 6), f"{i}  {c['lic']}  {c['w']}x{c['h']}", fill='white')
-    folha.save(f'scripts/yoga/saida/folha-{pose}.jpg', quality=80)
+    folha.save(f'scripts/yoga/saida/folha-{pose}' + ('-extra' if SO else '') + '.jpg', quality=80)
     print(pose, len(cands))
-json.dump(todos, open('scripts/yoga/saida/candidatos.json', 'w'), ensure_ascii=False, indent=1)
+json.dump(todos, open('scripts/yoga/saida/candidatos' + ('-extra' if SO else '') + '.json', 'w'), ensure_ascii=False, indent=1)

@@ -31,6 +31,9 @@ jobs:
       - name: Tratar as escolhidas
         if: hashFiles('scripts/yoga/escolhidas.json') != ''
         run: python3 scripts/yoga/tratar.py
+      - name: Busca extra
+        if: hashFiles('scripts/yoga/extra.txt') != '' && hashFiles('scripts/yoga/saida/candidatos-extra.json') == ''
+        run: SO=$(cat scripts/yoga/extra.txt) python3 scripts/yoga/buscar.py
       - name: Gravar no ramo
         run: |
           git config user.name "github-actions"
