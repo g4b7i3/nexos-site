@@ -105,18 +105,18 @@
   "pagina": "https://commons.wikimedia.org/wiki/File:Eka_Pada_Rajakapotasana_-_One_Legged_Royal_Pigeon_Pose.jpg"
  },
  "borboleta": {
-  "titulo": "File:Xuan Lan Yoga.jpg",
-  "url": "https://upload.wikimedia.org/wikipedia/commons/9/9a/Xuan_Lan_Yoga.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
-  "autor": "Josean Muñoz Salvatierra",
+  "titulo": "File:Mr-yoga-bound-equal-angle-pose.jpg",
+  "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Mr-yoga-bound-equal-angle-pose.jpg",
+  "autor": "Mr. Yoga",
   "lic": "CC BY-SA 4.0",
-  "pagina": "https://commons.wikimedia.org/wiki/File:Xuan_Lan_Yoga.jpg"
+  "pagina": "https://commons.wikimedia.org/wiki/File:Mr-yoga-bound-equal-angle-pose.jpg"
  },
  "ponte": {
-  "titulo": "File:Setubandhasana oblique view.JPG",
-  "url": "https://upload.wikimedia.org/wikipedia/commons/c/cb/Setubandhasana_oblique_view.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
-  "autor": "Biswarup Ganguly",
-  "lic": "CC BY 3.0",
-  "pagina": "https://commons.wikimedia.org/wiki/File:Setubandhasana_oblique_view.JPG"
+  "titulo": "File:Setubandhasan.jpg",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/d/d7/Setubandhasan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "autor": "Rutvi Bhimani",
+  "lic": "CC BY 4.0",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Setubandhasan.jpg"
  },
  "savasana": {
   "titulo": "File:Corpse posture.jpg",
@@ -124,5 +124,12 @@
   "autor": "Satheesan.vn",
   "lic": "CC BY-SA 3.0",
   "pagina": "https://commons.wikimedia.org/wiki/File:Corpse_posture.jpg"
+ },
+ "cachorro": {
+  "titulo": "File:Downward-Facing-Dog.JPG",
+  "url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Downward-Facing-Dog.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+  "autor": "Iveto",
+  "lic": "CC BY 3.0",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Downward-Facing-Dog.JPG"
  }
 }
