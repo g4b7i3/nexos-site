@@ -14,6 +14,7 @@ function viewLogin() {
       <div class="row" style="gap:12px">${slashes}<span class="eyebrow">${AREA === 'treinador' ? 'Área do treinador' : 'Área do aluno'}</span></div>
     </div>
     <form id="f-login" class="card" autocomplete="on">
+      <div id="fid-entrar" hidden></div>
       <label class="field"><span>E-mail</span><input class="input" type="email" name="email" required autocomplete="username" inputmode="email" placeholder="seuemail@exemplo.com"></label>
       <label class="field"><span>Senha</span><div class="pass-wrap"><input class="input" type="password" name="senha" required autocomplete="current-password" placeholder="Sua senha"><button type="button" class="icon-btn" id="ver-senha" aria-label="Mostrar senha">${I.eye}</button></div></label>
       <button class="btn block" type="submit">Entrar ${I.arrow}</button>
@@ -79,7 +80,18 @@ function viewLogin() {
     } catch {}
     location.hash = '#/';
     router();
+    // oferece entrar com Face ID da próxima vez (uma vez; "Agora não" espera 30 dias)
+    setTimeout(fidOferecer, 1500);
   };
+  // entrar com Face ID (chave de acesso): botão no topo e sugestão no campo de e-mail
+  fidNaTelaDeEntrar(f, async (u) => {
+    S.user = u;
+    try {
+      await carregarPerfil();
+    } catch {}
+    location.hash = '#/';
+    router();
+  });
 }
 function viewOutraArea(destino) {
   $dock.hidden = true;

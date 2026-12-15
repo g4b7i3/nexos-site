@@ -848,6 +848,7 @@ async function viewFicha(token) {
           } catch {}
           if (location.hash !== '#/') location.hash = '#/';
           else router(); // a troca do endereço chama o router
+          setTimeout(fidOferecer, 2500); // já oferece entrar com Face ID nas próximas vezes
         } catch (er) {
           tela(
             `<div class="h3">Falta só um passo</div><p class="small muted" style="margin:6px 0 12px">${esc(er.message || 'Não conseguimos criar o seu acesso agora.')}</p><button class="btn block" id="receber">Tentar de novo</button>`,

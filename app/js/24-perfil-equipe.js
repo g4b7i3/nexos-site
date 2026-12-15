@@ -124,7 +124,8 @@ function viewPerfil() {
       <button type="button" class="list-item" id="trocar-foto2" style="width:100%;text-align:left"><span class="ativ-ic">${I.cam}</span><div class="grow"><b>Trocar foto</b><div class="small muted">Aparece para o seu ${S.staff ? 'aluno' : 'treinador'}</div></div>${I.chev}</button>
       ${S.staff ? '' : `<button type="button" class="list-item" id="trocar-capa" style="width:100%;text-align:left"><span class="ativ-ic">${I.cam}</span><div class="grow"><b>Foto de capa</b><div class="small muted">${S.me.capa_url ? 'Trocar ou ajustar a foto do topo da tela Hoje' : 'Uma foto sua no topo da tela Hoje'}</div></div>${I.chev}</button>`}
       <details class="list-item acc-item"><summary><span class="ativ-ic">${I.user}</span><div class="grow"><b>Trocar senha</b><div class="small muted">Toque para abrir</div></div>${I.chev}</summary>
-        <form id="f-senha" style="margin-top:12px"><label class="field"><span>Nova senha</span><input class="input" type="password" name="s1" minlength="6" required autocomplete="new-password"></label><label class="field"><span>Repita a nova senha</span><input class="input" type="password" name="s2" minlength="6" required autocomplete="new-password"></label><button class="btn block">Salvar nova senha</button></form></details></div>
+        <form id="f-senha" style="margin-top:12px"><label class="field"><span>Nova senha</span><input class="input" type="password" name="s1" minlength="6" required autocomplete="new-password"></label><label class="field"><span>Repita a nova senha</span><input class="input" type="password" name="s2" minlength="6" required autocomplete="new-password"></label><button class="btn block">Salvar nova senha</button></form></details>
+      <button type="button" class="list-item" id="fid-perfil" hidden style="width:100%;text-align:left"></button></div>
     ${
       S.staff
         ? `<form class="list-item" id="f-tel" style="display:block"><div class="row" style="gap:12px;align-items:flex-start"><span class="ativ-ic">${I.wa}</span><div class="grow"><b>Meu WhatsApp</b><div class="small muted">Aparece para os seus alunos (ex.: no botão de falar com você quando o acesso está pausado)</div>
@@ -294,6 +295,7 @@ function viewPerfil() {
       pc.disabled = false;
       c ? abrirCiclo(c, () => viewPerfil()) : ativarCiclo(() => viewPerfil());
     };
+  fidPerfilItem();
   document.getElementById('f-senha').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;

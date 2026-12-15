@@ -135,7 +135,12 @@ function buscaTelasAluno() {
     ['#/pagamentos', 'Pagamentos e plano', 'Mensalidades e formas de pagamento', 'mensalidade pix plano pagar boleto'],
     ['#/termos', 'Meus termos', 'Os termos que você assinou, em PDF', 'contrato termo assinatura'],
     ['#/notificacoes', 'Notificações', 'Os avisos do seu treinador e do app', 'avisos sino'],
-    ['#/perfil', 'Meu perfil', 'Foto, dados, cores do app e sair', 'foto dados senha sair tema cores escuro claro'],
+    [
+      '#/perfil',
+      'Meu perfil',
+      'Foto, dados, cores do app e sair',
+      'foto dados senha sair tema cores escuro claro face id biometria digital touch id entrar sem senha',
+    ],
     ['#/mais', 'Mais', 'Tudo o que tem no app', 'menu tudo'],
     ['/ajuda/', 'Central de ajuda', 'Tutoriais passo a passo de tudo do app', 'ajuda tutorial como usar duvida'],
     ['tour', 'Tour pelo app', 'Um passeio rápido por tudo o que o app faz', 'tour apresentacao'],
@@ -238,7 +243,12 @@ function buscaTelasEquipe() {
     ['#/meditacao', 'Meditação', 'Sessões guiadas', 'respiracao relaxar'],
     ['#/financeiro', 'Financeiro', 'Mensalidades, Pix e quem está em dia', 'mensalidade pix pagamento cobranca'],
     ['#/termos-equipe', 'Termos', 'Termos aceitos pelos alunos, em PDF', 'contrato termo'],
-    ['#/perfil', 'Perfil e equipe', 'Sua conta, notificações e cores do app', 'conta senha sair equipe cores tema'],
+    [
+      '#/perfil',
+      'Perfil e equipe',
+      'Sua conta, notificações e cores do app',
+      'conta senha sair equipe cores tema face id biometria digital touch id entrar sem senha',
+    ],
     [
       '#/saude-sistema',
       'Saúde do sistema',
