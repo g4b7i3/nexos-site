@@ -1465,16 +1465,18 @@ async function recadoChecar() {
 function recadoAbrir(r) {
   const nome = r.remetente_nome || 'Seu treinador';
   const primeiro = nome.split(/\s+/)[0];
+  // recado com destino: botão em destaque logo abaixo do texto, que leva direto para a tela
+  const destino = r.url && r.url !== '#/' ? { '#/yoga': 'Conhecer' }[r.url] || 'Ver agora' : '';
   const ov = document.createElement('div');
   ov.className = 'rc-ov';
   ov.innerHTML = `<div class="rc-card" role="dialog" aria-modal="true" aria-label="Recado do seu treinador">
     <div class="rc-who">${r.remetente_foto ? `<img src="${esc(r.remetente_foto)}" alt="">` : `<span class="rc-ini">${esc(primeiro.charAt(0))}</span>`}<div><div class="rc-t">Recado do seu treinador</div><div class="rc-n">${esc(nome)}</div></div></div>
     <div class="rc-msg">${esc(r.corpo || '')}</div>
+    ${destino ? `<button type="button" class="btn block" data-ver style="margin-top:16px">${destino}</button>` : ''}
     <div class="rc-sep"></div>
     <label class="rc-lb" for="rc-ta">Quer comentar?</label>
     <textarea class="textarea rc-ta" id="rc-ta" rows="3" maxlength="600" placeholder="Escreva para o ${esc(primeiro)}…"></textarea>
-    <button type="button" class="btn block" data-env style="margin-top:16px">Enviar comentário</button>
-    ${r.url && r.url !== '#/' ? `<button type="button" class="btn ghost block" data-ver style="margin-top:8px">Ver agora</button>` : ''}
+    <button type="button" class="btn ${destino ? 'ghost ' : ''}block" data-env style="margin-top:16px">Enviar comentário</button>
     <button type="button" class="btn ghost block" data-pular style="margin-top:8px">Pular</button>
   </div>`;
   document.body.appendChild(ov);
