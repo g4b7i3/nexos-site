@@ -6869,3 +6869,23 @@ html[data-tema="escuro"] .yg,html[data-tema="escuro"] .yg-folha{--yc:var(--s1);-
   .yg-carr{grid-auto-columns:78%}
   .yg-banner-img{width:36%}
 }
+/* letra muito grande: títulos nunca passam da largura da tela */
+.yg-ola{font-size:min(1.6rem,8.2vw)}
+.yg-tit{font-size:min(1.55rem,7.8vw)}
+.yg-hero-tx b{font-size:min(1.35rem,7vw)}
+.yg-h h2{font-size:min(1.1rem,5.6vw)}
+.yg-banner-tx b{font-size:min(1.3rem,6.4vw)}
+.yg-banner-tx span{font-size:min(.84rem,4vw)}
+.yg-obj b,.yg-cap b,.yg-prog b,.yg-seqlista b{font-size:min(.95rem,4.6vw)}
+.yg-obj small,.yg-cap small,.yg-prog small,.yg-seqlista small{font-size:min(.78rem,3.8vw)}
+.yg-pos b{font-size:min(.78rem,3.6vw)}.yg-pos small{font-size:min(.66rem,3.1vw)}
+.yg-meta3 b{font-size:min(1.02rem,5.4vw)}
+.yp-nome{font-size:min(1.45rem,7.4vw)}
+.yg-ob-t{font-size:min(1.3rem,6.8vw)}
+.yg-vp-top b{font-size:min(1rem,4.8vw)}
+.mob-banner b{font-size:min(1.12rem,5.6vw)}
+.yg-hero-pe span{min-width:0}
+.yp-tempo small{font-size:min(.72rem,3vw);white-space:nowrap}
+.yp-tempo b{font-size:min(2.1rem,9vw)}
+@media (max-height:740px){.yp-tempo b{font-size:min(1.7rem,7.4vw)}}
+.yp-comofaz{min-width:0}.yp-comofaz span{min-width:0;overflow-wrap:anywhere}
