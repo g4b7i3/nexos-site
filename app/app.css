@@ -6697,10 +6697,10 @@ html[data-tema="escuro"] .yg,html[data-tema="escuro"] .yg-folha{--yc:var(--s1);-
 .yg-cred{font-size:.72rem;color:var(--dim);margin-top:18px;line-height:1.5}
 .yg-capa{position:relative;margin:-18px -18px 0;padding:60px 40px 24px;height:330px;border-radius:0 0 32px 32px;background:linear-gradient(170deg,#e9f4ff,#c9e3ff)}
 .yg-capa-volta{position:absolute;left:16px;top:14px}
-.yg-det{padding-top:18px;padding-bottom:110px}
+.yg-det{padding-top:18px;padding-bottom:24px}
 .yg-pre2{font-size:.78rem;font-weight:800;color:var(--acc)}
 .yg-tit{font-family:var(--f-h);font-weight:800;font-size:1.55rem;line-height:1.15;margin-top:4px;letter-spacing:-.01em}
-.yg-meta3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px;border-radius:18px;background:var(--yc);box-shadow:var(--ysh)}
+.yg-meta3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px;border-radius:18px;background:var(--yc);box-shadow:var(--ysh)}
 .yg-meta3 span{display:flex;flex-direction:column;align-items:center;padding:12px 4px;font-size:.74rem;color:var(--mute);text-align:center}
 .yg-meta3 span+span{border-left:1px solid var(--line)}
 .yg-meta3 b{font-family:var(--f-h);font-size:1.02rem;color:var(--ink)}
@@ -6835,3 +6835,8 @@ html[data-tema="escuro"] .yg,html[data-tema="escuro"] .yg-folha{--yc:var(--s1);-
 .yg-splash .splash-bar{margin-top:8px}
 @keyframes ygNome{to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.yg-splash-nome{animation:none;opacity:1;transform:none}}
+
+.yg-comecar{margin-top:14px;min-height:54px;font-size:1rem;white-space:normal;line-height:1.25;text-align:center}
+.yg-comecar svg{width:16px;height:16px}
+.yg-meta3 span{min-width:0}.yg-meta3 b{max-width:100%;overflow-wrap:anywhere}
+.yg-semana .grow,.yg-prog .grow,.yg-seqlista .grow,.yg-ob-op .grow{min-width:0}

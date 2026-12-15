@@ -681,12 +681,13 @@ function ygDetalhe(s, prog) {
   layout('');
   $app.innerHTML = `<div class="yg">
     <div class="yg-capa yg-t-${s.obj}"><a class="yg-redondo yg-capa-volta" href="${prog ? '#/yoga/programa/' + prog.id : '#/yoga'}" aria-label="Voltar">${I.back}</a>${ygImg(s.capa)}</div>
-    <div class="yg-det"><span class="yg-pre2">${prog ? esc(prog.t) : ygObjN(s.obj)}</span><h1 class="yg-tit">${esc(s.t)}</h1><p class="yg-sub">${esc(s.s)}</p>
-    <div class="yg-meta3"><span><b>${ygMin(s)}</b>minutos</span><span><b>${s.it.length}</b>posturas</span><span><b>${s.nv}</b>nível</span></div>
+    <div class="yg-det"><span class="yg-pre2">${prog ? esc(prog.t) : 'Sessão guiada'} · ${s.nv}</span><h1 class="yg-tit">${esc(s.t)}</h1><p class="yg-sub">${esc(s.s)}</p>
+    <div class="yg-meta3"><span><b>${ygMin(s)}</b>minutos</span><span><b>${s.it.length}</b>posturas</span></div>
+    <button type="button" class="btn block yg-comecar" id="yg-ir">${I.play} Começar prática</button>
     <div class="yg-prec"><b>Você vai precisar</b><span>Tapete ou toalha</span><span>Roupa confortável</span><span>Uma almofada, se quiser</span></div>
     <div class="yg-h" style="margin-top:22px"><h2>Sequência</h2></div>
     <ol class="yg-seqlista">${s.it.map(([k, seg], i) => `<li><a href="#/yoga/postura/${k}"><span class="yg-sq-img">${ygImg(k)}</span><span class="grow"><b>${esc(YG_POS[k].n)}</b><small>${seg} s${ygLados(k) === 2 ? ' de cada lado' : ''}</small></span><span class="yg-sq-n">${i + 1}</span></a></li>`).join('')}</ol></div>
-    <div class="yg-fixo"><button type="button" class="btn block" id="yg-ir">${I.play} Começar prática</button></div></div>`;
+    </div>`;
   document.getElementById('yg-ir').onclick = () => ygPlayer(s, prog);
 }
 function ygPrograma(p) {
@@ -701,13 +702,14 @@ function ygPrograma(p) {
     <div class="yg-capa"><a class="yg-redondo yg-capa-volta" href="#/yoga" aria-label="Voltar">${I.back}</a>${ygImg(p.k)}</div>
     <div class="yg-det"><span class="yg-pre2">Programa</span><h1 class="yg-tit">${esc(p.t)}</h1><p class="yg-sub">${esc(p.s)}</p>
     <div class="yg-semana" style="margin-top:16px"><div class="yg-anel-w">${ygAnel(f / p.seq.length)}<b>${f}/${p.seq.length}</b></div><div class="grow"><b>${f >= p.seq.length ? 'Programa concluído' : f ? 'Continue de onde parou' : 'Comece pela primeira prática'}</b><small>Cada prática feita aqui conta no programa.</small></div></div>
+    ${f < p.seq.length ? `<button type="button" class="btn block yg-comecar" id="yg-ir">${I.play} ${f ? 'Continuar' : 'Começar'} o dia ${f + 1}</button>` : ''}
     <ol class="yg-seqlista" style="margin-top:16px">${p.seq
       .map((id, i) => {
         const s = ygSes(id);
         return `<li class="${i < f ? 'ok' : i === f ? 'atual' : ''}"><a href="#/yoga/sessao/${id}" data-prog-i="${i}"><span class="yg-sq-img">${ygImg(s.capa)}</span><span class="grow"><b>Dia ${i + 1} · ${esc(s.t)}</b><small>${ygMin(s)} min</small></span><span class="yg-sq-n">${i < f ? I.check : i + 1}</span></a></li>`;
       })
       .join('')}</ol></div>
-    ${f < p.seq.length ? `<div class="yg-fixo"><button type="button" class="btn block" id="yg-ir">${I.play} ${f ? 'Continuar' : 'Começar'}: ${esc(ygSes(p.seq[f]).t)}</button></div>` : ''}</div>`;
+    </div>`;
   const ir = document.getElementById('yg-ir');
   if (ir) ir.onclick = () => ygDetalhe(ygSes(p.seq[f]), p);
   $app.onclick = (e) => {
