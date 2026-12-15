@@ -1735,7 +1735,8 @@ function termometroCorrida(c, depois) {
             cansaco: corpo.cansaco ?? null,
             sono: corpo.sono ?? null,
             comentario: root.querySelector('#t-coment').value.trim() || null,
-            visto_treinador: false,
+            // o que o treinador já marcou como visto continua visto; só volta para a lista se o aluno relatar dor
+            ...(dor ? { visto_treinador: false } : {}),
           })
           .eq('id', c.id);
         if (error) {
