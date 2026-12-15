@@ -23,8 +23,11 @@ jobs:
           python-version: '3.11'
       - run: pip install -q pillow numpy "rembg[cpu]==2.0.67" onnxruntime
       - name: Buscar candidatas
-        if: hashFiles('scripts/yoga/escolhidas.json') == ''
+        if: hashFiles('scripts/yoga/escolhidas.json') == '' && hashFiles('scripts/yoga/saida/candidatos.json') == ''
         run: python3 scripts/yoga/buscar.py
+      - name: Séries de fotos
+        if: hashFiles('scripts/yoga/escolhidas.json') == '' && hashFiles('scripts/yoga/saida/series.json') == ''
+        run: python3 scripts/yoga/serie.py
       - name: Tratar as escolhidas
         if: hashFiles('scripts/yoga/escolhidas.json') != ''
         run: python3 scripts/yoga/tratar.py
