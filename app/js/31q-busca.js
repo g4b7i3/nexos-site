@@ -120,6 +120,12 @@ function buscaTelasAluno() {
       'espaco planetas galaxia via lactea cosmos astronomia',
     ],
     [
+      '#/yoga',
+      'Yoga',
+      'Sessões guiadas postura por postura, com vídeo, voz e som',
+      'yoga ioga asana postura alongar alongamento flexibilidade relaxar respiracao pombo cachorro guerreiro crianca ponte cobra savasana meditar',
+    ],
+    [
       '#/meditacao',
       'Meditação',
       'Sessões guiadas para acalmar, focar, recuperar e dormir',
@@ -223,6 +229,12 @@ function buscaTelasEquipe() {
     ['#/formularios', 'Formulários', 'Ficha de entrada para mandar no WhatsApp', 'formulario ficha entrada link'],
     ['#/tv', 'TV Nexos', 'Filmes e documentários de corrida', 'filme documentario'],
     ['#/espaco', 'Viagem pelo espaço', 'Sistema Solar e Via Láctea em 3D', 'espaco planetas galaxia cosmos'],
+    [
+      '#/yoga',
+      'Yoga',
+      'Sessões guiadas que os alunos veem',
+      'yoga ioga asana postura alongamento flexibilidade relaxar pombo cachorro guerreiro crianca ponte cobra savasana',
+    ],
     ['#/meditacao', 'Meditação', 'Sessões guiadas', 'respiracao relaxar'],
     ['#/financeiro', 'Financeiro', 'Mensalidades, Pix e quem está em dia', 'mensalidade pix pagamento cobranca'],
     ['#/termos-equipe', 'Termos', 'Termos aceitos pelos alunos, em PDF', 'contrato termo'],

@@ -1879,6 +1879,7 @@ function staffMais() {
   // agrupado pelo que o treinador quer fazer: acompanhar os alunos, falar com a equipe, cuidar da assessoria
   $app.innerHTML = `<p class="eyebrow">Mais</p><h1 class="h1">Gestão da assessoria</h1>
     ${buscaCampoHTML()}
+    ${ygBannerHTML()}
     <p class="sec-lbl">Acompanhar os alunos</p><div class="stack">
       ${souDonoApp() ? it('#/perfis', I.user, 'Perfis dos alunos', 'Só você vê: a página Hoje de cada aluno, foto e capa ampliadas e edição do perfil') : ''}
       ${it('#/contato', CONTATO_IC, `Feedback dos treinos${S.cache.contatoAtrasados ? ` <span class="tag warn">${S.cache.contatoAtrasados}</span>` : ''}`, 'Há quantos dias você não dá Visto ou comentário nos treinos de cada aluno')}
@@ -2111,6 +2112,7 @@ async function staffBiblioteca(aba) {
 /* ---------- aviso para todos os alunos (central de notificações + celular) ---------- */
 const AVISO_DESTINOS = [
   ['#/meditacao', 'Meditação'],
+  ['#/yoga', 'Yoga'],
   ['#/mobilidade', 'Alongamento e mobilidade'],
   ['#/', 'Tela Hoje'],
   ['#/planilha', 'Planilha'],

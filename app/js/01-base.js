@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261215005215';
+const NX_BUILD = 'v20261215131714';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -941,6 +941,7 @@ const dockAluno = () =>
         '#/relogio',
         '#/tv',
         '#/meditacao',
+        '#/yoga',
         '#/mobilidade',
         '#/recordes',
       ],
@@ -1007,6 +1008,7 @@ const dockStaff = () =>
         '#/agenda',
         '#/tv',
         '#/meditacao',
+        '#/yoga',
         '#/mobilidade',
         '#/termos-equipe',
         '#/aviso',
@@ -1309,6 +1311,7 @@ async function router() {
       if (a === 'espaco') return void location.replace(S.staff ? '/treinador/espaco/' : '/app/espaco/'); // Viagem pelo espaço (página fora do app)
       if (a === 'tv') return await viewTv(b);
       if (a === 'meditacao') return await viewMeditacao(b);
+      if (a === 'yoga') return await viewYoga(b, c);
       if (a === 'mobilidade') return await viewMobilidade(b);
       if (a === 'aviso') return await staffAviso();
       if (a === 'termos-equipe') return await staffTermos();
@@ -1392,6 +1395,7 @@ async function router() {
     if (a === 'espaco') return void location.replace(S.staff ? '/treinador/espaco/' : '/app/espaco/'); // Viagem pelo espaço (página fora do app)
     if (a === 'tv') return await viewTv(b);
     if (a === 'meditacao') return await viewMeditacao(b);
+    if (a === 'yoga') return await viewYoga(b, c);
     if (a === 'mobilidade') return await viewMobilidade(b);
     if (a === 'hyrox') return await viewHyrox(b, c);
     if (a === 'medalhas') return await viewMedalhas();
