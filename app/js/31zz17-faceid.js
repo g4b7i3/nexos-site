@@ -5,10 +5,13 @@
    - Entrar: botão "Entrar com Face ID" na tela de login e sugestão no campo de e-mail (preenchimento automático).
    - Ativar: depois de entrar com a senha (ou de terminar o cadastro) o app oferece uma vez; dá para ativar e
      remover em Perfil › Entrar com Face ID.
-   O supabase.js do app é anterior às passkeys, então as quatro chamadas ao Auth são feitas aqui direto. */
+   Quem confere as chaves é a função nx-passkey da Nexos (supabase/functions/nx-passkey), que guarda só a chave
+   pública e, quando a assinatura bate, devolve um código de entrada que o app troca por sessão (verifyOtp). */
 'use strict';
 
-const FID_URL = SUPABASE_URL + '/auth/v1';
+const FID_URL = SUPABASE_URL + '/functions/v1/nx-passkey';
+// a chave fica presa ao endereço oficial do app (RP ID); fora dele o recurso não aparece
+const FID_HOST = /(^|\.)nexosperformanceesaude\.com\.br$/;
 const FID_IC =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 15.5c1.4 1 3.6 1 5 0"/></svg>';
 
@@ -81,18 +84,18 @@ function fidJSON(c) {
   return out;
 }
 
-/* ---------- chamadas ao servidor de contas ---------- */
-async function fidPedir(metodo, caminho, corpo, comSessao) {
+/* ---------- chamadas à função nx-passkey ---------- */
+async function fidPedir(acao, corpo = {}, comSessao = false) {
   let jwt = SUPABASE_KEY;
   if (comSessao) {
     const { data } = await sb.auth.getSession();
     if (!data || !data.session) throw Object.assign(new Error('Entre na sua conta primeiro.'), { code: 'sem_sessao' });
     jwt = data.session.access_token;
   }
-  const r = await fetch(FID_URL + caminho, {
-    method: metodo,
+  const r = await fetch(FID_URL, {
+    method: 'POST',
     headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json' },
-    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    body: JSON.stringify({ ...corpo, acao }),
   });
   const t = await r.text();
   let j = null;
@@ -101,7 +104,7 @@ async function fidPedir(metodo, caminho, corpo, comSessao) {
   } catch {}
   if (!r.ok) {
     const code = (j && (j.error_code || j.code)) || 'http_' + r.status;
-    throw Object.assign(new Error((j && (j.msg || j.message || j.error_description)) || 'Falha ' + r.status), { code });
+    throw Object.assign(new Error((j && (j.msg || j.message)) || 'Falha ' + r.status), { code });
   }
   return j;
 }
@@ -113,17 +116,17 @@ function fidDisponivel() {
   fidPronto = (async () => {
     try {
       if (!window.PublicKeyCredential || !navigator.credentials || !window.isSecureContext) return false;
+      if (!FID_HOST.test(location.hostname) && !window.NX_FID_TESTE) return false;
       const plat = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false);
       if (!plat) return false;
-      // o servidor está com as passkeys ligadas? (guarda a resposta por um dia)
+      // a função está no ar? (guarda a resposta boa por um dia)
       const c = store.get('nx-fid-srv', null);
-      if (c && Date.now() - c.em < 864e5 && c.ok) return true;
+      if (c && c.ok && Date.now() - c.em < 864e5) return true;
       try {
-        await fidPedir('POST', '/passkeys/authentication/options', {});
+        await fidPedir('status');
         store.set('nx-fid-srv', { ok: true, em: Date.now() });
         return true;
-      } catch (e) {
-        store.set('nx-fid-srv', { ok: false, em: Date.now() - 864e5 + 6 * 3600e3 }); // tenta de novo em 6 h
+      } catch {
         return false;
       }
     } catch {
@@ -141,7 +144,7 @@ async function fidEntrar({ condicional = false } = {}) {
   if (fidAbort) fidAbort.abort();
   const ctrl = new AbortController();
   fidAbort = ctrl;
-  const o = await fidPedir('POST', '/passkeys/authentication/options', {});
+  const o = await fidPedir('entrada_opcoes');
   const pk = fidOpcoesEntrar(o.options);
   const cred = await navigator.credentials.get({
     publicKey: pk,
@@ -149,16 +152,10 @@ async function fidEntrar({ condicional = false } = {}) {
     ...(condicional ? { mediation: 'conditional' } : {}),
   });
   if (!cred) throw Object.assign(new Error('cancelado'), { name: 'NotAllowedError' });
-  const s = await fidPedir('POST', '/passkeys/authentication/verify', {
-    challenge_id: o.challenge_id,
-    credential: fidJSON(cred),
-  });
-  const sess = (s && s.session) || s;
-  if (!sess || !sess.access_token) throw new Error('Não foi possível abrir a sua sessão.');
-  const { data, error } = await sb.auth.setSession({
-    access_token: sess.access_token,
-    refresh_token: sess.refresh_token,
-  });
+  const s = await fidPedir('entrada_conferir', { challenge_id: o.challenge_id, credential: fidJSON(cred) });
+  if (!s || !s.token_hash) throw new Error('Não foi possível abrir a sua sessão.');
+  // a assinatura bateu: troca o código de entrada de uso único por uma sessão normal do app
+  const { data, error } = await sb.auth.verifyOtp({ token_hash: s.token_hash, type: 'magiclink' });
   if (error) throw error;
   return data.user;
 }
@@ -217,17 +214,12 @@ async function fidNaTelaDeEntrar(f, aoEntrar) {
 
 /* ---------- ativar neste aparelho ---------- */
 async function fidAtivar() {
-  const o = await fidPedir('POST', '/passkeys/registration/options', {}, true);
+  const o = await fidPedir('cadastro_opcoes', {}, true);
   const pk = fidOpcoesCriar(o.options);
   if (pk.authenticatorSelection) pk.authenticatorSelection.authenticatorAttachment ||= 'platform';
   const cred = await navigator.credentials.create({ publicKey: pk });
   if (!cred) throw Object.assign(new Error('cancelado'), { name: 'NotAllowedError' });
-  const r = await fidPedir(
-    'POST',
-    '/passkeys/registration/verify',
-    { challenge_id: o.challenge_id, credential: fidJSON(cred) },
-    true,
-  );
+  const r = await fidPedir('cadastro_conferir', { challenge_id: o.challenge_id, credential: fidJSON(cred) }, true);
   store.set('nx-fid', { uid: S.user && S.user.id, nome: S.me && S.me.nome, em: Date.now() });
   return r;
 }
@@ -301,7 +293,7 @@ async function fidGerenciar() {
       const pinta = async () => {
         let lista = [];
         try {
-          lista = (await fidPedir('GET', '/passkeys', undefined, true)) || [];
+          lista = (await fidPedir('listar', {}, true)) || [];
         } catch {
           r.querySelector('#fid-lista').innerHTML = '<p class="small muted">Não foi possível carregar agora.</p>';
           return;
@@ -337,7 +329,7 @@ async function fidGerenciar() {
         if (!d) return;
         if (!confirm('Remover este aparelho? Ele volta a entrar só com a senha.')) return;
         try {
-          await fidPedir('DELETE', '/passkeys/' + encodeURIComponent(d.dataset.del), undefined, true);
+          await fidPedir('remover', { id: d.dataset.del }, true);
           store.del('nx-fid');
           await pinta();
           fidPerfilItem();
