@@ -90,21 +90,27 @@
   "pagina": "https://commons.wikimedia.org/wiki/File:Eka_Pada_Rajakapotasana_-_One_Legged_Royal_Pigeon_Pose.jpg"
  },
  "borboleta": {
-  "arquivo": "File:Xuan Lan Yoga.jpg",
-  "autor": "Josean Muñoz Salvatierra",
+  "arquivo": "File:Mr-yoga-bound-equal-angle-pose.jpg",
+  "autor": "Mr. Yoga",
   "licenca": "CC BY-SA 4.0",
-  "pagina": "https://commons.wikimedia.org/wiki/File:Xuan_Lan_Yoga.jpg"
+  "pagina": "https://commons.wikimedia.org/wiki/File:Mr-yoga-bound-equal-angle-pose.jpg"
  },
  "ponte": {
-  "arquivo": "File:Setubandhasana oblique view.JPG",
-  "autor": "Biswarup Ganguly",
-  "licenca": "CC BY 3.0",
-  "pagina": "https://commons.wikimedia.org/wiki/File:Setubandhasana_oblique_view.JPG"
+  "arquivo": "File:Setubandhasan.jpg",
+  "autor": "Rutvi Bhimani",
+  "licenca": "CC BY 4.0",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Setubandhasan.jpg"
  },
  "savasana": {
   "arquivo": "File:Corpse posture.jpg",
   "autor": "Satheesan.vn",
   "licenca": "CC BY-SA 3.0",
   "pagina": "https://commons.wikimedia.org/wiki/File:Corpse_posture.jpg"
+ },
+ "cachorro": {
+  "arquivo": "File:Downward-Facing-Dog.JPG",
+  "autor": "Iveto",
+  "licenca": "CC BY 3.0",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Downward-Facing-Dog.JPG"
  }
 }
