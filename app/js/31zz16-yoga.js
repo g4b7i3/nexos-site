@@ -468,6 +468,30 @@ function ygResumo() {
   return { seq, feitas: semana.length, diasSem, prog };
 }
 
+/* ---------- abertura ---------- */
+let ygVeioDe = '';
+window.addEventListener('hashchange', (e) => (ygVeioDe = e.oldURL || ''));
+function ygAbertura() {
+  document.querySelectorAll('.yg-splash').forEach((x) => x.remove());
+  const natal = document.documentElement.dataset.sazonal === 'natal';
+  const logo = natal ? 'icons/simbolo-natal.svg' : 'icons/simbolo.svg';
+  const el = document.createElement('div');
+  el.className = 'nx-splash yg-splash';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<div class="splash-c"><div class="splash-logo"><span class="splash-ring"></span><img src="${logo}" alt=""><span class="splash-shine" style="-webkit-mask-image:url(${logo});mask-image:url(${logo})"></span></div><div class="yg-splash-nome">Yoga</div><div class="splash-bar"><i></i></div></div>`;
+  document.body.appendChild(el);
+  const t0 = Date.now();
+  // fica pelo menos o tempo da barra encher (como na abertura do app) e sai quando a tela estiver pronta
+  return () =>
+    setTimeout(
+      () => {
+        el.classList.add('saindo');
+        setTimeout(() => el.remove(), 420);
+      },
+      Math.max(0, 1500 - (Date.now() - t0)),
+    );
+}
+
 /* ---------- tela principal ---------- */
 let ygFiltro = 'todas',
   ygBusca = '';
@@ -480,8 +504,11 @@ async function viewYoga(a, b) {
   }
   layout('');
   $app.innerHTML = '<div class="sk-pag"><div class="skel" style="height:260px;margin-top:20px"></div></div>';
+  // abertura da Yoga (símbolo da Nexos com "Yoga" embaixo), igual à abertura do app, ao entrar vindo de fora da yoga
+  const abertura = !String(ygVeioDe).includes('#/yoga') ? ygAbertura() : null;
   await ygCarregar().catch(() => (ygDados = { lista: [], corr: null }));
   ygHome();
+  if (abertura) abertura();
   if (!S.staff && !(S.me && S.me.yoga)) ygComecar();
 }
 function ygRecomendada() {

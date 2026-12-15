@@ -6827,3 +6827,11 @@ html[data-tema="escuro"] .yg,html[data-tema="escuro"] .yg-folha{--yc:var(--s1);-
 .yg-banner-tx span{font-size:.84rem;opacity:.8;margin-top:6px;line-height:1.35}
 .yg-banner-tx em{align-self:flex-start;font-style:normal;margin-top:12px;font-size:.8rem;font-weight:800;padding:7px 14px;border-radius:999px;background:var(--p1);color:var(--h3)}
 .yg-banner-img{flex:none;width:42%;max-width:190px;display:grid;place-items:center;padding:12px;background:linear-gradient(170deg,#eaf5ff,#c6e1ff);border-radius:20px;margin:10px}
+/* abertura da Yoga: símbolo da Nexos com "Yoga" embaixo, no mesmo estilo da abertura do app */
+.yg-splash .splash-logo{width:min(44vw,190px)}
+.yg-splash .splash-ring{width:min(56vw,250px)}
+.yg-splash .splash-c{gap:18px}
+.yg-splash-nome{font-family:var(--f-h);font-weight:800;font-size:2rem;letter-spacing:.02em;color:#fff;opacity:0;transform:translateY(8px);animation:ygNome .6s cubic-bezier(.2,.8,.2,1) .45s forwards}
+.yg-splash .splash-bar{margin-top:8px}
+@keyframes ygNome{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.yg-splash-nome{animation:none;opacity:1;transform:none}}
