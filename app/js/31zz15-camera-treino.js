@@ -1751,18 +1751,29 @@ const CMV_IC =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="9.5" r="1.4"/><path d="M12 11v4l-2 3M12 15l2 3M9.5 12.5h5"/></svg>';
 const CMV_MODELO_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+// modelo completo: acompanha melhor o corpo (perna de trás, quadril dobrado, braço cruzando o tronco);
+// usado quando o celular roda a análise na placa de vídeo e dá conta de manter o ritmo
+const CMV_MODELO_FULL =
+  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
+const cmvLeve = () => {
+  try {
+    return localStorage.getItem('nx-cmv-leve') === '1';
+  } catch {
+    return false;
+  }
+};
 
-/* motor ao vivo: modelo leve (≈ 6 MB), guardado no aparelho depois da primeira vez */
-async function cmvModelo(prog) {
+/* baixa o modelo uma vez e guarda no aparelho */
+async function cmvModelo(url, prog) {
   let cache = null;
   try {
     cache = await caches.open('nx-modelos-v1');
-    const r = await cache.match(CMV_MODELO_URL);
+    const r = await cache.match(url);
     if (r) return new Uint8Array(await r.arrayBuffer());
   } catch {}
-  const r = await fetch(CMV_MODELO_URL);
+  const r = await fetch(url);
   if (!r.ok) throw new Error('modelo ' + r.status);
-  const total = +r.headers.get('content-length') || 5.8e6;
+  const total = +r.headers.get('content-length') || (url === CMV_MODELO_FULL ? 9.4e6 : 5.8e6);
   const leitor = r.body.getReader();
   const partes = [];
   let n = 0;
@@ -1780,33 +1791,90 @@ async function cmvModelo(prog) {
     o += pt.length;
   });
   try {
-    if (cache)
-      await cache.put(CMV_MODELO_URL, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } }));
+    if (cache) await cache.put(url, new Response(buf, { headers: { 'content-type': 'application/octet-stream' } }));
   } catch {}
   return buf;
 }
+const cmvOpcoes = (modelo, delegate) => ({
+  baseOptions: { modelAssetBuffer: modelo, delegate },
+  runningMode: 'VIDEO',
+  numPoses: 1,
+  minPoseDetectionConfidence: 0.5,
+  minPosePresenceConfidence: 0.5,
+  minTrackingConfidence: 0.5,
+});
 let _cmvMotor = null;
+// devolve { lm: PoseLandmarker, leve: bool }. Placa de vídeo com o modelo completo; sem placa, modelo leve no processador
 async function cmvMotor(prog) {
   if (_cmvMotor) return _cmvMotor;
   _cmvMotor = (async () => {
-    const [mp, modelo] = await Promise.all([import('/app/vendor/mediapipe/vision_bundle.mjs'), cmvModelo(prog)]);
+    const mp = await import('/app/vendor/mediapipe/vision_bundle.mjs');
     const files = await mp.FilesetResolver.forVisionTasks('/app/vendor/mediapipe/wasm');
-    const opc = (delegate) => ({
-      baseOptions: { modelAssetBuffer: modelo, delegate },
-      runningMode: 'VIDEO',
-      numPoses: 1,
-      minPoseDetectionConfidence: 0.5,
-      minPosePresenceConfidence: 0.5,
-      minTrackingConfidence: 0.5,
-    });
-    try {
-      return await mp.PoseLandmarker.createFromOptions(files, opc('GPU'));
-    } catch {
-      return await mp.PoseLandmarker.createFromOptions(files, opc('CPU'));
+    if (!cmvLeve()) {
+      try {
+        const lm = await mp.PoseLandmarker.createFromOptions(
+          files,
+          cmvOpcoes(await cmvModelo(CMV_MODELO_FULL, prog), 'GPU'),
+        );
+        return { lm, leve: false, mp, files };
+      } catch {}
     }
+    const leve = await cmvModelo(CMV_MODELO_URL, prog);
+    let lm;
+    try {
+      lm = await mp.PoseLandmarker.createFromOptions(files, cmvOpcoes(leve, 'GPU'));
+    } catch {
+      lm = await mp.PoseLandmarker.createFromOptions(files, cmvOpcoes(leve, 'CPU'));
+    }
+    return { lm, leve: true, mp, files };
   })();
   _cmvMotor.catch(() => (_cmvMotor = null));
   return _cmvMotor;
+}
+// celular que não deu conta do modelo completo: troca pelo leve (e lembra para as próximas vezes)
+async function cmvMotorLeve() {
+  try {
+    localStorage.setItem('nx-cmv-leve', '1');
+  } catch {}
+  const m = await _cmvMotor;
+  const buf = await cmvModelo(CMV_MODELO_URL);
+  let lm;
+  try {
+    lm = await m.mp.PoseLandmarker.createFromOptions(m.files, cmvOpcoes(buf, 'GPU'));
+  } catch {
+    lm = await m.mp.PoseLandmarker.createFromOptions(m.files, cmvOpcoes(buf, 'CPU'));
+  }
+  const velho = m.lm;
+  _cmvMotor = Promise.resolve({ ...m, lm, leve: true });
+  setTimeout(() => {
+    try {
+      velho.close();
+    } catch {}
+  }, 500);
+  return lm;
+}
+
+/* filtro "um euro" (o mesmo que o MediaPipe usa): parado, segura o tremido; rápido, solta e acompanha sem atraso */
+function cmvFiltro(minCorte = 1.5, beta = 0.1, dCorte = 3) {
+  let x0 = null,
+    dx0 = 0,
+    t0 = 0;
+  const a = (corte, dt) => 1 / (1 + 1 / (2 * Math.PI * corte * dt));
+  return (x, t) => {
+    if (x0 == null || t <= t0) {
+      x0 = x;
+      t0 = t;
+      return x;
+    }
+    const dt = Math.min(0.2, t - t0);
+    const dx = (x - x0) / dt;
+    const ad = a(dCorte, dt);
+    dx0 = ad * dx + (1 - ad) * dx0;
+    const ax = a(minCorte + beta * Math.abs(dx0), dt);
+    x0 = ax * x + (1 - ax) * x0;
+    t0 = t;
+    return x0;
+  };
 }
 
 // deixa a análise pronta antes de abrir a câmera (só quando o modelo já está guardado no celular, para não gastar dados)
@@ -1814,7 +1882,7 @@ async function cmvAquecer(baixar) {
   try {
     if (!baixar) {
       const c = await caches.open('nx-modelos-v1');
-      if (!(await c.match(CMV_MODELO_URL))) return;
+      if (!(await c.match(cmvLeve() ? CMV_MODELO_URL : CMV_MODELO_FULL)) && !(await c.match(CMV_MODELO_URL))) return;
     }
     const conex = navigator.connection;
     if (conex && conex.saveData) return;
@@ -1893,6 +1961,10 @@ async function cmvAbrir(ex, opc = {}) {
     motor = null,
     ana = cmvAnalisador(id, sub),
     lmS = null,
+    filtros = null,
+    modeloLeve = true,
+    tempos = [],
+    trocando = false,
     rastro = [],
     wake = null,
     voz = (() => {
@@ -1968,6 +2040,7 @@ async function cmvAbrir(ex, opc = {}) {
   el.querySelector('[data-troca]').onclick = async () => {
     face = face === 'user' ? 'environment' : 'user';
     lmS = null;
+    filtros = null;
     await ligar().catch(() => toast('Não foi possível trocar a câmera.', true));
   };
   el.querySelector('[data-lista]').onclick = () => {
@@ -1982,13 +2055,15 @@ async function cmvAbrir(ex, opc = {}) {
     const pMotor = cmvMotor((x) => {
       if (!baixando) {
         baixando = true;
-        prep('Carregando a análise', 'Na primeira vez baixa uns 6 MB. Depois fica guardado no celular.');
+        prep('Carregando a análise', 'Na primeira vez baixa até 9 MB. Depois fica guardado no celular.');
       }
       $('[data-prog]').style.width = Math.round(x * 100) + '%';
     });
     await ligar();
     if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen').catch(() => null);
-    motor = await pMotor;
+    const m = await pMotor;
+    motor = m.lm;
+    modeloLeve = m.leve;
   } catch (e) {
     const neg = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
     prep(
@@ -2027,7 +2102,20 @@ async function cmvAbrir(ex, opc = {}) {
       cv.height = Math.round(b.H * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, b.W, b.H);
+    // pinta aqui o mesmo quadro em que os pontos foram medidos: o esqueleto fica colado no corpo,
+    // sem o vídeo ao vivo passar na frente dele
+    try {
+      if (face === 'user') {
+        ctx.save();
+        ctx.translate(b.W, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(v, b.ox, b.oy, b.vw * b.s, b.vh * b.s);
+        ctx.restore();
+      } else ctx.drawImage(v, b.ox, b.oy, b.vw * b.s, b.vh * b.s);
+      if (!v.classList.contains('sob')) v.classList.add('sob');
+    } catch {
+      ctx.clearRect(0, 0, b.W, b.H);
+    }
     if (!lm) return;
     const T = (i) => tela(lm[i], b);
     const ok = (i) => (lm[i][2] ?? 1) > 0.45;
@@ -2168,12 +2256,33 @@ async function cmvAbrir(ex, opc = {}) {
       try {
         res = motor.detectForVideo(v, agora);
       } catch {}
+      // o modelo completo está pesado neste celular? passa para o leve sem parar a série
+      const gasto = performance.now() - agora;
+      if (!modeloLeve && !trocando) {
+        tempos.push(gasto);
+        if (tempos.length > 45) tempos.shift();
+        if (tempos.length === 45 && tempos.slice().sort((x, y) => x - y)[22] > 55) {
+          trocando = true;
+          cmvMotorLeve()
+            .then((lm) => {
+              motor = lm;
+              modeloLeve = true;
+            })
+            .catch(() => {})
+            .finally(() => (trocando = false));
+        }
+      }
       const pts = res && res.landmarks && res.landmarks[0];
       const b = { vw: v.videoWidth, vh: v.videoHeight };
       if (pts) {
         const lm = pts.map((p) => [p.x * b.vw, p.y * b.vh, p.visibility ?? 1]);
-        // suaviza o tremido sem atrasar o movimento
-        if (lmS) lm.forEach((p, i) => ((p[0] = lmS[i][0] * 0.2 + p[0] * 0.8), (p[1] = lmS[i][1] * 0.2 + p[1] * 0.8)));
+        // segura o tremido quando a pessoa está parada e acompanha sem atraso quando ela se mexe
+        const tq = agora / 1000;
+        if (!filtros) filtros = lm.map(() => [cmvFiltro(), cmvFiltro()]);
+        lm.forEach((p, i) => {
+          p[0] = filtros[i][0](p[0], tq);
+          p[1] = filtros[i][1](p[1], tq);
+        });
         lmS = lm;
         // de lado o braço e a perna de trás ficam escondidos: basta um dos dois lados de cada ponto aparecer
         const visto = (i) =>

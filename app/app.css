@@ -40788,3 +40788,7 @@ html[data-tema='escuro'] .yg-folha {
   width: 34px;
   height: 34px;
 }
+/* a imagem passa a ser pintada no quadro junto com o esqueleto; o vídeo segue rodando por baixo */
+.cmv-v.sob {
+  opacity: 0;
+}
