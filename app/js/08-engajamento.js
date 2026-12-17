@@ -2409,6 +2409,101 @@ function abrirReplay(c, perfil) {
 }
 
 /* ---------- 5) você contra você ---------- */
+/* natureza:puro:inicio */
+// que tipo de treino foi: 'int' (tiros, intervalado, fartlek, séries), 'forte' (ritmo contínuo, prova) ou 'leve'
+// (rodagem, regenerativo, longão). Comparar pace e FC só vale entre treinos da mesma natureza: num treino de tiros a
+// FC média sobe muito mais do que numa rodagem da mesma distância, e isso não é perda de condicionamento.
+const NAT_PLANO = {
+  intervalado: 'int',
+  tiros: 'int',
+  fartlek: 'int',
+  teste: 'int',
+  ritmo: 'forte',
+  prova: 'forte',
+  rodagem: 'leve',
+  regenerativo: 'leve',
+  longao: 'leve',
+};
+// a velocidade em janelas de 20 s mostra se houve alternância de esforço e recuperação
+function estruturaDaSerie(serie) {
+  const t = serie && serie.t,
+    v = serie && serie.vel;
+  if (!Array.isArray(t) || !Array.isArray(v) || t.length < 20) return null;
+  const jan = [];
+  let ini = t[0],
+    soma = 0,
+    n = 0;
+  for (let k = 0; k < t.length; k++) {
+    if (t[k] - ini >= 20) {
+      if (n) jan.push(soma / n);
+      ini = t[k];
+      soma = 0;
+      n = 0;
+    }
+    if (v[k] != null && isFinite(v[k])) {
+      soma += +v[k];
+      n++;
+    }
+  }
+  // tira o começo e o fim (largada e parada do relógio) e as paradas (semáforo, água)
+  const w = jan.slice(2, -2).filter((x) => x >= 0.8);
+  if (w.length < 12) return null;
+  // separa em dois grupos pela velocidade (o ponto de corte que mais afasta os grupos)
+  const ord = w.slice().sort((a, b) => a - b);
+  let melhor = -1,
+    corte = null;
+  for (let k = 2; k < ord.length - 1; k++) {
+    const A = ord.slice(0, k),
+      B = ord.slice(k);
+    const mA = A.reduce((x, y) => x + y, 0) / A.length,
+      mB = B.reduce((x, y) => x + y, 0) / B.length;
+    const sep = A.length * B.length * (mB - mA) ** 2;
+    if (sep > melhor) {
+      melhor = sep;
+      corte = (ord[k - 1] + ord[k]) / 2;
+    }
+  }
+  const rap = w.filter((x) => x > corte),
+    len = w.filter((x) => x <= corte);
+  const mR = rap.reduce((x, y) => x + y, 0) / rap.length,
+    mL = len.reduce((x, y) => x + y, 0) / len.length;
+  // blocos rápidos separados por trechos lentos
+  let blocos = 0;
+  for (let k = 0; k < w.length; k++) if (w[k] > corte && (k === 0 || w[k - 1] <= corte)) blocos++;
+  const fracRap = rap.length / w.length;
+  const int = mR / mL >= 1.3 && blocos >= 3 && fracRap >= 0.15 && fracRap <= 0.85;
+  return { int, blocos, razao: Math.round((mR / mL) * 100) / 100, fracRap: Math.round(fracRap * 100) / 100 };
+}
+// plano = { tipo, zona, titulo } da planilha (quando a corrida está ligada a um treino da planilha)
+function naturezaCorrida(c, plano) {
+  const est = estruturaDaSerie(c && c.analise && c.analise.serie);
+  const ti = String((plano && plano.titulo) || (c && c.titulo) || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  if (plano && NAT_PLANO[plano.tipo]) {
+    let n = NAT_PLANO[plano.tipo];
+    // ritmo em blocos (4 × 6 min) é treino de séries; rodagem na zona de limiar é treino forte
+    if (n === 'forte' && est && est.int) n = 'int';
+    if (n === 'leve' && /limiar|intervalado|tiros/.test(plano.zona || '')) n = 'forte';
+    return { n, fonte: 'planilha', chave: n === 'int' ? ti.replace(/\s+/g, ' ').trim() : n, rot: plano.titulo };
+  }
+  if (/tiro|interval|fartlek|\d+\s*[x×]\s*\d/.test(ti)) return { n: 'int', fonte: 'titulo', chave: null };
+  if (est && est.int) return { n: 'int', fonte: 'relogio', chave: null };
+  if (/regenerativ|rodagem|leve|long[aã]o|longo/.test(ti)) return { n: 'leve', fonte: 'titulo', chave: 'leve' };
+  if (c && c.rpe != null) return { n: c.rpe <= 4 ? 'leve' : c.rpe >= 6 ? 'forte' : 'cont', fonte: 'rpe', chave: null };
+  return { n: est ? 'cont' : null, fonte: 'relogio', chave: null };
+}
+// os dois treinos podem ser comparados?
+function mesmaNatureza(a, b, paceA, paceB) {
+  if (!a || !b || !a.n || !b.n) return false;
+  // treinos de séries só se comparam com a mesma sessão da planilha (6 × 800 m com 6 × 800 m)
+  if (a.n === 'int' || b.n === 'int') return a.n === b.n && !!a.chave && a.chave === b.chave;
+  const perto = paceA && paceB && Math.abs(paceA - paceB) <= 25;
+  if (a.n === 'cont' || b.n === 'cont') return !!perto; // contínuo sem tipo conhecido: só com ritmo parecido
+  return a.n === b.n && (a.fonte === 'planilha' && b.fonte === 'planilha' ? true : !!perto);
+}
+/* natureza:puro:fim */
 const distGeo = (a, b) => {
   const R = 6371000,
     dl = ((b[0] - a[0]) * Math.PI) / 180,
@@ -2421,15 +2516,28 @@ const distGeo = (a, b) => {
 /** quem = membro do aluno quando quem vê é o treinador (o texto fala do aluno, e não com ele) */
 async function vcvHTML(c, quem) {
   if (!ehCorrHist(c) || !c.distancia_m || c.distancia_m < 2000 || !c.duracao_s) return '';
-  const { data } = await sb
-    .from('nx_corridas')
-    .select('id,data,tipo,distancia_m,duracao_s,fc_media,rota')
-    .eq('aluno_id', c.aluno_id)
-    .neq('id', c.id)
-    .gte('data', isoDia(new Date(c.data) - 150 * 864e5))
-    .lte('data', isoDia(new Date(c.data) - 14 * 864e5))
-    .order('data')
-    .limit(120);
+  const [{ data }, plH] = await Promise.all([
+    sb
+      .from('nx_corridas')
+      .select(
+        'id,data,tipo,titulo,rpe,distancia_m,duracao_s,fc_media,rota,vel:analise->serie->vel,ts:analise->serie->t,plano:nx_plano_corrida(tipo,zona,titulo)',
+      )
+      .eq('aluno_id', c.aluno_id)
+      .neq('id', c.id)
+      .gte('data', isoDia(new Date(c.data) - 150 * 864e5))
+      .lte('data', isoDia(new Date(c.data) - 14 * 864e5))
+      .gte('distancia_m', Math.floor(c.distancia_m * 0.92))
+      .lte('distancia_m', Math.ceil(c.distancia_m * 1.08))
+      .order('data')
+      .limit(60),
+    c.plano_id
+      ? sb.from('nx_plano_corrida').select('tipo,zona,titulo').eq('id', c.plano_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  // só entra treino do mesmo tipo: tiros não se comparam com rodagem, rodagem não se compara com ritmo
+  const natH = naturezaCorrida(c, plH && plH.data);
+  if (!natH.n) return '';
+  const paceH0 = c.duracao_s / (c.distancia_m / 1000);
   const esteira = c.tipo === 'esteira',
     R = c.rota && c.rota.length > 5 ? c.rota : null;
   const cand = (data || []).filter(
@@ -2437,7 +2545,13 @@ async function vcvHTML(c, quem) {
       ehCorrHist(o) &&
       (o.tipo === 'esteira') === esteira &&
       o.duracao_s &&
-      Math.abs(o.distancia_m - c.distancia_m) / c.distancia_m <= 0.08,
+      Math.abs(o.distancia_m - c.distancia_m) / c.distancia_m <= 0.08 &&
+      mesmaNatureza(
+        natH,
+        naturezaCorrida({ ...o, analise: { serie: { vel: o.vel, t: o.ts } } }, o.plano),
+        paceH0,
+        o.duracao_s / (o.distancia_m / 1000),
+      ),
   );
   let alvo = null,
     mesmo = false;
@@ -2474,10 +2588,15 @@ async function vcvHTML(c, quem) {
         ? `Hoje o pace ficou ${-dp} s/km mais lento${dfc != null && dfc > 0 ? `, com ${dfc} batimentos a menos: treino mais controlado` : ''}. Treinos leves e dias de cansaço explicam boa parte dessa diferença.`
         : `Mesmo pace${dfc != null && dfc > 0 ? `, com ${dfc} batimentos a menos` : ''}.`;
   return `<div class="card vcv ${melhor ? 'melhor' : ''}"><span class="eyebrow">${quem ? 'Evolução na mesma distância' : 'Você contra você'}</span>
-    <p style="margin-top:6px">${mesmo ? 'Neste mesmo percurso' : 'Na mesma distância'}, em ${fmtDia(isoDia(alvo.data))}, ${quem ? esc(nm) : 'você'} fez <b>${fmtPace(pA)}</b>${fcA ? ` com FC média ${fcA}` : ''}. ${frase}</p>
+    <p style="margin-top:6px">${mesmo ? 'Neste mesmo percurso' : 'Na mesma distância'} e no mesmo tipo de treino (${esc(natNome(natH))}), em ${fmtDia(isoDia(alvo.data))}, ${quem ? esc(nm) : 'você'} fez <b>${fmtPace(pA)}</b>${fcA ? ` com FC média ${fcA}` : ''}. ${frase}</p>
     <div class="vcv-g"><div><span>${fmtCurto(alvo.data)}</span><b>${fmtPace(pA).replace('/km', '')}</b><small>${fcA ? fcA + ' bpm' : ''}</small></div><i>${I.chev}</i><div class="hj"><span>Hoje</span><b>${fmtPace(pH).replace('/km', '')}</b><small>${fcH ? fcH + ' bpm' : ''}</small></div></div>
     ${def != null && Math.abs(def) >= 2 ? `<p class="tiny dim" style="margin-top:6px">Eficiência aeróbia (velocidade por batimento): ${def > 0 ? '+' : ''}${def}%. ${def > 0 ? 'Sinal de condicionamento melhor.' : ''}</p>` : ''}</div>`;
 }
+
+const natNome = (n) =>
+  n.n === 'int'
+    ? n.rot || 'séries'
+    : { leve: 'treino leve', forte: 'treino forte', cont: 'corrida contínua em ritmo parecido' }[n.n] || 'corrida';
 
 /* ---------- 6) antes e depois de 3 meses ---------- */
 function janela(h, ini, fim) {
