@@ -1,7 +1,7 @@
 /* Nexos App · Minha voz.
    O treinador grava frases curtas uma vez (tela Mais › Minha voz) e o GPS do aluno toca a voz dele nos momentos do
    treino: começo, aquecimento, tiros, recuperação, fora do ritmo, metade e fim. Números (pace, km, tempo) continuam
-   com a voz do celular. Cada aluno ouve o próprio treinador. Os áudios ficam guardados no celular do aluno, para
+   com a voz do app. Cada aluno ouve o próprio treinador. Os áudios ficam guardados no celular do aluno, para
    tocar sem internet. Gravação convertida para WAV (toca em Android e iPhone), sem silêncio no começo e no fim. */
 'use strict';
 
@@ -128,14 +128,14 @@ async function staffMinhaVoz() {
   };
   const feitas = VOZ_FRASES.filter(([k]) => gr[k]).length;
   $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a><p class="eyebrow">Treino pelo celular</p><h1 class="h1">Minha voz</h1>
-    <p class="small muted" style="margin-top:6px">Grave cada frase uma vez. Quando seus alunos treinarem pelo GPS do app, eles ouvem a sua voz nesses momentos. Os números (pace, km e tempo) continuam com a voz do celular, logo depois da sua.</p>
+    <p class="small muted" style="margin-top:6px">Grave cada frase uma vez. Quando seus alunos treinarem pelo GPS do app, eles ouvem a sua voz nesses momentos. Os números (pace, km e tempo) continuam com a voz do app, logo depois da sua.</p>
     <div class="pe-resumo voz-res"><div class="${feitas === VOZ_FRASES.length ? 'ok' : ''}"><b>${feitas} de ${VOZ_FRASES.length}</b><span>frases gravadas</span></div></div>
     <div class="card voz-dicas"><b class="small">Para ficar bom</b><ul class="small muted">
       <li>Lugar silencioso, sem vento e sem música.</li>
       <li>Celular a um palmo da boca.</li>
       <li>Fale com a energia do treino, do seu jeito. Pode mudar as palavras, desde que a frase sirva para aquele momento.</li>
       <li>Frase curta, de 1 a 4 segundos. A gravação para sozinha em ${VOZ_MAX_S} segundos.</li>
-      <li>Frase que você não gravar fica com a voz do celular, como hoje.</li>
+      <li>Frase que você não gravar fica com a voz do app, como hoje.</li>
     </ul></div>
     <div class="stack" style="margin-top:14px">${VOZ_FRASES.map(cartao).join('')}</div>`;
 
@@ -159,7 +159,7 @@ async function staffMinhaVoz() {
           .from('nx-audios')
           .remove([g.path])
           .catch(() => {});
-        toast('Frase apagada. Nesse momento volta a voz do celular.');
+        toast('Frase apagada. Nesse momento volta a voz do app.');
         staffMinhaVoz();
       };
     const bt = c.querySelector('.voz-gravar');

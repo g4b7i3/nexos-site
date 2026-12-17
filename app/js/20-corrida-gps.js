@@ -331,9 +331,12 @@ async function viewGps(id, modo) {
   const minha = () => $app._gps === tela; // outra tela do treino abriu: esta para de mexer na página
   const $ = (s) => document.getElementById(s);
 
-  // som, vibração e voz nas trocas. Tudo sai pelo Web Audio e pela voz do celular, que tocam junto com a música
-  // (ela só abaixa um pouco). Um elemento <audio> tomaria o som do aparelho: a música do aluno parava a cada aviso e,
-  // no iPhone, os bipes sumiam (dez/2026)
+  // som, vibração e voz nas trocas. Tudo sai pelo Web Audio, que toca junto com a música do aluno. Um elemento <audio> ou
+  // a voz do próprio iPhone (speechSynthesis) tomam o som do aparelho: o Spotify para a cada aviso (dez/2026)
+  const iphone =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  let somAte = 0; // a voz espera o bipe da troca terminar
   const somPronto = () => {
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
@@ -343,10 +346,22 @@ async function viewGps(id, modo) {
       return null;
     }
   };
-  // iPhone (Safari 17+): som do app misturado com a música, sem interromper
-  try {
-    if (navigator.audioSession) navigator.audioSession.type = 'ambient';
-  } catch {}
+  // iPhone (Safari 17+): som do app misturado com a música, sem interromper. Nesse modo o iPhone no silencioso cala o app
+  // (aviso na tela antes de começar); ao sair do treino volta ao normal, para os vídeos e a meditação
+  const modoSom = (t) => {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = t;
+    } catch {}
+  };
+  modoSom('ambient');
+  const aoSair = () => {
+    if (location.hash.startsWith('#/gps/')) return;
+    window.removeEventListener('hashchange', aoSair);
+    pararFrase();
+    modoSom('auto');
+  };
+  window.addEventListener('hashchange', aoSair);
+  vozGuia(); // já deixa a voz no celular
   // tom no estilo dos relógios: curto e grave na contagem, longo e agudo quando começa a parte nova
   const tom = (freq, dur, vol = 0.45) => {
     try {
@@ -359,11 +374,12 @@ async function viewGps(id, modo) {
       g.connect(actx.destination);
       const t0 = actx.currentTime;
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(vol * 0.35, t0 + 0.01);
-      g.gain.setValueAtTime(vol * 0.35, t0 + dur - 0.03);
+      g.gain.exponentialRampToValueAtTime(vol * 0.7, t0 + 0.01);
+      g.gain.setValueAtTime(vol * 0.7, t0 + dur - 0.03);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       o.start(t0);
       o.stop(t0 + dur + 0.02);
+      somAte = t0 + dur + 0.1;
     } catch {}
   };
   const beep = (n = 1) => {
@@ -377,26 +393,17 @@ async function viewGps(id, modo) {
         g.connect(actx.destination);
         const t0 = actx.currentTime + 0.03 + i * 0.28;
         g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(0.4, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.6, t0 + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
         o.start(t0);
         o.stop(t0 + 0.22);
+        somAte = t0 + 0.3;
       }
     } catch {}
   };
-  const falar = (t) => {
-    if (!st.voz || !window.speechSynthesis) return;
-    try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(t);
-      u.lang = 'pt-BR';
-      u.rate = 1.05;
-      speechSynthesis.speak(u);
-    } catch {}
-  };
-  // voz do treinador (Minha voz): toca as frases gravadas e, em seguida, os números com a voz do celular.
+  // voz do treinador (Minha voz): toca as frases gravadas e, em seguida, os números com a voz do app.
   // Sem nenhuma frase gravada para aquele momento, fica a fala de sempre (semVoz).
-  const voz = { urls: {}, buf: {}, fonte: null };
+  const voz = { urls: {}, buf: {}, fontes: [], vez: 0 };
   vozCarregar(vozDeQuem())
     .then((m) => (voz.urls = m))
     .catch(() => {});
@@ -410,49 +417,77 @@ async function viewGps(id, modo) {
     return voz.buf[c];
   };
   const pararFrase = () => {
+    voz.vez++;
+    voz.fontes.forEach((f) => {
+      try {
+        f.onended = null;
+        f.stop();
+      } catch {}
+    });
+    voz.fontes = [];
     try {
-      if (voz.fonte) voz.fonte.stop();
+      speechSynthesis.cancel();
     } catch {}
-    voz.fonte = null;
+  };
+  // fala um texto em trechos gravados. Sem eles (primeira vez sem internet), o Android usa a voz do aparelho, que não para
+  // a música; o iPhone fica só nos bipes
+  const falarTexto = (t, vez, depois) => {
+    const seguir = () => voz.vez === vez && depois && depois();
+    const a = somPronto();
+    const reserva = () => {
+      if (voz.vez !== vez) return;
+      if (iphone || !window.speechSynthesis) return seguir();
+      try {
+        const u = new SpeechSynthesisUtterance(t);
+        u.lang = 'pt-BR';
+        u.rate = 1.05;
+        u.onend = seguir;
+        speechSynthesis.speak(u);
+      } catch {
+        seguir();
+      }
+    };
+    if (!a) return reserva();
+    vozGuiaTocar(a, t, somAte, () => voz.vez === vez)
+      .then((r) => {
+        if (!r) return reserva();
+        if (!r.fontes.length) return;
+        voz.fontes = r.fontes;
+        r.fontes[r.fontes.length - 1].onended = seguir;
+      })
+      .catch(reserva);
+  };
+  const falar = (t) => {
+    if (!st.voz || !t) return;
+    pararFrase();
+    falarTexto(t, voz.vez);
   };
   const dizer = (itens, semVoz) => {
     if (!st.voz) return;
     const fila = itens.filter((x) => x && (x.t || voz.urls[x.c]));
     if (!fila.some((x) => x.c)) return semVoz && falar(semVoz);
-    try {
-      speechSynthesis.cancel();
-    } catch {}
     pararFrase();
+    const vez = voz.vez;
     const proximo = () => {
       const x = fila.shift();
-      if (!x) return;
-      if (x.t) {
-        if (!window.speechSynthesis) return proximo();
-        try {
-          const u = new SpeechSynthesisUtterance(x.t);
-          u.lang = 'pt-BR';
-          u.rate = 1.05;
-          u.onend = proximo;
-          speechSynthesis.speak(u);
-        } catch {
-          proximo();
-        }
-        return;
-      }
+      if (!x || voz.vez !== vez) return;
+      if (x.t) return falarTexto(x.t, vez, proximo);
       vozBuf(x.c)
         .then((b) => {
           if (!b) throw new Error('sem áudio');
+          if (voz.vez !== vez) return;
           const f = actx.createBufferSource();
           f.buffer = b;
           f.connect(actx.destination);
-          f.onended = () => {
-            if (voz.fonte === f) voz.fonte = null;
-            proximo();
-          };
-          voz.fonte = f;
-          f.start();
+          f.onended = proximo;
+          voz.fontes = [f];
+          f.start(Math.max(actx.currentTime, somAte));
         })
-        .catch(() => (fila.length ? proximo() : semVoz && falar(semVoz)));
+        .catch(() => {
+          if (voz.vez !== vez) return;
+          if (fila.length) proximo();
+          else if (semVoz) falar(semVoz);
+        });
     };
     proximo();
   };
@@ -477,15 +512,18 @@ async function viewGps(id, modo) {
     if (!c || !c.ativo || st.metro === false || st.estado !== 'correndo') return metroParar();
     metroTocar(c.bpm).catch(() => {});
   };
-  const paceFala = (s) => {
-    const x = Math.round(s);
-    return `${Math.floor(x / 60)} e ${String(x % 60).padStart(2, '0')}`;
-  };
+  const paceFala = vozPace;
   const anunciar = (s, primeiro) => {
     if (!s) return;
     const z = ZONAS_INFO[s.z] || ZONAS_INFO.leve;
     const i = passos.indexOf(s);
-    const txt = `${gpsNomePasso(s)}. ${gpsAlvoTxt(s).replace(',', ' vírgula ').replace(/ km$/, ' quilômetros').replace(/ m$/, ' metros').replace(/ min$/, ' minutos')}. ${z.d.replace(/\s*\(.*\)/, '')}, ${est ? `velocidade de ${kmhDe(s.pb).replace(',', ' vírgula ')} a ${kmhDe(s.pa).replace(',', ' vírgula ')}` : `pace de ${paceFala(s.pa)} a ${paceFala(s.pb)}`}.`;
+    // caminhada, livre e quem ainda não tem ritmo definido: sem pace na fala
+    const ritmo = !s.pa
+      ? ''
+      : est
+        ? `, velocidade de ${vozDecimal(kmhDe(s.pb))} a ${vozDecimal(kmhDe(s.pa))}`
+        : `, pace de ${paceFala(s.pa)} a ${paceFala(s.pb)}`;
+    const txt = `${gpsNomePasso(s)}. ${vozAlvo(s)}.${alvoLivre(s) ? '' : ` ${z.d.replace(/\s*\(.*\)/, '')}${ritmo}.`}`;
     dizer([primeiro && { c: 'inicio' }, { c: vozChavePasso(s, i > 0 ? passos[i - 1] : null) }, { t: txt }], txt);
   };
   const vibrar = (p2) => {
@@ -673,7 +711,7 @@ async function viewGps(id, modo) {
         : '';
     $('g-onde').innerHTML =
       E === 'pronto'
-        ? `<div class="g2-onde" role="radiogroup" aria-label="Onde você vai correr"><button type="button" role="radio" aria-checked="${!est}" data-onde="rua" class="${est ? '' : 'on'}">${I.run}<span><b>Na rua</b><small>GPS e mapa</small></span></button><button type="button" role="radio" aria-checked="${est}" data-onde="esteira" class="${est ? 'on' : ''}">${GPS_IC.esteira}<span><b>Na esteira</b><small>Sem GPS</small></span></button></div>`
+        ? `<div class="g2-onde" role="radiogroup" aria-label="Onde você vai correr"><button type="button" role="radio" aria-checked="${!est}" data-onde="rua" class="${est ? '' : 'on'}">${I.run}<span><b>Na rua</b><small>GPS e mapa</small></span></button><button type="button" role="radio" aria-checked="${est}" data-onde="esteira" class="${est ? 'on' : ''}">${GPS_IC.esteira}<span><b>Na esteira</b><small>Sem GPS</small></span></button></div>${iphone ? '<p class="tiny muted" style="margin:8px 4px 12px">Para ouvir os bipes e a voz junto com a sua música, tire o iPhone do modo silencioso.</p>' : ''}`
         : '';
     $('g-bts').innerHTML =
       E === 'pronto'
@@ -749,6 +787,7 @@ async function viewGps(id, modo) {
       if (!c.classList.contains('g2-sw')) return;
       if (c.id === 'o-voz') {
         st.voz = c.checked;
+        if (!st.voz) pararFrase();
         salvar();
       }
       if (c.id === 'o-metro') {
@@ -808,10 +847,7 @@ async function viewGps(id, modo) {
       btsChave = '';
       desenha();
       if (st.voz) falar('Voz ligada.');
-      else
-        try {
-          speechSynthesis.cancel();
-        } catch {}
+      else pararFrase();
     });
     b('g-desc', () => {
       if (!confirm('Descartar o treino em andamento?')) return;
@@ -837,7 +873,7 @@ async function viewGps(id, modo) {
       const pa = paceAgora();
       if (pa) rest = ((s.d - (st.dist - st.pIni.d)) / 1000) * pa;
     }
-    if (rest == null || rest <= 0 || rest > 5.2) return;
+    if (rest == null || rest <= 0 || rest > 5.05) return;
     const n = Math.ceil(rest - 0.05);
     if (n >= 1 && n < contou) {
       contou = n;
@@ -1206,9 +1242,7 @@ async function viewGps(id, modo) {
     soltarTela();
     metroParar();
     document.removeEventListener('visibilitychange', onVis);
-    try {
-      speechSynthesis.cancel();
-    } catch {}
+    pararFrase();
   };
   const finalizar = () => {
     if (!est) {
@@ -1355,7 +1389,10 @@ async function viewGps(id, modo) {
   const onVis = () => {
     // não zera o último ponto: o trecho em que a tela ficou apagada (sem GPS) entra em linha reta na distância
     if (document.visibilityState === 'visible') {
-      if (st.estado === 'correndo') pedirTela();
+      if (st.estado === 'correndo') {
+        pedirTela();
+        somPronto(); // ligação ou tela apagada deixam o som parado
+      }
       desenha();
     } else salvar();
   };

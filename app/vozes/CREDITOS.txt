@@ -1,0 +1,3 @@
+Voz da corrida guiada (app Nexos)
+Trechos gerados pela Nexos com scripts/voz/gerar.py: voz sintética "pf_dora" do modelo Kokoro 82M (hexgrad),
+licença Apache 2.0 (https://huggingface.co/hexgrad/Kokoro-82M). Não é a voz de uma pessoa real.
