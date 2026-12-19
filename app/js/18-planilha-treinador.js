@@ -657,9 +657,17 @@ function guiaPlanilha() {
 // se a tela mudar no meio de um arrasto, não deixa a cópia do item presa
 addEventListener('hashchange', () => {
   document.querySelectorAll('.fantasma').forEach((g) => g.remove());
-  document.body.classList.remove('arrastando');
-  document.documentElement.classList.remove('trava-scroll');
+  arrastoModo(false);
 });
+// liga e desliga o modo de arrasto mexendo só nos elementos que mudam (lixeira, barra de baixo e a área):
+// trocar classe no <html> ou no <body> obrigava o celular a recalcular o estilo da página inteira
+function arrastoModo(on, root) {
+  document.querySelectorAll('.lixeira').forEach((l) => l.classList.toggle('ver', on));
+  const dock = document.getElementById('dock');
+  if (dock) dock.classList.toggle('some-arrasto', on);
+  document.querySelectorAll('.arrastando-area').forEach((a) => a.classList.remove('arrastando-area'));
+  if (on && root) root.classList.add('arrastando-area');
+}
 function arrastar(root, { item, alvo, soltar, handle }) {
   let st = null;
   let bloqueiaClique = false;
@@ -669,10 +677,10 @@ function arrastar(root, { item, alvo, soltar, handle }) {
     if (st.ghost) st.ghost.remove();
     if (st.alvoEl) st.alvoEl.classList.remove('alvo-on');
     if (st.el) st.el.classList.remove('arrastando-origem');
-    document.body.classList.remove('arrastando');
-    document.documentElement.classList.remove('trava-scroll');
+    arrastoModo(false);
     removeEventListener('scroll', segura);
     cancelAnimationFrame(st.raf);
+    cancelAnimationFrame(st.rafAlvo);
     st = null;
   };
   // trava a página enquanto arrasta (no celular o dedo não pode rolar a tela)
@@ -683,7 +691,6 @@ function arrastar(root, { item, alvo, soltar, handle }) {
     st.ativo = true;
     bloqueiaClique = true;
     st.sy = scrollY;
-    document.documentElement.classList.add('trava-scroll');
     addEventListener('scroll', segura, { passive: true });
     const r = st.el.getBoundingClientRect();
     const g = st.el.cloneNode(true);
@@ -696,7 +703,7 @@ function arrastar(root, { item, alvo, soltar, handle }) {
     st.dx = Math.min(st.x - r.left, 240);
     st.dy = st.y - r.top;
     st.el.classList.add('arrastando-origem');
-    document.body.classList.add('arrastando');
+    arrastoModo(true, root);
     try {
       navigator.vibrate && navigator.vibrate(15);
     } catch {}
@@ -721,7 +728,16 @@ function arrastar(root, { item, alvo, soltar, handle }) {
     st.y = y;
     if (!st.ativo) return;
     st.ghost.style.transform = `translate(${x - st.dx}px, ${y - st.dy}px) rotate(-2deg)`;
-    const el = document.elementFromPoint(x, y);
+    // descobrir o dia embaixo do dedo uma vez por quadro (o dedo manda mais eventos que a tela desenha)
+    if (st.rafAlvo) return;
+    st.rafAlvo = requestAnimationFrame(() => {
+      if (!st) return;
+      st.rafAlvo = 0;
+      acharAlvo();
+    });
+  };
+  const acharAlvo = () => {
+    const el = document.elementFromPoint(st.x, st.y);
     const a = el && el.closest(alvo);
     if (a !== st.alvoEl) {
       if (st.alvoEl) st.alvoEl.classList.remove('alvo-on');
@@ -730,6 +746,10 @@ function arrastar(root, { item, alvo, soltar, handle }) {
     }
   };
   const terminar = () => {
+    if (st && st.ativo) {
+      cancelAnimationFrame(st.rafAlvo);
+      acharAlvo();
+    }
     if (st && st.ativo && st.alvoEl) {
       const el = st.el,
         a = st.alvoEl,

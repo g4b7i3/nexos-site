@@ -1620,7 +1620,8 @@ function jaViTirar(el) {
     const resta = sec.querySelectorAll('[data-javi]').length;
     if (!resta) return sec.remove();
     const tag = sec.querySelector('.section-h .tag');
-    if (tag && /^\d+$/.test(tag.textContent.trim())) tag.textContent = resta;
+    if (tag && /^\d+$/.test(tag.textContent.trim()) && tag.textContent.trim() !== String(resta))
+      tag.textContent = resta;
     if (lista && !lista.children.length && lista.classList.contains('stack')) lista.remove();
   }, 220);
 }
@@ -1629,7 +1630,9 @@ function jaViContar() {
   const el = document.getElementById('al-cont');
   if (!el) return;
   const n = document.querySelectorAll('[data-javi^="al:"]:not(.javi-saindo)').length;
-  el.textContent = n ? `${n} aluno${n > 1 ? 's seus pedem' : ' seu pede'} atenção hoje.` : 'Seus alunos estão em dia.';
+  const txt = n ? `${n} aluno${n > 1 ? 's seus pedem' : ' seu pede'} atenção hoje.` : 'Seus alunos estão em dia.';
+  // só escreve se mudou: reescrever o mesmo texto avisava o vigia da tela, que chamava esta função de novo, sem fim
+  if (el.textContent !== txt) el.textContent = txt;
 }
 function jaViAplicar(raiz) {
   const vistos = S.cache.jaVi || new Set();

@@ -33717,7 +33717,7 @@ a.opcao {
   border-radius: 20px;
   background: color-mix(in srgb, var(--acc) 6%, transparent);
 }
-body:has(.mm-item.arrastando) {
+.mm-lista:has(.mm-item.arrastando) {
   user-select: none;
   -webkit-user-select: none;
 }
@@ -40791,4 +40791,328 @@ html[data-tema='escuro'] .yg-folha {
 /* a imagem passa a ser pintada no quadro junto com o esqueleto; o vídeo segue rodando por baixo */
 .cmv-v.sob {
   opacity: 0;
+}
+
+/* ===== animações contínuas só com transform/opacity (não redesenham a tela) =====
+   Animar sombra, posição de fundo, top ou filtro obriga o celular a redesenhar a página a cada quadro,
+   e isso deixava o app inteiro lento enquanto a animação estivesse na tela. Mesmo visual, outro motor. */
+@keyframes nxAnel {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  70%,
+  100% {
+    transform: scale(var(--anel, 2.6));
+    opacity: 0;
+  }
+}
+@keyframes nxAura {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+/* pontos que pulsam */
+.sem-volta i,
+.sem-rel.atual i,
+.ag-g-chip i,
+.g2-eu,
+.ta-f-parar {
+  position: relative;
+  box-shadow: none;
+  animation: none;
+}
+.sem-volta i::after,
+.sem-rel.atual i::after,
+.ag-g-chip i::after,
+.g2-eu::after,
+.ta-f-parar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: nxAnel 1.8s ease-out infinite;
+}
+.sem-volta i::after,
+.sem-rel.atual i::after {
+  background: var(--ok, #22c55e);
+  --anel: 2.75;
+}
+.ag-g-chip i::after {
+  background: #3ddc97;
+  --anel: 3.5;
+  animation-duration: 1.6s;
+}
+.g2-eu::after {
+  inset: -3px;
+  background: rgba(47, 107, 255, 0.5);
+  --anel: 2.8;
+  animation-duration: 2s;
+}
+.ta-f-parar::after {
+  background: rgba(229, 72, 77, 0.55);
+  --anel: 1.9;
+  animation-duration: 1.4s;
+  z-index: -1;
+}
+.ta-f-parar {
+  isolation: isolate;
+}
+/* passo atual da lista e botão de gravar: a aura acende e apaga só na opacidade */
+.esp-p.on > span {
+  position: relative;
+  animation: none;
+}
+.esp-p.on > span::after,
+.btn.mic.gravando::after {
+  content: '';
+  position: absolute;
+  border-radius: inherit;
+  pointer-events: none;
+  will-change: opacity;
+  animation: nxAura 1.8s ease-in-out infinite;
+}
+.esp-p.on > span::after {
+  inset: -1.5px;
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--acc) 10%, transparent);
+}
+.btn.mic.gravando {
+  position: relative;
+  animation: none;
+}
+.btn.mic.gravando::after {
+  inset: 0;
+  box-shadow: 0 0 0 6px rgba(229, 72, 77, 0.25);
+  animation-duration: 1.2s;
+}
+/* esqueleto de carregamento: o brilho corre por cima, sem redesenhar o bloco */
+.sk {
+  position: relative;
+  overflow: hidden;
+  background: var(--s1);
+  animation: none;
+}
+.sk::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, var(--s2) 50%, transparent 100%);
+  transform: translateX(-100%);
+  will-change: transform;
+  animation: nxSkBrilho 1.3s ease-in-out infinite;
+}
+@keyframes nxSkBrilho {
+  to {
+    transform: translateX(100%);
+  }
+}
+/* grades que andam: a grade é um pedaço maior que desliza uma casa e recomeça */
+.fb-grade,
+.md-papel {
+  animation: none;
+  background: none;
+  overflow: hidden;
+}
+.fb-grade::before,
+.md-papel::before {
+  content: '';
+  position: absolute;
+  will-change: transform;
+  animation: nxGradeAnda 18s linear infinite;
+}
+.fb-grade::before {
+  inset: -34px 0 0 -34px;
+  background-image:
+    linear-gradient(rgba(70, 214, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(70, 214, 255, 0.07) 1px, transparent 1px);
+  background-size: 34px 34px;
+  --passo-x: 34px;
+  --passo-y: 34px;
+}
+.md-papel::before {
+  inset: 0 0 0 -40px;
+  background-image:
+    linear-gradient(rgba(62, 240, 176, 0.11) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(62, 240, 176, 0.11) 1px, transparent 1px),
+    linear-gradient(rgba(62, 240, 176, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(62, 240, 176, 0.04) 1px, transparent 1px);
+  background-size:
+    40px 40px,
+    40px 40px,
+    8px 8px,
+    8px 8px;
+  --passo-x: 40px;
+  --passo-y: 0px;
+  animation-duration: 22s;
+}
+@keyframes nxGradeAnda {
+  to {
+    transform: translate(var(--passo-x), var(--passo-y));
+  }
+}
+.hub-grade {
+  animation: none;
+  background: none;
+  overflow: hidden;
+}
+.hub-grade::before {
+  content: '';
+  position: absolute;
+  inset: -64px 0 0 0;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--hp1) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--hp1) 22%, transparent) 1px, transparent 1px);
+  background-size: 64px 64px;
+  will-change: transform;
+  animation: nxGradeDesce 3s linear infinite;
+}
+@keyframes nxGradeDesce {
+  to {
+    transform: translateY(64px);
+  }
+}
+/* faixas de leitura que descem pela tela: o elemento ocupa a altura toda e só se desloca */
+.hub-scan,
+.dbf-scan {
+  top: 0;
+  bottom: 0;
+  height: auto;
+  background: none;
+  will-change: transform;
+}
+.hub-scan::before,
+.dbf-scan::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.hub-scan::before {
+  top: -140px;
+  height: 140px;
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--hp1) 10%, transparent) 70%,
+    color-mix(in srgb, var(--hp1) 40%, transparent) 100%
+  );
+}
+.dbf-scan::before {
+  top: -120px;
+  height: 120px;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--p1) 10%, transparent), transparent);
+}
+.hub-scan {
+  animation: nxScanHub 7s linear infinite;
+}
+.dbf-scan {
+  animation: nxScanDbf 9s linear infinite;
+}
+@keyframes nxScanHub {
+  to {
+    transform: translateY(calc(100% + 140px));
+  }
+}
+@keyframes nxScanDbf {
+  to {
+    transform: translateY(calc(110% + 120px));
+  }
+}
+.sc-an-laser {
+  top: 0;
+  bottom: 0;
+  height: auto;
+  background: none;
+  box-shadow: none;
+  will-change: transform;
+  animation: nxLaser 1.3s ease-in-out infinite alternate;
+}
+.sc-an-laser::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 3%;
+  height: 4px;
+  background: #e6fbff;
+  box-shadow: 0 0 22px 8px rgba(70, 214, 255, 0.65);
+}
+@keyframes nxLaser {
+  to {
+    transform: translateY(93%);
+  }
+}
+/* brilhos com filtro: o filtro fica parado e só a opacidade respira */
+.hub-logo {
+  filter: brightness(0) invert(1) drop-shadow(0 0 30px var(--hp1));
+  animation: nxRespiraLogo 2.6s ease-in-out infinite;
+}
+@keyframes nxRespiraLogo {
+  0%,
+  100% {
+    opacity: 0.82;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.sc-montando canvas {
+  animation-name: nxPiscaLeve;
+}
+@keyframes nxPiscaLeve {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* título com brilho que passa: passa duas vezes ao abrir e para */
+.db-h {
+  animation-iteration-count: 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sem-volta i::after,
+  .sem-rel.atual i::after,
+  .ag-g-chip i::after,
+  .g2-eu::after,
+  .ta-f-parar::after,
+  .esp-p.on > span::after,
+  .btn.mic.gravando::after,
+  .sk::after,
+  .fb-grade::before,
+  .md-papel::before,
+  .hub-grade::before,
+  .hub-scan,
+  .dbf-scan,
+  .sc-an-laser {
+    animation: none;
+  }
+}
+
+/* modo de arrasto da planilha: só os elementos envolvidos mudam (sem trocar classe no <body>) */
+.lixeira.ver {
+  display: block;
+}
+#dock.some-arrasto {
+  visibility: hidden;
+}
+@media (min-width: 1100px) {
+  #dock.some-arrasto {
+    visibility: visible;
+  }
+}
+.arrastando-area {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grabbing;
+}
+.fantasma {
+  will-change: transform;
+  contain: layout style paint;
 }
