@@ -2281,7 +2281,7 @@ async function cmvAbrir(ex, opc = {}) {
   el.innerHTML = `<video class="cmv-v" playsinline muted autoplay></video><canvas class="cmv-c"></canvas>
     <div class="cmv-top"><button type="button" class="cmv-b" data-x aria-label="Fechar">${I.x || '✕'}</button>
       <div class="cmv-tit"><b>${esc(ex.nome || pd.nome)}</b><small>${esc(pd.nome)} · melhor ${CMV_VISTA_TXT[pd.vista] || 'de frente ou de lado'}</small></div>
-      <button type="button" class="cmv-b" data-voz aria-label="Voz">${CMV_VOZ_IC}</button><button type="button" class="cmv-b" data-troca aria-label="Trocar câmera">${CMV_TROCA_IC}</button></div>
+      <button type="button" class="cmv-b" data-info aria-label="Mostrar ou ocultar os números">${CMV_OLHO_IC}</button><button type="button" class="cmv-b" data-voz aria-label="Voz">${CMV_VOZ_IC}</button><button type="button" class="cmv-b" data-troca aria-label="Trocar câmera">${CMV_TROCA_IC}</button></div>
     <div class="cmv-hud"><div class="cmv-ang"><b data-ang>–</b><small data-angl>${pd.segurar ? 'segundos' : CMV_SINAL_TXT[pd.mostra || pd.sinal] || 'Movimento'}</small></div>
       <div class="cmv-cont"><b data-n>0</b><small data-nl>${pd.segurar ? 'na posição' : 'repetições'}</small></div></div>
     <div class="cmv-fases" data-fases${pd.segurar ? ' hidden' : ''}>${cmvFasesDe(id)
@@ -2325,6 +2325,29 @@ async function cmvAbrir(ex, opc = {}) {
     tIni = null,
     semCorpo = 0,
     ultT = -1;
+  // modo simples: só o esqueleto, a contagem e o aviso. O aluno começa nele; a escolha fica guardada
+  let simples = (() => {
+    try {
+      const x = localStorage.getItem('nx-cmv-simples');
+      return x == null ? !S.staff : x === '1';
+    } catch {
+      return !S.staff;
+    }
+  })();
+  const pintaSimples = () => {
+    el.classList.toggle('cmv-simples', simples);
+    el.querySelector('[data-info]').classList.toggle('off', simples);
+    el.querySelector('[data-info]').setAttribute('aria-pressed', String(!simples));
+  };
+  pintaSimples();
+  el.querySelector('[data-info]').onclick = () => {
+    simples = !simples;
+    try {
+      localStorage.setItem('nx-cmv-simples', simples ? '1' : '0');
+    } catch {}
+    pintaSimples();
+    toast(simples ? 'Modo simples: esqueleto, contagem e avisos' : 'Mostrando todos os números');
+  };
   const pintaVoz = () => el.querySelector('[data-voz]').classList.toggle('off', !voz);
   pintaVoz();
   const falar = (t) => {
@@ -2350,7 +2373,7 @@ async function cmvAbrir(ex, opc = {}) {
   async function ligar() {
     if (stream) stream.getTracks().forEach((t) => t.stop());
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: face, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+      video: { facingMode: face, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
       audio: false,
     });
     v.srcObject = stream;
@@ -2468,9 +2491,9 @@ async function cmvAbrir(ex, opc = {}) {
     }
     if (!lm) return;
     const T = (i) => tela(lm[i], b);
-    const ok = (i) => (lm[i][2] ?? 1) > 0.45;
+    const ok = (i) => (lm[i][2] ?? 1) > 0.6;
     // rastro do ponto que mais importa (quadril ou punho)
-    if (rastro.length > 1) {
+    if (rastro.length > 1 && !simples) {
       ctx.setLineDash([2, 7]);
       ctx.lineCap = 'round';
       ctx.lineWidth = 3;
@@ -2517,7 +2540,7 @@ async function cmvAbrir(ex, opc = {}) {
     const base = sinal.replace(/[ED]$/, ''),
       ladoS = /[ED]$/.test(sinal) ? sinal.slice(-1) : null;
     let tri = CMV_ARCO[base];
-    if (tri && st.ang != null) {
+    if (tri && st.ang != null && !simples) {
       const f = st.base || {};
       const L =
         ladoS ||
@@ -2629,7 +2652,10 @@ async function cmvAbrir(ex, opc = {}) {
         const lm = pts.map((p) => [p.x * b.vw, p.y * b.vh, p.visibility ?? 1, (p.z || 0) * b.vw]);
         // segura o tremido quando a pessoa está parada e acompanha sem atraso quando ela se mexe
         const tq = agora / 1000;
-        if (!filtros) filtros = lm.map(() => [cmvFiltro(), cmvFiltro(), cmvFiltro(1, 0.05)]);
+        if (!filtros)
+          filtros = lm.map(() => [cmvFiltro(), cmvFiltro(), cmvFiltro(1, 0.05), cmvFiltro(5, 0.6), cmvFiltro(5, 0.6)]);
+        // o desenho usa um filtro bem leve (quase sem atraso, colado no corpo); as medidas usam o firme (sem tremido)
+        const lmV = lm.map((p, i) => [filtros[i][3](p[0], tq), filtros[i][4](p[1], tq), p[2]]);
         lm.forEach((p, i) => {
           p[0] = filtros[i][0](p[0], tq);
           p[1] = filtros[i][1](p[1], tq);
@@ -2709,7 +2735,7 @@ async function cmvAbrir(ex, opc = {}) {
         } else if (++semCorpo > 20 && corpoVisto) {
           mostraAviso('Afaste o celular: mostre o corpo inteiro', false);
         }
-        desenhar(lm, ultRep && ana.st.fase === 'repouso' ? ultRep : null);
+        desenhar(lmV, ultRep && ana.st.fase === 'repouso' ? ultRep : null);
       } else {
         desenhar(null);
         if (++semCorpo > 30 && corpoVisto) mostraAviso('Não estou te vendo: fique de frente para a câmera', false);
@@ -2795,6 +2821,8 @@ async function cmvAbrir(ex, opc = {}) {
     };
   }
 }
+const CMV_OLHO_IC =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="risco" d="M4 4l16 16"/></svg>';
 const CMV_VOZ_IC =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const CMV_TROCA_IC =

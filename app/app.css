@@ -41180,3 +41180,21 @@ html[data-tema='escuro'] .yg-folha {
 .cmv-alt .input {
   margin-top: 6px;
 }
+
+/* câmera: modo simples (só esqueleto, contagem e aviso) */
+.cmv.cmv-simples .cmv-ang,
+.cmv.cmv-simples .cmv-fases,
+.cmv.cmv-simples .cmv-reps,
+.cmv.cmv-simples .cmv-lista,
+.cmv.cmv-simples .cmv-checks {
+  display: none;
+}
+.cmv-b[data-info] .risco {
+  display: none;
+}
+.cmv-b[data-info].off .risco {
+  display: inline;
+}
+.cmv.cmv-simples .cmv-fim {
+  flex: 1;
+}
