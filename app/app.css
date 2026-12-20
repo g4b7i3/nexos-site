@@ -41116,3 +41116,67 @@ html[data-tema='escuro'] .yg-folha {
   will-change: transform;
   contain: layout style paint;
 }
+
+/* câmera do treino: fases da repetição ao vivo e números de cada repetição */
+.cmv-fases {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(env(safe-area-inset-top, 0px) + 212px);
+  display: flex;
+  gap: 6px;
+  z-index: 3;
+  pointer-events: none;
+}
+.cmv-fases span {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.75);
+  background: rgba(8, 14, 28, 0.55);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.cmv-fases span.on {
+  background: #46d6ff;
+  color: #041026;
+}
+.cmv-num {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.cmv-num span {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 7px 9px;
+  min-width: 0;
+}
+.cmv-num small {
+  display: block;
+  font-size: 11px;
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cmv-num b {
+  font-size: 15px;
+}
+.cmv-alt {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  margin-top: 12px;
+}
+.cmv-alt label {
+  flex: 1;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.cmv-alt .input {
+  margin-top: 6px;
+}

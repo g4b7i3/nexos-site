@@ -268,6 +268,88 @@ ok(
 const pa = cmvPadrao({ nome: 'Rosca alternada com halteres', grupo: 'Bíceps' });
 ok(pa.sub === 'alternado', 'rosca alternada marcada como alternado');
 
+/* ---------- exercícios complexos: rotação de tronco, fases e velocidade ---------- */
+const casosRot = [
+  ['Afundo com rotação de tronco', 'Pernas', 'Força', 'unilateral', 'rotacao'],
+  ['Lenhador no cabo', 'Core', 'Força', 'rotacao', null],
+  ['Russian twist', 'Core', 'Força', 'rotacao', null],
+  ['Pallof press', 'Core', 'Força', 'segurar', 'antiRot'],
+  ['Rotação externa de ombro com elástico', 'Ombros', 'Força', 'geral', null],
+];
+casosRot.forEach(([n, g, c, esp, sub]) => {
+  const r = cmvPadrao({ nome: n, grupo: g, categoria: c });
+  ok(r.id === esp && (sub == null || r.sub === sub), `padrão de "${n}": ${r.id}/${r.sub} (esperado ${esp}/${sub})`);
+});
+/* boneco de frente que gira os ombros (giro graus) e, se quiser, o quadril junto; com profundidade (z) */
+function giroBoneco({ giro = 0, giroQ = 0, lado = 0 }) {
+  const lm = frenteBoneco({}).map((p) => [p[0], p[1], p[2], 0]);
+  const gira = (iE, iD, cx, meia, g) => {
+    const a = rad(g);
+    lm[iE][0] = cx + meia * Math.cos(a);
+    lm[iD][0] = cx - meia * Math.cos(a);
+    lm[iE][3] = -meia * Math.sin(a);
+    lm[iD][3] = meia * Math.sin(a);
+  };
+  gira(11, 12, 300 + lado, 60, giro + giroQ);
+  gira(23, 24, 300, 40, giroQ);
+  return lm;
+}
+const fG = cmvMedir(giroBoneco({ giro: 35 }), 0);
+ok(perto(Math.abs(fG.giroTronco), 35, 2), 'giro do tronco de 35° medido: ' + fG.giroTronco);
+ok(perto(fG.giroQuadril, 0, 1), 'quadril parado no giro: ' + fG.giroQuadril);
+// lenhador: gira para um lado e para o outro (4 repetições), quadril firme
+const lados = (t) => {
+  if (t < 1) return 0;
+  const u = (t - 1) % 2.4;
+  const sinal = Math.floor((t - 1) / 2.4) % 2 ? -1 : 1;
+  return u > 2 ? 0 : sinal * Math.sin((Math.PI * u) / 2);
+};
+const rotBom = rodar('rotacao', null, (t) => giroBoneco({ giro: lados(t) * 40 }), 10.8);
+ok(rotBom.reps.length === 4, 'rotação: 4 repetições contadas: ' + rotBom.reps.length);
+ok(
+  rotBom.reps.every((r) => r.nota >= 85),
+  'rotação com quadril firme: nota alta: ' + rotBom.reps.map((r) => r.nota + ' ' + (r.aviso || '')),
+);
+ok(
+  new Set(rotBom.reps.map((r) => r.lado)).size === 2,
+  'rotação: conta os dois lados: ' + rotBom.reps.map((r) => r.lado),
+);
+const rotQuadril = rodar('rotacao', null, (t) => giroBoneco({ giro: lados(t) * 30, giroQ: lados(t) * 30 }), 10.8);
+ok(
+  rotQuadril.reps.length >= 3 && rotQuadril.reps.every((r) => r.checks.some((x) => x.k === 'pelve' && !x.ok)),
+  'rotação girando a bacia: aviso de quadril: ' + rotQuadril.reps.map((r) => r.aviso),
+);
+// fases e velocidade: agachamento de 1,2 s de descida e 1,2 s de subida, pessoa de 1,75 m
+{
+  const a = cmvAnalisador('agachamento', null, { altura: 1.75 });
+  const reps = [];
+  for (let k = 0; k <= 10.2 * 30; k++) {
+    const t = k / 30;
+    const r = a.quadro(cmvMedir(ladoBoneco({ joelho: 178 - ciclo(t) * 98, tronco: 5 + ciclo(t) * 30 }), t));
+    if (r.evento === 'rep') reps.push(r.rep);
+  }
+  const n = reps[0] && reps[0].num;
+  ok(
+    n && perto(n.t1, 1.2, 0.35) && perto(n.t2, 1.2, 0.35),
+    'agachamento: descida e subida perto de 1,2 s: ' + JSON.stringify(n),
+  );
+  ok(
+    n && n.vMed > 0.1 && n.vMed < 1.5 && n.vPico >= n.vMed,
+    'agachamento: velocidade da subida em m/s: ' + JSON.stringify(n),
+  );
+  ok(
+    reps.length === 3 && reps[2].num.perda != null && Math.abs(reps[2].num.perda) <= 10,
+    'reps iguais: sem queda de velocidade',
+  );
+  const sem = cmvAnalisador('agachamento', null, {});
+  let rr = null;
+  for (let k = 0; k <= 4.2 * 30; k++) {
+    const t = k / 30;
+    const r = sem.quadro(cmvMedir(ladoBoneco({ joelho: 178 - ciclo(t) * 98 }), t));
+    if (r.evento === 'rep') rr = r.rep;
+  }
+  ok(rr && rr.num && rr.num.vMed == null && rr.num.t2 > 0, 'sem altura: mostra os tempos, sem velocidade');
+}
 if (erros.length) {
   console.error('Câmera do treino: ' + erros.length + ' erro(s)\n - ' + erros.join('\n - '));
   process.exit(1);
