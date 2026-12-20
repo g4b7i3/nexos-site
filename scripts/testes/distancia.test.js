@@ -109,7 +109,11 @@ ok(p8 && p8.nome === '8 km' && p8.t === 2025, 'distância fora da lista oficial 
   }
   const s = { d, t };
   const p5 = tempoOficial({ analise: { serie: s }, distancia_m: 5150, titulo: 'Prova 5 km' }, true, 5);
-  ok(p5 && p5.t === 960, 'passagem nos 5 km = soma das voltas (16:00): ' + (p5 && p5.t));
+  ok(p5 && p5.passagem === 960, 'passagem nos 5 km = soma das voltas (16:00): ' + (p5 && p5.passagem));
+  ok(
+    p5 && p5.t < 960 && p5.melhor && p5.t === p5.melhor.t,
+    'tempo da prova = melhor 5 km dentro dela, como no relógio: ' + (p5 && p5.t),
+  );
   const mt = melhorTrecho(s, 5000);
   ok(
     mt && mt.t < 960 && mt.t >= 950 && mt.desde > 100,

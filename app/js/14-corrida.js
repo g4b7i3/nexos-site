@@ -710,8 +710,12 @@ function tempoOficial(c, ehProva, distKm) {
     const d0 = s.d[i - 1],
       d1 = s.d[i];
     if (!(d1 > d0) || s.d[i - 1] > m) return null;
-    const t = s.t[i - 1] + ((s.t[i] - s.t[i - 1]) * (m - d0)) / (d1 - d0);
-    return { m, nome, t: Math.round(t), pace: t / (m / 1000), melhor: melhorTrecho(s, m) };
+    const tp = Math.round(s.t[i - 1] + ((s.t[i] - s.t[i - 1]) * (m - d0)) / (d1 - d0));
+    // vale o melhor trecho na distância dentro da prova, como o relógio mostra ("melhor 5 km"); a passagem
+    // desde a largada fica junto para o texto
+    const melhor = melhorTrecho(s, m);
+    const t = melhor && melhor.t < tp ? melhor.t : tp;
+    return { m, nome, t, pace: t / (m / 1000), passagem: tp, melhor: melhor && melhor.t < tp ? melhor : null };
   }
   return null;
 }
