@@ -421,7 +421,19 @@ ok(
     ['Dead hang', 'segurar'],
     ['Drop jump', 'salto'],
     ['Remada curvada', 'remada'],
+    ['Clean com afundo (split clean)', 'olimpico'],
+    ['Clean pull', 'dobradica'],
+    ['Agachamento frontal com pegada clean', 'agachamento'],
+    ['JM press', 'cotovelo'],
+    ['Elevação posterior com halteres e testa apoiada no banco', 'elevacao'],
+    ['Flexão de braço inclinada com salto de profundidade', 'empurrar'],
+    ['Remada na barra fixa com peso do corpo', 'remada'],
+    ['Desenvolvimento unilateral em posição de afundo', 'desenvolvimento'],
   ];
+  ok(P('Círculos com os braços', 'Alongamento', 'Alongamento') !== 'segurar', 'círculos contam repetição');
+  ok(P('Posição da criança', 'Alongamento', 'Alongamento') === 'segurar', 'posição da criança segura');
+  ok(P('Elevação lateral de perna em pé') !== 'elevacao', 'elevação de perna não é de ombro');
+  ok(cmvPadrao({ nome: 'Elevação frontal com barra acima da cabeça' }).alta, 'elevação acima da cabeça');
   casos.forEach(([n, id]) => ok(P(n) === id, `${n} -> ${id} (veio ${P(n)})`));
   ok(P('Curl up') !== 'cotovelo', 'curl up não é rosca');
   ok(P('Medicine ball throw') !== 'remada', 'throw não é remada');

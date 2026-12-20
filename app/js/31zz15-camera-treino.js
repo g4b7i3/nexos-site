@@ -1062,7 +1062,7 @@ const CMV_PADROES = {
         'Altura do braço',
         'pico',
         (f, c) => f[c.sinal], // no alternado e no unilateral, o braço que subiu
-        (v) => v >= 75 && v <= 110,
+        (v, c) => v >= 75 && (c.alta || v <= 110),
         (c, v) => (v < 75 ? 'Suba até a altura do ombro' : 'Pare na altura do ombro'),
         30,
         { un: '°' },
@@ -1657,15 +1657,26 @@ function cmvPadrao(ex) {
     g = cmvTira(ex && ex.grupo),
     cat = cmvTira(ex && ex.categoria);
   const tem = (re) => re.test(n);
-  const P = (id, sub = null) => ({ id, sub, padrao: CMV_PADROES[id], emPe: cmvEmPe(id, ex && ex.nome) });
-  const rapido = /cardio|pliometria|funcional|educativo/.test(cat + ' ' + g) ? 'rapido' : null;
+  const P = (id, sub = null, alta = false) => ({
+    id,
+    sub,
+    alta,
+    padrao: CMV_PADROES[id],
+    emPe: cmvEmPe(id, ex && ex.nome),
+  });
+  const mob = /alongamento|liberacao|mobilidade|aquecimento/.test(g + ' ' + cat);
+  const rapido = mob || /cardio|pliometria|funcional|educativo/.test(cat + ' ' + g) ? 'rapido' : null;
+  // aquecimento e mobilidade com movimento (círculos, balanços, avanço, salto) contam repetição; o resto segura a posição
+  const dinamico = tem(
+    /circulo|balanco|groiner|inchworm|toque nos|cotovelos para tras|joelhos? (ao peito|cruzado)|abraco|cruzamento|gafanhoto|superman|salto|agacha|avanco|afundo|abdominal|elevacao|extensao|inclinacao|rotacao|encolhimento|abducao|aducao/,
+  );
   // sem repetição para contar: segura a posição (tempo na tela)
   if (
-    /alongamento|liberacao|mobilidade/.test(g + ' ' + cat) ||
-    tem(/alongamento|liberacao|mobilidade|respira|sapinho|frog|livro aberto/)
+    (mob && !dinamico) ||
+    tem(/alongamento|liberacao|mobilidade|respira|sapinho|frog|livro aberto|vacuo|posicao da crianca/)
   )
     return P('segurar');
-  if (tem(/prancha|plank|hollow/) && !tem(/flexao|remada|punch|trocando|aranha|butt/))
+  if (tem(/prancha|plank|hollow/) && !tem(/flexao|remada|punch|trocando|aranha|butt|body-up/))
     return P('prancha', tem(/lateral|copenhague/) ? 'lateral' : null);
   if (tem(/cadeirinha|wall sit/) || (tem(/isometric/) && tem(/agach/))) return P('cadeirinha');
   if (
@@ -1698,16 +1709,25 @@ function cmvPadrao(ex) {
     )
   )
     return P('geral', rapido);
-  if (tem(/afundo|avanco|passada|lunge|bulgaro|tesoura/) && !tem(/passada lateral|rotacao|desenvolvimento|aceleracao/))
+  if (tem(/(split|com afundo).*(clean|jerk|snatch)|(clean|jerk|arranco|snatch).*(afundo|split)/)) return P('olimpico');
+  if (
+    tem(/afundo|avanco|passada|lunge|bulgaro|tesoura/) &&
+    !tem(/passada lateral|rotacao|desenvolvimento|aceleracao|remada|abdominal/)
+  )
     return P('unilateral', tem(/alternad|salto|saltad|tesoura|caminhando/) ? 'alternado' : null);
-  if (tem(/encolhimento|shrug|elevacao escapular/) && !tem(/pernas/)) return P('encolhimento');
-  if (tem(/dead hang|pendurad|suspensao na barra/)) return P('segurar');
+  if (tem(/encolhimento|shrug|elevacao escapular/) && !tem(/pernas|barra fixa/)) return P('encolhimento');
+  if (tem(/dead hang|pendurado na barra|suspensao na barra/)) return P('segurar');
+  if (tem(/clean deadlift|clean pull|snatch pull|terra de arranco|puxada de arranco/)) return P('dobradica', 'terra');
+  if (tem(/agachamento frontal|front squat/)) return P('agachamento');
+  if (tem(/jm press|tate press/)) return P('cotovelo');
   if (tem(/clean|snatch|arranco|jerk|hang |tripla extensao/) && !tem(/thruster/)) return P('olimpico');
   // flexão nórdica e mesa flexora em pé: o joelho é que trabalha
   if (tem(/nordic|nordica|leg curl|hamstring curl/)) return P('joelhoMaq', 'flexora');
   if (
     tem(/triceps|rosca|biceps|curl|frances|testa|zottman|scott|extensao de cotovelo/) &&
-    !tem(/supino|flexao de braco|flexao fechada|mergulho|paralelas|curl ?up|reverse crunch/)
+    !tem(
+      /supino|flexao de braco|flexao fechada|mergulho|paralelas|curl ?up|reverse crunch|testa apoiada|elevacao posterior/,
+    )
   )
     return P(
       'cotovelo',
@@ -1715,7 +1735,7 @@ function cmvPadrao(ex) {
     );
   if (
     tem(/salto|jump|pulo|saltit|burpee|polichinelo|skipping|drop jump|depth|bound|box skip|saltada|impulsao/) &&
-    !tem(/drop.?set/)
+    !tem(/drop.?set|flexao de braco|flexao com/)
   )
     return P('salto', tem(/unilateral|unipodal|alternad|uma perna/) ? 'uni' : 'duplo');
   if (
@@ -1746,7 +1766,8 @@ function cmvPadrao(ex) {
   if (
     tem(
       /afundo|avanco|passada|bulgaro|lunge|recuo|subida no (banco|step|caixote)|subida no step|step ?(up|down)|pistol|unilateral no caixote|agachamento unilateral|split squat|base unilateral com/,
-    )
+    ) &&
+    !tem(/desenvolvimento|remada|clean|jerk|arranco|snatch/)
   )
     return P('unilateral');
   if (tem(/agach|achamento|squat|thruster|goblet|wall ball|sentar e levantar/))
@@ -1767,13 +1788,17 @@ function cmvPadrao(ex) {
   if (
     tem(
       /crucifixo inverso|crucifixo invertido|voador inverso|face pull|abertura com elastico|pull apart|elevacao lateral|elevacao frontal|elevacao posterior|iron cross|escaption/,
-    )
+    ) &&
+    !tem(/perna/)
   )
     return P(
       'elevacao',
       tem(/alternad/) ? 'alternado' : tem(/unilateral|um halter|uma mao|combinada/) ? 'unilateral' : null,
+      tem(/acima da cabeca/),
     );
   if (tem(/crucifixo|crossover|peck ?deck|voador|fly/)) return P('abrir');
+  if (tem(/bracos estendidos|braco estendido|straight arm|elevacao escapular/)) return P('geral');
+  if (tem(/remada na barra|remada invertida/)) return P('remada');
   if (tem(/puxada|barra fixa|pull ?up|chin ?up|pulldown|pulldow|graviton|muscle.?up|subida na corda/))
     return P('puxada');
   if (tem(/remada|\brow\b|serrote|cavalinho/)) return P('remada');
@@ -1928,6 +1953,7 @@ function cmvAnalisador(id, sub, opc = {}) {
       amp: Math.abs(ex),
       r0: st.r0,
       dir: st.dir,
+      alta: !!opc.alta,
     };
     const checks = [];
     let nota = 100;
@@ -2374,7 +2400,7 @@ const CMV_ARCO = {
 async function cmvAbrir(ex, opc = {}) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
     return toast('Este aparelho não libera a câmera para o app.', true);
-  const { id, sub, padrao: pd, emPe } = cmvPadrao(ex);
+  const { id, sub, padrao: pd, emPe, alta: altaEl } = cmvPadrao(ex);
   document.querySelector('.cmv')?.remove();
   const el = document.createElement('div');
   el.className = 'cmv';
@@ -2406,7 +2432,7 @@ async function cmvAbrir(ex, opc = {}) {
     stream = null,
     vivo = true,
     motor = null,
-    ana = cmvAnalisador(id, sub),
+    ana = cmvAnalisador(id, sub, { alta: altaEl }),
     altura = null,
     faseUlt = null,
     lmS = null,
@@ -2538,7 +2564,7 @@ async function cmvAbrir(ex, opc = {}) {
     motor = m.lm;
     modeloLeve = m.leve;
     altura = alt;
-    ana = cmvAnalisador(id, sub, { altura });
+    ana = cmvAnalisador(id, sub, { altura, alta: altaEl });
   } catch (e) {
     const neg = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
     prep(
