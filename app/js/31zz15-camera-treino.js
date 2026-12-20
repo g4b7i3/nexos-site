@@ -232,6 +232,35 @@ const CMV_FASES = {
 };
 const cmvFasesDe = (id) => CMV_FASES[id] || ['Ida', 'Volta', 1, []];
 
+// a pessoa está bem posicionada para a câmera ver o exercício inteiro? area = pedaço do vídeo que aparece na tela
+function cmvEnquadre(lm, area, pd, f) {
+  const par = (i) => (i >= 7 && i <= 32 ? (i % 2 ? i + 1 : i - 1) : i);
+  const pts = [...new Set([0, ...pd.pontos])]
+    .map((i) => ((lm[i][2] ?? 1) > 0.5 ? lm[i] : (lm[par(i)][2] ?? 1) > 0.5 ? lm[par(i)] : null))
+    .filter(Boolean);
+  if (pts.length < 3) return 'Fique na frente da câmera, com o corpo inteiro aparecendo';
+  const xs = pts.map((p) => p[0]),
+    ys = pts.map((p) => p[1]);
+  const W = area.x1 - area.x0,
+    H = area.y1 - area.y0,
+    mg = 0.02;
+  if (
+    Math.min(...xs) < area.x0 + W * mg ||
+    Math.max(...xs) > area.x1 - W * mg ||
+    Math.min(...ys) < area.y0 + H * mg ||
+    Math.max(...ys) > area.y1 - H * mg
+  )
+    return 'Afaste a câmera ou dê um passo para trás: o corpo inteiro precisa aparecer';
+  const alt = (Math.max(...ys) - Math.min(...ys)) / H;
+  const pernas = pd.pontos.some((i) => i >= 25);
+  if (alt < (pernas ? 0.42 : 0.3)) return 'Chegue um pouco mais perto: seu corpo está pequeno na tela';
+  const cx = ((Math.min(...xs) + Math.max(...xs)) / 2 - area.x0) / W;
+  if (Math.abs(cx - 0.5) > 0.24) return 'Vá um pouco para o meio da tela';
+  if (pd.vista === 'lado' && f.vista === 'frente') return 'Fique de lado para a câmera';
+  if (pd.vista === 'frente' && f.vista === 'lado') return 'Fique de frente para a câmera';
+  return null;
+}
+
 /* padrões de movimento */
 const cmvRegra = (k, nome, quando, medir, ok, aviso, peso, opc = {}) => ({
   k,
@@ -2509,6 +2538,21 @@ async function cmvAbrir(ex, opc = {}) {
     const cor = rep && rep.nota != null ? cmvCorNota(rep.nota) : '#c8ff3d';
     ctx.lineWidth = 4;
     ctx.lineCap = 'round';
+    const meio = (i) => (lm[i][2] ?? 1) > 0.2;
+    ctx.save();
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    CMV_OSSOS.forEach(([a, c]) => {
+      if ((ok(a) && ok(c)) || !meio(a) || !meio(c)) return;
+      const p = T(a),
+        q = T(c);
+      ctx.beginPath();
+      ctx.moveTo(p[0], p[1]);
+      ctx.lineTo(q[0], q[1]);
+      ctx.stroke();
+    });
+    ctx.restore();
     CMV_OSSOS.forEach(([a, c]) => {
       if (!ok(a) || !ok(c)) return;
       const p = T(a),
@@ -2620,7 +2664,11 @@ async function cmvAbrir(ex, opc = {}) {
     a.textContent = t;
     a.classList.toggle('bom', !!bom);
   }
-  let corpoVisto = false;
+  let corpoVisto = false,
+    posBoa = false,
+    enqUlt = null,
+    enqT = 0,
+    enqFala = 0;
   const passo = () => {
     if (!vivo) return;
     if (v.readyState >= 2 && motor && v.currentTime !== ultT) {
@@ -2669,13 +2717,34 @@ async function cmvAbrir(ex, opc = {}) {
         const dentro = pd.pontos.every((i) => visto(i) || visto(par(i)));
         if (dentro) {
           semCorpo = 0;
-          if (!corpoVisto) {
-            corpoVisto = true;
-            mostraDica(null);
-            falar(pd.segurar ? 'Pode começar. Segure a posição.' : 'Pode começar');
-          }
           if (tIni == null) tIni = agora;
           const f = cmvMedir(lm, (agora - tIni) / 1000);
+          // posição: corpo inteiro na tela, tamanho bom, no meio e no ângulo certo para o exercício
+          const bx = caixa();
+          const area = {
+            x0: Math.max(0, -bx.ox / bx.s),
+            x1: Math.min(bx.vw, (bx.W - bx.ox) / bx.s),
+            y0: Math.max(0, -bx.oy / bx.s),
+            y1: Math.min(bx.vh, (bx.H - bx.oy) / bx.s),
+          };
+          const enq = cmvEnquadre(lm, area, pd, f);
+          enqT = enq && enq === enqUlt ? enqT + 1 : 0;
+          enqUlt = enq;
+          if (enq && enqT > 20 && ana.st.fase !== 'rep') {
+            mostraDica(enq);
+            if (agora - enqFala > 5000) {
+              enqFala = agora;
+              falar(enq);
+            }
+            posBoa = false;
+          } else if (!enq && !posBoa) {
+            posBoa = true;
+            mostraDica(null);
+            if (!corpoVisto) {
+              corpoVisto = true;
+              falar(pd.segurar ? 'Posição boa. Pode começar e segure a posição.' : 'Posição boa. Pode começar');
+            }
+          }
           const r = ana.quadro(f);
           $('[data-vista]').textContent =
             `Conferências · ${f.vista === 'lado' ? 'de lado' : f.vista === 'frente' ? 'de frente' : 'diagonal'}`;

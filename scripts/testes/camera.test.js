@@ -6,8 +6,8 @@ const src = fs.readFileSync(path.join(__dirname, '../../app/js/31zz15-camera-tre
 const i = src.indexOf('/* camera:puro:inicio'),
   j = src.indexOf('/* camera:puro:fim */');
 if (i < 0 || j < 0) throw new Error('Bloco camera:puro não encontrado');
-const { cmvAng, cmvMedir, cmvPadrao, cmvAnalisador, CMV_PADROES } = new Function(
-  src.slice(i, j) + ';return {cmvAng, cmvMedir, cmvPadrao, cmvAnalisador, CMV_PADROES};',
+const { cmvAng, cmvMedir, cmvPadrao, cmvAnalisador, CMV_PADROES, cmvEnquadre } = new Function(
+  src.slice(i, j) + ';return {cmvAng, cmvMedir, cmvPadrao, cmvAnalisador, CMV_PADROES, cmvEnquadre};',
 )();
 const erros = [];
 const ok = (c, m) => c || erros.push(m);
@@ -349,6 +349,27 @@ ok(
     if (r.evento === 'rep') rr = r.rep;
   }
   ok(rr && rr.num && rr.num.vMed == null && rr.num.t2 > 0, 'sem altura: mostra os tempos, sem velocidade');
+}
+
+/* posição na tela: corpo inteiro, tamanho, meio e ângulo certo */
+{
+  const lmF = frenteBoneco({}),
+    fF2 = cmvMedir(lmF, 0);
+  const A = (x0, x1, y0, y1) => ({ x0, x1, y0, y1 });
+  ok(cmvEnquadre(lmF, A(0, 600, 0, 700), CMV_PADROES.unilateral, fF2) === null, 'posição boa de frente no avanço');
+  ok(
+    /de lado/.test(cmvEnquadre(lmF, A(0, 600, 0, 700), CMV_PADROES.agachamento, fF2) || ''),
+    'agachamento pede de lado',
+  );
+  ok(
+    /mais perto/.test(cmvEnquadre(lmF, A(0, 600, 0, 2200), CMV_PADROES.unilateral, fF2) || ''),
+    'corpo pequeno: chegar perto',
+  );
+  ok(/meio/.test(cmvEnquadre(lmF, A(0, 1500, 0, 700), CMV_PADROES.unilateral, fF2) || ''), 'fora do meio');
+  ok(
+    /corpo inteiro/.test(cmvEnquadre(lmF, A(0, 600, 100, 700), CMV_PADROES.unilateral, fF2) || ''),
+    'cabeça cortada: afastar',
+  );
 }
 if (erros.length) {
   console.error('Câmera do treino: ' + erros.length + ' erro(s)\n - ' + erros.join('\n - '));
