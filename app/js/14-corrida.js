@@ -711,9 +711,28 @@ function tempoOficial(c, ehProva, distKm) {
       d1 = s.d[i];
     if (!(d1 > d0) || s.d[i - 1] > m) return null;
     const t = s.t[i - 1] + ((s.t[i] - s.t[i - 1]) * (m - d0)) / (d1 - d0);
-    return { m, nome, t: Math.round(t), pace: t / (m / 1000) };
+    return { m, nome, t: Math.round(t), pace: t / (m / 1000), melhor: melhorTrecho(s, m) };
   }
   return null;
+}
+// melhor trecho de m metros em qualquer ponto da corrida (o "melhor 5 km" que o relógio mostra): numa prova com final
+// forte ele começa depois da largada e sai um pouco mais rápido que a passagem
+function melhorTrecho(s, m) {
+  if (!s || !s.d || !s.t || s.d.length !== s.t.length) return null;
+  let melhor = null,
+    j = 0;
+  for (let i = 1; i < s.d.length; i++) {
+    const ini = s.d[i] - m;
+    if (ini < 0) continue;
+    while (j + 1 < i && s.d[j + 1] <= ini) j++;
+    const d0 = s.d[j],
+      d1 = s.d[j + 1];
+    if (!(d1 > d0) || d0 > ini) continue;
+    const t0 = s.t[j] + ((s.t[j + 1] - s.t[j]) * (ini - d0)) / (d1 - d0);
+    const dur = s.t[i] - t0;
+    if (dur > 0 && (!melhor || dur < melhor.t)) melhor = { t: Math.round(dur), desde: Math.round(ini) };
+  }
+  return melhor;
 }
 /* distancia:puro:fim */
 function formCorrida(alunoId, d, plano, onSalvo) {

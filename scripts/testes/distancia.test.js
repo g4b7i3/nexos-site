@@ -6,8 +6,11 @@ const src = fs.readFileSync(path.join(__dirname, '../../app/js/14-corrida.js'), 
 const m = src.match(/\/\* distancia:puro:inicio[^]*?\*\/([^]*?)\/\* distancia:puro:fim \*\//);
 if (!m) throw new Error('Bloco da distância não encontrado no app (marcadores distancia:puro).');
 const ctx = {};
-vm.runInNewContext(m[1] + '\n;Object.assign(this, { escalarAnalise, parciaisDaSerie, tempoOficial, ehProvaC });', ctx);
-const { escalarAnalise, parciaisDaSerie, tempoOficial, ehProvaC } = ctx;
+vm.runInNewContext(
+  m[1] + '\n;Object.assign(this, { escalarAnalise, parciaisDaSerie, tempoOficial, ehProvaC, melhorTrecho });',
+  ctx,
+);
+const { escalarAnalise, parciaisDaSerie, tempoOficial, ehProvaC, melhorTrecho } = ctx;
 let falhas = 0;
 const ok = (c, msg) => {
   if (!c) {
@@ -86,5 +89,32 @@ const p8 = tempoOficial(
   8,
 );
 ok(p8 && p8.nome === '8 km' && p8.t === 2025, 'distância fora da lista oficial usa o nome da planilha');
+
+// prova de 5 km com GPS longo e final forte: passagem nos 5 km x melhor trecho de 5 km (caso real, 20/12/2026)
+{
+  const d = [],
+    t = [];
+  const voltas = [199, 200, 193, 186, 182];
+  let tt = 0;
+  for (let k = 0; k < 5; k++)
+    for (let x = 0; x < 50; x++) {
+      d.push(k * 1000 + x * 20 + 20);
+      tt += voltas[k] / 50;
+      t.push(tt);
+    }
+  for (let x = 1; x <= 6; x++) {
+    d.push(5000 + x * 25);
+    tt += 25 / 6;
+    t.push(tt);
+  }
+  const s = { d, t };
+  const p5 = tempoOficial({ analise: { serie: s }, distancia_m: 5150, titulo: 'Prova 5 km' }, true, 5);
+  ok(p5 && p5.t === 960, 'passagem nos 5 km = soma das voltas (16:00): ' + (p5 && p5.t));
+  const mt = melhorTrecho(s, 5000);
+  ok(
+    mt && mt.t < 960 && mt.t >= 950 && mt.desde > 100,
+    'melhor trecho de 5 km sai antes de 16:00 e começa depois da largada: ' + JSON.stringify(mt),
+  );
+}
 if (falhas) process.exit(1);
 console.log('Distância corrigida: tiros e parciais conferidos.');
