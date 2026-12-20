@@ -233,7 +233,8 @@ const CMV_FASES = {
 const cmvFasesDe = (id) => CMV_FASES[id] || ['Ida', 'Volta', 1, []];
 
 // a pessoa está bem posicionada para a câmera ver o exercício inteiro? area = pedaço do vídeo que aparece na tela
-function cmvEnquadre(lm, area, pd, f) {
+const CMV_EM_PE = ['agachamento', 'unilateral', 'dobradica', 'salto', 'olimpico', 'panturrilha', 'rotacao'];
+function cmvEnquadre(lm, area, pd, f, id) {
   const par = (i) => (i >= 7 && i <= 32 ? (i % 2 ? i + 1 : i - 1) : i);
   const pts = [...new Set([0, ...pd.pontos])]
     .map((i) => ((lm[i][2] ?? 1) > 0.5 ? lm[i] : (lm[par(i)][2] ?? 1) > 0.5 ? lm[par(i)] : null))
@@ -256,6 +257,17 @@ function cmvEnquadre(lm, area, pd, f) {
   if (alt < (pernas ? 0.42 : 0.3)) return 'Chegue um pouco mais perto: seu corpo está pequeno na tela';
   const cx = ((Math.min(...xs) + Math.max(...xs)) / 2 - area.x0) / W;
   if (Math.abs(cx - 0.5) > 0.24) return 'Vá um pouco para o meio da tela';
+  // exercício feito em pé: sentado ou agachado não libera a contagem (joelho dobrado e quadril na altura do joelho)
+  if (CMV_EM_PE.includes(id) && !f.deitado) {
+    const v = (i) => (lm[i][2] ?? 1) > 0.5;
+    const lados = [
+      [23, 25, 27],
+      [24, 26, 28],
+    ].filter((t) => t.every(v));
+    if (!lados.length) return 'Fique de pé, com as pernas aparecendo inteiras';
+    const joelho = Math.max(...lados.map(([a, b, c]) => cmvAng(lm[a], lm[b], lm[c])));
+    if (joelho < 145) return 'Fique de pé para começar';
+  }
   if (pd.vista === 'lado' && f.vista === 'frente') return 'Fique de lado para a câmera';
   if (pd.vista === 'frente' && f.vista === 'lado') return 'Fique de frente para a câmera';
   return null;
@@ -2403,7 +2415,7 @@ async function cmvAbrir(ex, opc = {}) {
   async function ligar() {
     if (stream) stream.getTracks().forEach((t) => t.stop());
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: face, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+      video: { facingMode: face, width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 } },
       audio: false,
     });
     v.srcObject = stream;
@@ -2498,7 +2510,7 @@ async function cmvAbrir(ex, opc = {}) {
     return [x, b.oy + p[1] * b.s];
   };
   function desenhar(lm, rep) {
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = Math.min(1.5, devicePixelRatio || 1);
     const b = caixa();
     if (cv.width !== Math.round(b.W * dpr)) {
       cv.width = Math.round(b.W * dpr);
@@ -2713,7 +2725,7 @@ async function cmvAbrir(ex, opc = {}) {
       if (!modeloLeve && !trocando) {
         tempos.push(gasto);
         if (tempos.length > 45) tempos.shift();
-        if (tempos.length === 45 && tempos.slice().sort((x, y) => x - y)[22] > 55) {
+        if (tempos.length === 45 && tempos.slice().sort((x, y) => x - y)[22] > 42) {
           trocando = true;
           cmvMotorLeve()
             .then((lm) => {
@@ -2757,10 +2769,10 @@ async function cmvAbrir(ex, opc = {}) {
             y0: Math.max(0, -bx.oy / bx.s),
             y1: Math.min(bx.vh, (bx.H - bx.oy) / bx.s),
           };
-          const enq = cmvEnquadre(lm, area, pd, f);
+          const enq = posBoa || ana.st.fase !== 'rep' ? cmvEnquadre(lm, area, pd, f, id) : null;
           enqT = enq && enq === enqUlt ? enqT + 1 : 0;
           enqUlt = enq;
-          if (enq && enqT > 20 && ana.st.fase !== 'rep') {
+          if (enq && enqT > (posBoa ? 20 : 6) && ana.st.fase !== 'rep') {
             mostraDica(enq);
             if (agora - enqFala > 5000) {
               enqFala = agora;
@@ -2775,7 +2787,8 @@ async function cmvAbrir(ex, opc = {}) {
               falar(pd.segurar ? 'Posição boa. Pode começar e segure a posição.' : 'Posição boa. Pode começar');
             }
           }
-          const r = ana.quadro(f);
+          // fora da posição o app não conta nada: evita repetição fantasma de quem está sentado ou passando
+          const r = posBoa || ana.st.fase === 'rep' ? ana.quadro(f) : {};
           $('[data-vista]').textContent =
             `Conferências · ${f.vista === 'lado' ? 'de lado' : f.vista === 'frente' ? 'de frente' : 'diagonal'}`;
           const ptR =

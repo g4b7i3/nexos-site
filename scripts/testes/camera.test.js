@@ -370,6 +370,21 @@ ok(
     /corpo inteiro/.test(cmvEnquadre(lmF, A(0, 600, 100, 700), CMV_PADROES.unilateral, fF2) || ''),
     'cabeça cortada: afastar',
   );
+  // sentado: não libera exercício feito em pé, mas libera exercício de braço
+  const lmL = ladoBoneco({ joelho: 178 }),
+    fL = cmvMedir(lmL, 0);
+  const AL = A(0, 600, 0, 700);
+  ok(cmvEnquadre(lmL, AL, CMV_PADROES.agachamento, fL, 'agachamento') === null, 'em pé: agachamento liberado');
+  const lmS = ladoBoneco({ joelho: 95 }),
+    fS = cmvMedir(lmS, 0);
+  ok(
+    /de pé/.test(cmvEnquadre(lmS, AL, CMV_PADROES.agachamento, fS, 'agachamento') || ''),
+    'sentado: agachamento pede para ficar de pé',
+  );
+  ok(
+    !/de pé/.test(cmvEnquadre(lmS, AL, CMV_PADROES.cotovelo, fS, 'cotovelo') || ''),
+    'sentado: rosca não pede para ficar de pé',
+  );
 }
 if (erros.length) {
   console.error('Câmera do treino: ' + erros.length + ' erro(s)\n - ' + erros.join('\n - '));
