@@ -374,17 +374,79 @@ ok(
   const lmL = ladoBoneco({ joelho: 178 }),
     fL = cmvMedir(lmL, 0);
   const AL = A(0, 600, 0, 700);
-  ok(cmvEnquadre(lmL, AL, CMV_PADROES.agachamento, fL, 'agachamento') === null, 'em pé: agachamento liberado');
+  ok(
+    cmvEnquadre(lmL, AL, CMV_PADROES.agachamento, fL, { emPe: true, inicio: true }) === null,
+    'em pé: agachamento liberado',
+  );
   const lmS = ladoBoneco({ joelho: 95 }),
     fS = cmvMedir(lmS, 0);
   ok(
-    /de pé/.test(cmvEnquadre(lmS, AL, CMV_PADROES.agachamento, fS, 'agachamento') || ''),
+    /de pé/.test(cmvEnquadre(lmS, AL, CMV_PADROES.agachamento, fS, { emPe: true, inicio: true }) || ''),
     'sentado: agachamento pede para ficar de pé',
   );
   ok(
-    !/de pé/.test(cmvEnquadre(lmS, AL, CMV_PADROES.cotovelo, fS, 'cotovelo') || ''),
+    !/de pé/.test(cmvEnquadre(lmS, AL, CMV_PADROES.cotovelo, fS, { emPe: false, inicio: true }) || ''),
     'sentado: rosca não pede para ficar de pé',
   );
+  // no meio da série (terra parado embaixo) o joelho dobrado não trava a contagem
+  ok(
+    !/de pé/.test(cmvEnquadre(lmS, AL, CMV_PADROES.dobradica, fS, { emPe: true, inicio: false }) || ''),
+    'no meio da série não pede para ficar de pé',
+  );
+  // deitado (flexão, prancha): o tamanho conta pela largura, não pela altura
+  const lmD = ladoBoneco({}).map((p) => [p[1], 900 - p[0], p[2]]),
+    fD = cmvMedir(lmD, 0);
+  ok(fD.deitado, 'boneco deitado reconhecido');
+  ok(cmvEnquadre(lmD, A(0, 700, 0, 1200), CMV_PADROES.prancha, fD, {}) === null, 'prancha deitada: posição boa');
+  // exercícios que aceitam os dois ângulos não travam
+  ok(cmvEnquadre(lmL, AL, CMV_PADROES.unilateral, fL, {}) === null, 'avanço de lado: liberado');
+  ok(
+    /de frente/.test(cmvEnquadre(lmL, AL, CMV_PADROES.unilateral, fL, { sub: 'rotacao' }) || ''),
+    'avanço com giro: pede de frente',
+  );
+  ok(
+    !/de lado/.test(cmvEnquadre(lmF, A(0, 600, 0, 700), CMV_PADROES.desenvolvimento, fF2, {}) || ''),
+    'desenvolvimento de frente: liberado',
+  );
+}
+
+/* roteamento: nomes que caíam no padrão errado */
+{
+  const casos = [
+    ['Leg curl em pé', 'joelhoMaq'],
+    ['Flexão nórdica', 'joelhoMaq'],
+    ['Bench press', 'empurrar'],
+    ['Supino reto drop set', 'empurrar'],
+    ['Elevação lateral drop-set', 'elevacao'],
+    ['Dead hang', 'segurar'],
+    ['Drop jump', 'salto'],
+    ['Remada curvada', 'remada'],
+  ];
+  casos.forEach(([n, id]) => ok(P(n) === id, `${n} -> ${id} (veio ${P(n)})`));
+  ok(P('Curl up') !== 'cotovelo', 'curl up não é rosca');
+  ok(P('Medicine ball throw') !== 'remada', 'throw não é remada');
+  ok(cmvPadrao({ nome: 'Agachamento livre' }).emPe, 'agachamento é em pé');
+  ok(!cmvPadrao({ nome: 'Russian twist' }).emPe, 'russian twist é sentado');
+  ok(!cmvPadrao({ nome: 'Panturrilha em pé' }).emPe, 'panturrilha não trava pelas pernas');
+  ok(cmvPadrao({ nome: 'Rosca unilateral' }).sub === 'unilateral', 'rosca unilateral');
+}
+
+/* quem sai da tela e volta mais perto não ganha repetição falsa */
+{
+  const an = cmvAnalisador('agachamento', null, {});
+  let n = 0;
+  for (let k = 0; k < 60; k++) an.quadro(cmvMedir(ladoBoneco({}), k / 30));
+  an.reinicia();
+  const perto = ladoBoneco({}).map((p) => [p[0] * 1.35, p[1] * 1.35 - 160, p[2]]);
+  for (let k = 0; k < 90; k++) if (an.quadro(cmvMedir(perto, 2 + k / 30)).evento === 'rep') n++;
+  ok(n === 0, 'depois de reiniciar, parado não conta repetição');
+  const an2 = cmvAnalisador('agachamento', null, {});
+  for (let k = 0; k <= 4.2 * 30; k++) an2.quadro(cmvMedir(ladoBoneco({ joelho: 178 - ciclo(k / 30) * 98 }), k / 30));
+  an2.reinicia();
+  let r2 = 0;
+  for (let k = 0; k <= 7.5 * 30; k++)
+    if (an2.quadro(cmvMedir(ladoBoneco({ joelho: 178 - ciclo(k / 30) * 98 }), 5 + k / 30)).evento === 'rep') r2++;
+  ok(r2 >= 2, 'depois de reiniciar, continua contando as repetições de verdade (' + r2 + ')');
 }
 if (erros.length) {
   console.error('Câmera do treino: ' + erros.length + ' erro(s)\n - ' + erros.join('\n - '));
