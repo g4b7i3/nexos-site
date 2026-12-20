@@ -2226,6 +2226,7 @@ const cmvFmt = (v, un) => {
   return Math.round(v) + '°';
 };
 const cmvCorNota = (n) => (n == null ? 'var(--muted)' : n >= 85 ? '#2fbf71' : n >= 65 ? '#f2b33d' : '#e5484d');
+const cmvRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const CMV_VISTA_TXT = { lado: 'de lado', frente: 'de frente', qualquer: 'de frente ou de lado' };
 const CMV_SINAL_TXT = {
   joelho: 'Joelho',
@@ -2535,47 +2536,76 @@ async function cmvAbrir(ex, opc = {}) {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    const cor = rep && rep.nota != null ? cmvCorNota(rep.nota) : '#c8ff3d';
-    ctx.lineWidth = 4;
+    // esqueleto azul com brilho; depois de cada repetição o brilho ganha a cor da nota
+    const notaCor = rep && rep.nota != null ? cmvCorNota(rep.nota) : null;
+    const [r, g, bl] = notaCor ? cmvRgb(notaCor) : [70, 214, 255];
+    const brilho = (al) => `rgba(${r},${g},${bl},${al})`;
+    const miolo = notaCor || '#9eeaff';
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     const meio = (i) => (lm[i][2] ?? 1) > 0.2;
+    // tronco levemente preenchido
+    if ([11, 12, 24, 23].every(ok)) {
+      ctx.fillStyle = brilho(0.1);
+      ctx.beginPath();
+      [11, 12, 24, 23].forEach((i, k) => {
+        const p = T(i);
+        k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]);
+      });
+      ctx.closePath();
+      ctx.fill();
+    }
+    // membro escondido atrás do corpo: tracejado, no mesmo azul
     ctx.save();
-    ctx.setLineDash([6, 6]);
+    ctx.setLineDash([6, 7]);
     ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    ctx.strokeStyle = brilho(0.6);
+    ctx.beginPath();
     CMV_OSSOS.forEach(([a, c]) => {
       if ((ok(a) && ok(c)) || !meio(a) || !meio(c)) return;
       const p = T(a),
         q = T(c);
-      ctx.beginPath();
       ctx.moveTo(p[0], p[1]);
       ctx.lineTo(q[0], q[1]);
-      ctx.stroke();
     });
+    ctx.stroke();
     ctx.restore();
+    // ossos visíveis: um caminho só, pintado em três camadas (brilho largo, brilho médio, linha clara)
+    ctx.beginPath();
     CMV_OSSOS.forEach(([a, c]) => {
       if (!ok(a) || !ok(c)) return;
       const p = T(a),
         q = T(c);
-      ctx.strokeStyle = 'rgba(0,0,0,.35)';
-      ctx.lineWidth = 7;
-      ctx.beginPath();
       ctx.moveTo(p[0], p[1]);
       ctx.lineTo(q[0], q[1]);
-      ctx.stroke();
-      ctx.strokeStyle = cor;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(p[0], p[1]);
-      ctx.lineTo(q[0], q[1]);
-      ctx.stroke();
     });
-    [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].forEach((i) => {
+    for (const [w, c] of [
+      [14, brilho(0.18)],
+      [8, brilho(0.38)],
+      [3.2, miolo],
+    ]) {
+      ctx.lineWidth = w;
+      ctx.strokeStyle = c;
+      ctx.stroke();
+    }
+    // juntas: halo, disco escuro com anel branco e centro azul
+    [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].forEach((i) => {
       if (!ok(i)) return;
-      const p = T(i);
-      ctx.fillStyle = '#fff';
+      const [x, y] = T(i);
+      ctx.fillStyle = brilho(0.25);
       ctx.beginPath();
-      ctx.arc(p[0], p[1], i === 0 ? 5 : 4.5, 0, 6.283);
+      ctx.arc(x, y, 11, 0, 6.283);
+      ctx.fill();
+      ctx.fillStyle = '#0a2a5c';
+      ctx.beginPath();
+      ctx.arc(x, y, 6.5, 0, 6.283);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+      ctx.fillStyle = notaCor || '#46d6ff';
+      ctx.beginPath();
+      ctx.arc(x, y, 2.8, 0, 6.283);
       ctx.fill();
     });
     // arco com o ângulo na articulação principal
@@ -2601,8 +2631,8 @@ async function cmvAbrir(ex, opc = {}) {
         let d = a2 - a1;
         while (d > Math.PI) d -= 2 * Math.PI;
         while (d < -Math.PI) d += 2 * Math.PI;
-        ctx.fillStyle = 'rgba(200,255,61,.22)';
-        ctx.strokeStyle = '#c8ff3d';
+        ctx.fillStyle = 'rgba(70,214,255,.2)';
+        ctx.strokeStyle = '#9eeaff';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(B[0], B[1]);
