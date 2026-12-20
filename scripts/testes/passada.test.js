@@ -9,7 +9,7 @@ if (!m) throw new Error('Bloco da passada não encontrado no app (marcadores pas
 const ctx = {};
 vm.runInNewContext(
   m[1] +
-    '\n;Object.assign(this, { PS_P, PS_LADO, psAng, psMediana, psApoios, psAnalisarLado, psAnalisarTras, psNivel, psCm, psDirecao, psLadoVisivel, psMedidasQuadro, psFinais, psAssimetria, psCompara, psSugereFator, psContatoOk, psRitmoKmh, psPaceTxt, psConfere, psEsperado, psPosEsperado, psAngPe, psAngVert, PS_ESPERADO });',
+    '\n;Object.assign(this, { PS_P, PS_LADO, psAng, psMediana, psApoios, psAnalisarLado, psAnalisarTras, psNivel, psCm, psDirecao, psLadoVisivel, psMedidasQuadro, psFinais, psAssimetria, psCompara, psSugereFator, psContatoOk, psRitmoKmh, psPaceTxt, psConfere, psEsperado, psPosEsperado, psAngPe, psAngVert, PS_ESPERADO, psGirar, psInclinacaoChao, psGiraPt });',
   ctx,
 );
 const {
@@ -464,6 +464,41 @@ ok(perto(psMedidasQuadro('apoio', ptsA, anL).cotovelo, 90, 0.5), 'cotovelo num q
     extra: { an: { lado: 'D' }, lados: { D: { tibia: 9 }, E: { tibia: 7 } }, ajustes: { tibia: { valor: 4 } } },
   });
   ok(f2.lados.D.tibia === 4 && f2.lados.E.tibia === 7, 'correção vale para a perna de perto nas fases');
+}
+/* celular torto, queda no pico, ritmo e apoio representativo */
+{
+  const { psGirar, psInclinacaoChao } = ctx;
+  const reto = psAnalisarLado(corredorLado(), altura);
+  ok(reto.incl === 0 && !reto.qualidade.avisos.includes('chao_inclinado'), 'chão reto: não gira');
+  [5, -4].forEach((g) => {
+    const fr = psGirar(corredorLado(), -g); // o vídeo fica com o chão inclinado g graus
+    const inc = psInclinacaoChao(fr);
+    ok(inc != null && perto(inc, g, 0.8), `inclinação do chão achada: ${inc} (esperado ${g})`);
+    const an = psAnalisarLado(fr, altura);
+    ok(an.qualidade.avisos.includes('chao_inclinado'), 'chão torto vira aviso');
+    ok(perto(an.m.tronco, reto.m.tronco, 0.8), `tronco com o celular torto (${g}°): ${an.m.tronco} x ${reto.m.tronco}`);
+    ok(perto(an.m.tibia, reto.m.tibia, 1), `tíbia com o celular torto (${g}°): ${an.m.tibia} x ${reto.m.tibia}`);
+    ok(perto(an.m.frente, reto.m.frente, 1.5), `pé à frente com o celular torto: ${an.m.frente} x ${reto.m.frente}`);
+    ok(perto(an.m.cadencia, reto.m.cadencia, 1), 'cadência igual com o celular torto');
+    // a conta do quadro marcado gira junto e bate com o resultado
+    const a = an.apoios[an.repr];
+    const P = {};
+    fr[a.ic].p.forEach((q, i) => q && (P[i] = [q[0], q[1]]));
+    const mq = psMedidasQuadro('contato', P, { vista: 'lado', lado: an.lado, dir: an.dir, altura, incl: an.incl });
+    const mr = psMedidasQuadro('contato', P, { vista: 'lado', lado: an.lado, dir: an.dir, altura, incl: 0 });
+    ok(perto(mq.tibia, reto.m.tibia, 2.5), `tíbia do quadro marcado com o chão endireitado: ${mq.tibia}`);
+    ok(Math.abs(mr.tibia - mq.tibia) > 2, 'sem endireitar, a tíbia do quadro sairia torta');
+  });
+  ok(reto.repr >= 0 && reto.repr < reto.apoios.length, 'apoio representativo dentro dos apoios');
+  const tTorto = psAnalisarTras(psGirar(corredorTras({ queda: 4 }), 7), altura);
+  ok(tTorto.qualidade.avisos.includes('celular_inclinado'), 'por trás, celular torto vira aviso');
+  ok(
+    !psAnalisarTras(corredorTras({ queda: 4 }), altura).qualidade.avisos.includes('celular_inclinado'),
+    'por trás reto: sem aviso',
+  );
+  ok(perto(psRitmoKmh("5'30"), 10.91, 0.02), 'pace com apóstrofo');
+  const tr = psAnalisarTras(corredorTras({ queda: 6 }), altura);
+  ok(tr.repr.E >= 0 && tr.repr.D >= 0, 'por trás: apoio representativo de cada pé');
 }
 if (erros.length) {
   console.error('Análise da passada: ' + erros.length + ' conta(s) errada(s):\n - ' + erros.join('\n - '));

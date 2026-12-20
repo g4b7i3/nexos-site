@@ -251,6 +251,7 @@ function psFasesPerna(fr, L, dir, perna, alturaCm) {
   const med = (k) => psMediana(por.map((x) => x[k]));
   return {
     apoios: ap,
+    por,
     m: {
       tibia: med('tibia'),
       joelhoIC: med('joelhoIC'),
@@ -265,9 +266,88 @@ function psFasesPerna(fr, L, dir, perna, alturaCm) {
   };
 }
 
+// inclinação do chão na imagem (graus), pelos pontos do pé apoiado: celular torto (ou esteira inclinada) deixa o chão
+// torto e entorta junto o tronco, a tíbia e a coxa. Reta robusta (mediana das inclinações entre pares de pontos)
+function psInclinacaoChao(fr) {
+  const pts = [];
+  ['E', 'D'].forEach((L) => {
+    const s = PS_LADO[L];
+    const perna = psPerna(fr, L);
+    if (!perna) return;
+    psApoios(fr, L, perna).forEach((a) => {
+      for (let k = a.ic; k <= a.to; k++) {
+        const c = psPt(fr[k], s.c, 0.2),
+          p = psPt(fr[k], s.p, 0.2);
+        const b = c && p ? (c[1] >= p[1] ? c : p) : c || p;
+        if (b) pts.push(b);
+      }
+    });
+  });
+  const perna = psMediana([psPerna(fr, 'E'), psPerna(fr, 'D')]);
+  if (pts.length < 8 || !perna) return null;
+  const xs = pts.map((p) => p[0]);
+  if (Math.max(...xs) - Math.min(...xs) < perna * 0.3) return null;
+  const passo = Math.max(1, Math.floor(pts.length / 120));
+  const amostra = pts.filter((_, i) => i % passo === 0);
+  const incl = [];
+  for (let i = 0; i < amostra.length; i++)
+    for (let j = i + 1; j < amostra.length; j++) {
+      const dx = amostra[j][0] - amostra[i][0];
+      if (Math.abs(dx) > perna * 0.15) incl.push((amostra[j][1] - amostra[i][1]) / dx);
+    }
+  const m = psMediana(incl);
+  return m == null ? null : (Math.atan(m) * 180) / Math.PI;
+}
+// gira os pontos de todos os quadros para deixar o chão na horizontal
+function psGirar(fr, graus) {
+  const a = (-graus * Math.PI) / 180,
+    c = Math.cos(a),
+    s = Math.sin(a);
+  return fr.map((f) => ({
+    ...f,
+    p: f.p && f.p.map((q) => (q ? [q[0] * c - q[1] * s, q[0] * s + q[1] * c, q[2]] : q)),
+  }));
+}
+// gira um ponto só (para as contas dos quadros marcados e da conferência do treinador ficarem iguais às do resultado)
+const psGiraPt = (q, graus) => {
+  if (!q || !graus) return q;
+  const a = (-graus * Math.PI) / 180;
+  return [q[0] * Math.cos(a) - q[1] * Math.sin(a), q[0] * Math.sin(a) + q[1] * Math.cos(a)];
+};
+// apoio que melhor representa o vídeo (medidas mais perto da mediana): é o que vira foto marcada
+function psRepresentativo(por, m, chaves) {
+  let melhor = -1,
+    nota = Infinity;
+  por.forEach((x, i) => {
+    let d = 0,
+      n = 0;
+    chaves.forEach(([k, esc]) => {
+      if (x[k] != null && m[k] != null) {
+        d += Math.abs(x[k] - m[k]) / esc;
+        n++;
+      }
+    });
+    if (n && d / n < nota) {
+      nota = d / n;
+      melhor = i;
+    }
+  });
+  return melhor;
+}
+
 // análise com a câmera de lado
 // a perna do lado da câmera é a principal; a de longe também é medida, mas fica parcialmente escondida e é menos confiável
-function psAnalisarLado(fr, alturaCm) {
+function psAnalisarLado(fr, alturaCm, jaGirado = false) {
+  // chão torto na imagem: endireita os pontos pelo chão e mede de novo (de 1,5° a 12°; acima disso é outra coisa)
+  if (!jaGirado) {
+    const incl = psInclinacaoChao(fr);
+    if (incl != null && Math.abs(incl) >= 1.5 && Math.abs(incl) <= 12) {
+      const r = psAnalisarLado(psGirar(fr, incl), alturaCm, true);
+      r.incl = +incl.toFixed(1);
+      r.qualidade.avisos.push('chao_inclinado');
+      return r;
+    }
+  }
   const { lado, vis } = psLadoVisivel(fr);
   const dir = psDirecao(fr);
   const s = PS_LADO[lado];
@@ -315,10 +395,15 @@ function psAnalisarLado(fr, alturaCm) {
   });
   const bF = psPercentil(bracos, 0.9),
     bT = psPercentil(bracos, 0.1);
-  // cadência pelos apoios do mesmo pé (uma passada completa = 2 passos)
+  // cadência pelos apoios do mesmo pé (uma passada completa = 2 passos), das duas pernas:
+  // um apoio que a detecção perdeu numa perna pesa menos
   const ciclos = [];
   for (let k = 0; k + 1 < ap.length; k++) ciclos.push(t(ap[k + 1].ic) - t(ap[k].ic));
-  const ciclo = psMediana(ciclos.filter((x) => x > 0.45 && x < 1.6));
+  const apL = longe.apoios;
+  const ciclosL = [];
+  for (let k = 0; k + 1 < apL.length; k++) ciclosL.push(t(apL[k + 1].ic) - t(apL[k].ic));
+  const valido = (x) => x > 0.45 && x < 1.6;
+  const ciclo = psMediana(ciclos.filter(valido).concat(ciclosL.filter(valido)));
   const fps = psFps(fr);
   return {
     vista: 'lado',
@@ -326,6 +411,14 @@ function psAnalisarLado(fr, alturaCm) {
     dir,
     perna,
     apoios: ap,
+    incl: 0,
+    // apoio que vira a foto do toque e do meio do apoio: o de medidas mais perto do resultado
+    repr: psRepresentativo(perto.por, { ...perto.m, frenteCm: perto.m.frente }, [
+      ['tibia', 3],
+      ['joelhoIC', 4.5],
+      ['frenteCm', 4],
+      ['joelhoMax', 4],
+    ]),
     fps,
     qualidade: psQualidade(fr, vis, ap.length, 'lado'),
     // cadência sem o filtro de tempo plausível (serve para perceber vídeo em câmera lenta)
@@ -368,7 +461,8 @@ function psAnalisarTras(fr, alturaCm) {
   const troca = (psMediana(xs) ?? -1) > 0; // nome "E" à direita da imagem: inverte
   const L = (x) => (troca ? (x === 'E' ? 'D' : 'E') : x);
   const vis = psLadoVisivel(fr).vis;
-  const res = { E: {}, D: {} };
+  const res = { E: {}, D: {} },
+    repr = { E: -1, D: -1 };
   let nAp = 0;
   const pernaMed = psMediana([psPerna(fr, 'E'), psPerna(fr, 'D')]);
   ['E', 'D'].forEach((lado) => {
@@ -380,6 +474,12 @@ function psAnalisarTras(fr, alturaCm) {
       valgos = [],
       larg = [],
       cruza = [];
+    // queda do quadril do outro lado (o lado sem apoio), em graus; positiva = caiu
+    const quedaEm = (f) => {
+      const q = psPt(f, s.q),
+        qo = psPt(f, o.q);
+      return q && qo ? (Math.atan2(qo[1] - q[1], Math.abs(qo[0] - q[0])) * 180) / Math.PI : null;
+    };
     ap.forEach((a) => {
       const f = fr[a.meio];
       const q = psPt(f, s.q),
@@ -388,8 +488,14 @@ function psAnalisarTras(fr, alturaCm) {
         t = psPt(f, s.t);
       if (!q || !qo || !t) return;
       const meio = (q[0] + qo[0]) / 2;
-      // queda do quadril do outro lado (o lado sem apoio), em graus; positiva = caiu
-      quedas.push((Math.atan2(qo[1] - q[1], Math.abs(qo[0] - q[0])) * 180) / Math.PI);
+      // o pico da queda no apoio (como na referência, Bramah 2018), sem as pontas do apoio; com a mediana de 3
+      // quadros vizinhos para um ponto tremido não virar pico
+      const n = a.to - a.ic;
+      const serie = [];
+      for (let k = a.ic + Math.floor(n * 0.2); k <= a.to - Math.floor(n * 0.2); k++) serie.push(quedaEm(fr[k]));
+      const lisa = serie.map((v, i) => (v == null ? null : psMediana([serie[i - 1], v, serie[i + 1]])));
+      const pico = lisa.filter((v) => v != null);
+      quedas.push(pico.length ? Math.max(...pico) : quedaEm(f));
       // joelho para dentro: desvio do joelho em relação à linha quadril-tornozelo, positivo = em direção ao meio
       if (j) {
         const a2 = psAng(q, j, t);
@@ -403,9 +509,13 @@ function psAnalisarTras(fr, alturaCm) {
       larg.push(dx);
       cruza.push(dx < 0 ? 1 : 0);
     });
+    const qMed = psMediana(quedas);
+    let rep = -1;
+    quedas.forEach((v, i) => (rep < 0 || Math.abs(v - qMed) < Math.abs(quedas[rep] - qMed)) && (rep = i));
+    repr[lado] = rep;
     res[lado] = {
       apoios: ap.length,
-      queda: psMediana(quedas),
+      queda: qMed,
       joelhoDentro: psMediana(valgos),
       largura: psCm(psMediana(larg), pernaMed, alturaCm),
       cruza: cruza.length ? cruza.reduce((x, y) => x + y, 0) / cruza.length : null,
@@ -454,15 +564,29 @@ function psAnalisarTras(fr, alturaCm) {
     const v = [res.E[k], res.D[k]].filter((x) => x != null);
     return v.length ? Math.max(...v) : null;
   };
+  // celular inclinado por trás: a linha dos ombros fica torta o vídeo inteiro e a queda do quadril sai torta junto
+  const inclOmbro = psMediana(
+    fr.map((f) => {
+      const a = psPt(f, PS_P.ombroE),
+        b = psPt(f, PS_P.ombroD);
+      if (!a || !b) return null;
+      const [e, d] = a[0] <= b[0] ? [a, b] : [b, a];
+      return (Math.atan2(d[1] - e[1], d[0] - e[0] || 1e-6) * 180) / Math.PI;
+    }),
+  );
+  const qualidade = psQualidade(fr, vis, nAp, 'tras');
+  if (inclOmbro != null && Math.abs(inclOmbro) > 4) qualidade.avisos.push('celular_inclinado');
   return {
     vista: 'tras',
     troca,
+    repr,
+    incl: inclOmbro != null ? +inclOmbro.toFixed(1) : null,
     cadBruta: psMediana(brutos) > 0 ? 60 / psMediana(brutos) : null,
     apoiosE: apE,
     apoiosD: apD,
     perna: pernaMed,
     fps: psFps(fr),
-    qualidade: psQualidade(fr, vis, nAp, 'tras'),
+    qualidade,
     lados: res,
     m: {
       queda: max('queda'),
@@ -498,7 +622,8 @@ function psQualidade(fr, vis, nApoios, vista) {
   if (det < 0.6) avisos.push('pouca_deteccao');
   if (nApoios < (vista === 'lado' ? 3 : 4)) avisos.push('poucos_passos');
   if (vis < 0.5) avisos.push('pouco_visivel');
-  const pq = fr.map((f) => psPernaQuadro(f, psLadoVisivel(fr).lado));
+  const ladoV = psLadoVisivel(fr).lado;
+  const pq = fr.map((f) => psPernaQuadro(f, ladoV));
   const p10 = psPercentil(pq, 0.1),
     p90 = psPercentil(pq, 0.9);
   if (p10 && p90 / p10 > 1.3) avisos.push('distancia_muda');
@@ -547,7 +672,8 @@ function psNivel(k, v) {
 // medidas de um quadro só, a partir dos pontos (usadas quando o treinador confere e corrige os pontos)
 // P: { índice do MediaPipe: [x, y] }; an: { vista, lado, dir, troca, altura }
 function psMedidasQuadro(tipo, P, an) {
-  const g = (i) => (P && P[i] ? P[i] : null);
+  // de lado, com o chão torto no vídeo, os pontos giram como na análise (as medidas batem com o resultado)
+  const g = (i) => (P && P[i] ? (an.vista === 'lado' && an.incl ? psGiraPt(P[i], an.incl) : P[i]) : null);
   const r = {};
   if (an.vista === 'lado') {
     const s = PS_LADO[an.lado];
@@ -796,7 +922,7 @@ function psRitmoKmh(txt) {
     .replace(',', '.');
   if (!t) return null;
   const m = t.match(/^(\d{1,2})[:'h.](\d{1,2})$/);
-  if (m && t.includes(':')) {
+  if (m && /[:'h]/.test(t) && !/^\d+h/.test(t)) {
     const s = +m[1] * 60 + +m[2];
     return s >= 150 && s <= 1200 ? 3600 / s : null;
   }
@@ -823,7 +949,7 @@ const PS_CONF_NOME = {
   ponta: 'Ponta do pé',
 };
 function psConfere(tipo, P, an, Pauto, i) {
-  const g = (k) => (P && P[k] ? P[k] : null);
+  const g = (k) => (P && P[k] ? (an.vista === 'lado' && an.incl ? psGiraPt(P[k], an.incl) : P[k]) : null);
   const nomeK = (Object.keys(PS_P).find((k) => PS_P[k] === i) || '').replace(/[ED]$/, '');
   const nome = PS_CONF_NOME[nomeK] || 'Ponto';
   const av = [];
@@ -1379,31 +1505,89 @@ const PS_LIG = [
   ['calcD', 'pontaD'],
   ['tornD', 'pontaD'],
 ];
+// esqueleto azul com brilho, o mesmo da câmera do treino. De lado, a perna e o braço do lado da câmera ficam fortes;
+// os do outro lado (atrás do corpo, menos confiáveis) ficam tracejados e mais apagados
 function psEsqueleto(ctx, p, sc, perto) {
   const pt = (n) => (p[PS_P[n]] ? [p[PS_P[n]][0] * sc, p[PS_P[n]][1] * sc] : null);
   const ehPerto = (n) => !perto || n.endsWith(perto) || n.startsWith('ombro') || n.startsWith('quadril');
+  // espessura acompanha o tamanho da imagem (a foto marcada tem 720 px)
+  const k = Math.max(0.7, Math.min(1.8, ctx.canvas.width / 720));
+  ctx.save();
   ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const fortes = [],
+    fracos = [];
   PS_LIG.forEach(([a, b]) => {
     const A = pt(a),
       B = pt(b);
     if (!A || !B) return;
-    const forte = ehPerto(a) && ehPerto(b);
-    ctx.strokeStyle = forte ? '#46d6ff' : 'rgba(255,255,255,.55)';
-    ctx.lineWidth = forte ? 2.5 : 1.5;
+    (ehPerto(a) && ehPerto(b) ? fortes : fracos).push([A, B]);
+  });
+  const traca = (lista) => {
     ctx.beginPath();
-    ctx.moveTo(...A);
-    ctx.lineTo(...B);
+    lista.forEach(([A, B]) => {
+      ctx.moveTo(A[0], A[1]);
+      ctx.lineTo(B[0], B[1]);
+    });
+  };
+  // tronco levemente pintado
+  const ombE = pt('ombroE'),
+    ombD = pt('ombroD'),
+    quaD = pt('quadrilD'),
+    quaE = pt('quadrilE');
+  if (ombE && ombD && quaD && quaE) {
+    ctx.fillStyle = 'rgba(70,214,255,.1)';
+    ctx.beginPath();
+    [ombE, ombD, quaD, quaE].forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+    ctx.closePath();
+    ctx.fill();
+  }
+  if (fracos.length) {
+    ctx.setLineDash([6 * k, 7 * k]);
+    ctx.lineWidth = 2.4 * k;
+    ctx.strokeStyle = 'rgba(70,214,255,.55)';
+    traca(fracos);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  traca(fortes);
+  [
+    [12 * k, 'rgba(40,150,255,.18)'],
+    [7 * k, 'rgba(70,214,255,.38)'],
+    [2.8 * k, '#9eeaff'],
+  ].forEach(([w, c]) => {
+    ctx.lineWidth = w;
+    ctx.strokeStyle = c;
     ctx.stroke();
   });
   Object.keys(PS_P).forEach((n) => {
     if (n === 'nariz') return;
     const A = pt(n);
     if (!A) return;
-    ctx.fillStyle = ehPerto(n) ? '#fff' : 'rgba(255,255,255,.6)';
+    if (!ehPerto(n)) {
+      ctx.fillStyle = 'rgba(158,234,255,.6)';
+      ctx.beginPath();
+      ctx.arc(A[0], A[1], 2.6 * k, 0, 6.283);
+      ctx.fill();
+      return;
+    }
+    ctx.fillStyle = 'rgba(70,214,255,.25)';
     ctx.beginPath();
-    ctx.arc(A[0], A[1], ehPerto(n) ? 3.5 : 2.5, 0, 7);
+    ctx.arc(A[0], A[1], 9 * k, 0, 6.283);
+    ctx.fill();
+    ctx.fillStyle = '#0a2a5c';
+    ctx.beginPath();
+    ctx.arc(A[0], A[1], 5.5 * k, 0, 6.283);
+    ctx.fill();
+    ctx.lineWidth = 1.8 * k;
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+    ctx.fillStyle = '#46d6ff';
+    ctx.beginPath();
+    ctx.arc(A[0], A[1], 2.3 * k, 0, 6.283);
     ctx.fill();
   });
+  ctx.restore();
 }
 // etiqueta discreta, no padrão de relatório técnico: letra de 14 px numa foto de 720 px
 function psEtiqueta(ctx, x, y, txt, cor = '#46d6ff') {
@@ -1478,17 +1662,22 @@ function psDesenhaQuadro(src, sx, sy, sw, sh, p, tipo, an, o = {}) {
       j = P(s.j),
       t = P(s.t),
       c = P(s.c) || t;
+    // chão torto no vídeo: a vertical de referência fica em pé em relação ao chão e as contas giram junto (como no resultado)
+    const inc = an.incl || 0,
+      ri = (inc * Math.PI) / 180;
+    const R = (x) => (x && inc ? psGiraPt(x, inc) : x);
+    const baixo = [-Math.sin(ri), Math.cos(ri)];
     if (tipo === 'contato' && j && t) {
       const L = psDist(j, t);
-      psLinha(ctx, j, [j[0], j[1] + L * 1.1], 'rgba(255,255,255,.8)', 3, [8, 8]);
+      psLinha(ctx, j, [j[0] + baixo[0] * L * 1.1, j[1] + baixo[1] * L * 1.1], 'rgba(255,255,255,.8)', 3, [8, 8]);
       psLinha(ctx, j, [j[0] + (t[0] - j[0]) * 1.15, j[1] + (t[1] - j[1]) * 1.15], '#ffd166', 5);
-      const ang = (Math.atan2(an.dir * (t[0] - j[0]), t[1] - j[1]) * 180) / Math.PI;
+      const ang = psAngVert(R(j), R(t), an.dir);
       etq(ctx, j[0] + 18, j[1] - 10, `Tíbia ${f1(ang, 0)}°`, '#ffd166');
       if (q && c) {
         const y = c[1] + 26;
         psLinha(ctx, [q[0], q[1]], [q[0], y], 'rgba(255,255,255,.8)', 2, [6, 6]);
         psLinha(ctx, [q[0], y], [c[0], y], '#46d6ff', 4);
-        const cm = psCm(an.dir * (c[0] - q[0]), j && t ? psDist(q, j) + psDist(j, t) : an.perna * sc, an.altura);
+        const cm = psCm(an.dir * (R(c)[0] - R(q)[0]), j && t ? psDist(q, j) + psDist(j, t) : an.perna * sc, an.altura);
         if (cm != null)
           etq(ctx, Math.min(q[0], c[0]), y + 12, cm >= 0 ? `Pé ${f1(cm, 0)} cm à frente` : `Pé ${f1(-cm, 0)} cm atrás`);
       }
@@ -1497,9 +1686,9 @@ function psDesenhaQuadro(src, sx, sy, sw, sh, p, tipo, an, o = {}) {
     if (tipo === 'balanco' && q && j) {
       // coxa na saída do pé: linha do quadril ao joelho contra a vertical
       const L = psDist(q, j);
-      psLinha(ctx, q, [q[0], q[1] + L * 1.15], 'rgba(255,255,255,.8)', 3, [8, 8]);
+      psLinha(ctx, q, [q[0] + baixo[0] * L * 1.15, q[1] + baixo[1] * L * 1.15], 'rgba(255,255,255,.8)', 3, [8, 8]);
       psLinha(ctx, q, [q[0] + (j[0] - q[0]) * 1.15, q[1] + (j[1] - q[1]) * 1.15], '#ffd166', 5);
-      const ang = -psAngVert(q, j, an.dir);
+      const ang = -psAngVert(R(q), R(j), an.dir);
       etq(
         ctx,
         q[0] + an.dir * 24 - (an.dir < 0 ? 200 : 0),
@@ -1518,9 +1707,10 @@ function psDesenhaQuadro(src, sx, sy, sw, sh, p, tipo, an, o = {}) {
         oo = oe && od ? psMeio(oe, od) : P(s.o);
       if (qq && oo) {
         const L = psDist(qq, oo);
-        psLinha(ctx, qq, [qq[0], qq[1] - L * 1.15], 'rgba(255,255,255,.8)', 3, [8, 8]);
+        psLinha(ctx, qq, [qq[0] - baixo[0] * L * 1.15, qq[1] - baixo[1] * L * 1.15], 'rgba(255,255,255,.8)', 3, [8, 8]);
         psLinha(ctx, qq, [qq[0] + (oo[0] - qq[0]) * 1.15, qq[1] + (oo[1] - qq[1]) * 1.15], '#ffd166', 5);
-        const ang = (Math.atan2(an.dir * (oo[0] - qq[0]), qq[1] - oo[1]) * 180) / Math.PI;
+        const [rq, ro] = [R(qq), R(oo)];
+        const ang = (Math.atan2(an.dir * (ro[0] - rq[0]), rq[1] - ro[1]) * 180) / Math.PI;
         etq(ctx, oo[0] + 20, oo[1] - 20, `Tronco ${f1(ang, 0)}°`, '#ffd166');
       }
       if (q && j && t) etq(ctx, j[0] + 20, j[1] + 10, `Joelho ${f1(180 - psAng(q, j, t), 0)}°`);
@@ -1646,6 +1836,10 @@ const PS_AVISO_TXT = {
     'Pelo jeito do vídeo, a câmera não está bem de lado. Grave de perfil para as medidas ficarem certas.',
   nao_parece_tras:
     'Pelo jeito do vídeo, a câmera não está bem atrás. Grave pelas costas para as medidas ficarem certas.',
+  chao_inclinado:
+    'O chão ficou inclinado no vídeo (celular torto ou esteira inclinada). O app endireitou as medidas pelo chão. Para ficar mais certo, apoie o celular reto e grave com a esteira no plano.',
+  celular_inclinado:
+    'O celular parece ter ficado inclinado (os ombros aparecem tortos o vídeo inteiro). A queda do quadril pode sair maior de um lado: apoie o celular reto.',
   camera_lenta_detectada:
     'O vídeo parecia estar em câmera lenta e o app ajustou o tempo sozinho. Se não era câmera lenta, refaça marcando Normal em Velocidade do vídeo.',
 };
@@ -3519,7 +3713,9 @@ async function psNova(alunoId, voltar, nomeAluno) {
     // vídeo em câmera lenta marcado como normal: a cadência sai baixa demais; o app corrige o tempo sozinho
     let fatorAuto = 1;
     if (st.fator === 1) {
-      fatorAuto = psSugereFator(an.cadBruta, (an.apoios || []).length);
+      // por trás os apoios ficam em apoiosE e apoiosD (antes só contava "apoios", e a correção nunca valia por trás)
+      const nAp = an.apoios ? an.apoios.length : (an.apoiosE || []).length + (an.apoiosD || []).length;
+      fatorAuto = psSugereFator(an.cadBruta, nAp);
       if (fatorAuto > 1) {
         res.fr.forEach((f) => (f.t = +(f.t / fatorAuto).toFixed(5)));
         res.fps *= fatorAuto;
@@ -3531,12 +3727,14 @@ async function psNova(alunoId, voltar, nomeAluno) {
     // quadros marcados: de lado, o toque do pé e o meio do apoio; por trás, o meio do apoio de cada pé
     const escolhidos = [];
     if (an.vista === 'lado' && an.apoios.length) {
-      const a = an.apoios[Math.min(1, an.apoios.length - 1)];
+      // o apoio de medidas mais perto do resultado: a foto mostra o mesmo que os números
+      const a = an.apoios[an.repr >= 0 ? an.repr : Math.min(1, an.apoios.length - 1)];
       escolhidos.push([a.ic, 'contato', 'Toque do pé no chão', a], [a.meio, 'apoio', 'Meio do apoio', a]);
       if (a.to + 1 < res.fr.length) escolhidos.push([a.to + 1, 'balanco', 'Saída do pé', a]);
     } else if (an.vista === 'tras') {
-      const a = an.apoiosE[Math.min(1, an.apoiosE.length - 1)],
-        b = an.apoiosD[Math.min(1, an.apoiosD.length - 1)];
+      const rp = an.repr || {};
+      const a = an.apoiosE[rp.E >= 0 ? rp.E : Math.min(1, an.apoiosE.length - 1)],
+        b = an.apoiosD[rp.D >= 0 ? rp.D : Math.min(1, an.apoiosD.length - 1)];
       if (a) escolhidos.push([a.meio, 'E', 'Apoio no pé esquerdo', a]);
       if (b) escolhidos.push([b.meio, 'D', 'Apoio no pé direito', b]);
     }
@@ -3590,7 +3788,7 @@ async function psNova(alunoId, voltar, nomeAluno) {
             : an.pernas
               ? { E: r2(an.pernas.E), D: r2(an.pernas.D) }
               : null,
-        an: { vista: an.vista, lado: an.lado, dir: an.dir, troca: an.troca, altura: st.altura },
+        an: { vista: an.vista, lado: an.lado, dir: an.dir, troca: an.troca, altura: st.altura, incl: an.incl || 0 },
         ajustes: {},
       },
     };
