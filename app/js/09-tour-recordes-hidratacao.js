@@ -1308,7 +1308,17 @@ async function alunoHoje() {
             p.tipo === 'caminhada'
               ? `${p.duracao_min ? `${p.duracao_min} min de caminhada.` : 'Caminhada.'} ${p.descricao ? esc(p.descricao) : 'Hoje não tem corrida.'}`
               : `${p.duracao_min ? `${p.duracao_min} min de pedal. ` : ''}${p.descricao ? esc(p.descricao) : 'Pedal por sua conta. Hoje não tem corrida.'}`;
-          return `<div class="card wcard dia-forca dia-${x.cls}" style="display:flex"><div class="wletter fo ${x.cls}">${x.ic}</div><div class="grow"><span class="eyebrow">Definido pelo treinador</span><div class="h3" style="margin-top:2px">Hoje é dia de ${x.nome.toLowerCase()}</div><div class="small">${txt}</div></div></div>`;
+          // caminhada: o aluno faz pelo celular (cronômetro dos minutos, na rua ou na esteira) ou registra
+          const feitoC = p.tipo === 'caminhada' && corrSem.find((c) => c.plano_id === p.id);
+          const acoesC =
+            p.tipo === 'caminhada' && caminhadaFazivel(p)
+              ? `<div class="row corr-acoes" style="gap:8px;margin-top:10px;flex-wrap:wrap">${
+                  feitoC
+                    ? `<a class="btn ghost sm" href="#/corrida/${feitoC.id}">${I.check} Feita · ver</a>`
+                    : `<a class="btn sm gps-pri" href="#/gps/${p.id}/esteira">${GPS_IC.esteira} Na esteira</a><a class="btn sm gps-pri" href="#/gps/${p.id}">${I.play} Na rua</a><button class="btn ghost sm" data-reg="${p.id}">${I.plus} Registrar</button>`
+                }</div>`
+              : '';
+          return `<div class="card wcard dia-forca dia-${x.cls}" style="display:flex"><div class="wletter fo ${x.cls}">${x.ic}</div><div class="grow"><span class="eyebrow">Definido pelo treinador</span><div class="h3" style="margin-top:2px">Hoje é dia de ${x.nome.toLowerCase()}</div><div class="small">${txt}</div>${acoesC}</div></div>`;
         })
         .join('')}
       ${corrDoDia.map(cardCorr).join('')}

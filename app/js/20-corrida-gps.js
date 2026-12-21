@@ -152,7 +152,7 @@ function gpsPassos(p, perfil) {
     const [a, b] = (perfil && perfil.pse && !temPc(s)) || alvoLivre(s) ? [null, null] : faixaPasso(s, perfil);
     out.push({ k: s.k, z: s.z, med: s.med, v: s.v, rep, nrep, ...alvo, pa: a, pb: b });
   };
-  (estruturaDe(p) || []).forEach((s) => {
+  (estruturaFazer(p) || []).forEach((s) => {
     if (s.k === 'rep') {
       for (let i = 0; i < (s.n || 1); i++) (s.passos || []).forEach((x) => add(x, i + 1, s.n || 1));
     } else add(s);
@@ -1356,7 +1356,8 @@ async function viewGps(id, modo) {
       rota = st.rota.filter((_, i) => i % passo === 0 || i === st.rota.length - 1);
     const d = {
       data: st.inicio,
-      tipo: est || viraEsteira ? 'esteira' : 'corrida',
+      // caminhada da planilha fica salva como caminhada (não entra nas contas de corrida)
+      tipo: p && p.tipo === 'caminhada' ? 'caminhada' : est || viraEsteira ? 'esteira' : 'corrida',
       distancia_m: Math.round(st.dist),
       duracao_s: mov,
       rota: rota.length > 1 ? rota : null,
@@ -1558,16 +1559,14 @@ async function viewGps(id, modo) {
       sb.from('nx_corridas').select('plano_id').eq('aluno_id', S.user.id).gte('data', de).not('plano_id', 'is', null),
     ]);
     const jaFeito = new Set((feitas || []).map((c) => c.plano_id));
-    const pl = plano.filter(
-      (x) => !semCorrida(x) && estruturaDe(x).length && (x.data >= isoDia(ini) || !jaFeito.has(x.id)),
-    );
+    const pl = plano.filter((x) => podeFazerNoCelular(x) && (x.data >= isoDia(ini) || !jaFeito.has(x.id)));
     const hoje = hojeISO(),
       suf = est ? '/esteira' : '';
     openSheet(
       `<p class="eyebrow">Treinar pelo celular</p><div class="h2" style="margin-top:4px">Escolha o treino</div>
       <div class="stack" style="margin-top:14px">
         <button type="button" class="list-item" data-ir="#/gps/livre${suf}" style="width:100%;text-align:left;color:inherit"><span class="ativ-ic">${I.run}</span><div class="grow"><b>Corrida livre</b><div class="small muted">Tempo, distância e pace, com aviso a cada 1 km</div></div>${!p ? I.check : I.chev}</button>
-        ${pl.length ? pl.map((x) => `<button type="button" class="list-item" data-ir="#/gps/${x.id}${suf}" style="width:100%;text-align:left;color:inherit"><span class="ativ-ic">${I.cal}</span><div class="grow" style="min-width:0"><b>${esc(x.titulo || nomeTipo(x.tipo))}</b><div class="small muted g2-trd">${x.data === hoje ? 'Hoje' : fmtDiaSem(x.data)} · ${esc(descreverEstrutura(estruturaDe(x), perfil))}</div></div>${p && p.id === x.id ? I.check : I.chev}</button>`).join('') : '<p class="small muted">Nenhum treino liberado nesta semana. Quando o treinador liberar, ele aparece aqui.</p>'}
+        ${pl.length ? pl.map((x) => `<button type="button" class="list-item" data-ir="#/gps/${x.id}${suf}" style="width:100%;text-align:left;color:inherit"><span class="ativ-ic">${I.cal}</span><div class="grow" style="min-width:0"><b>${esc(x.titulo || nomeTipo(x.tipo))}</b><div class="small muted g2-trd">${x.data === hoje ? 'Hoje' : fmtDiaSem(x.data)} · ${esc(descreverEstrutura(estruturaFazer(x), perfil))}</div></div>${p && p.id === x.id ? I.check : I.chev}</button>`).join('') : '<p class="small muted">Nenhum treino liberado nesta semana. Quando o treinador liberar, ele aparece aqui.</p>'}
       </div>`,
       (r) => {
         r.querySelectorAll('[data-ir]').forEach((x) => (x.onclick = () => irPara(x.dataset.ir)));

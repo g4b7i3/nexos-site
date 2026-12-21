@@ -1437,7 +1437,8 @@ function gpsSemDestaqueGarmin(raiz) {
 
 /* ---------- detalhe do treino para o aluno ---------- */
 function verTreinoPlanilha(p, perfil, feito) {
-  const est = estruturaDe(p);
+  const est = estruturaFazer(p);
+  const cam = p.tipo === 'caminhada';
   const passoH = (s, extra = '', nKm = 0) => {
     if (alvoLivre(s))
       return `<div class="passo-v" style="--zc:#9aa8c0"><b>${PASSOS[s.k]}${extra}</b><span>${medTxt(s)} · <strong>${alvoLivre(s)}</strong></span></div>`;
@@ -1457,6 +1458,7 @@ function verTreinoPlanilha(p, perfil, feito) {
     ${sobreDoTreino(p) ? `<p class="small muted" style="margin-top:6px">${esc(sobreDoTreino(p))}</p>` : ''}
     ${!feito && !S.staff && est.length && !semCorrida(p) ? '<div data-preaq></div>' : ''}
     <div class="card perf-card" style="margin-top:12px">${perfilHTML(est, perfil, true)}<p class="small" style="margin-top:8px">${(() => {
+      if (cam) return `<b>${(est[0] && est[0].med === 'min' && est[0].v) || p.duracao_min} min</b> de caminhada`;
       const t = estimaTotal(est, perfil);
       return `<b>${t.soDist ? '' : '≈ '}${t.km}</b> · ${t.soTempo ? '' : '≈ '}${t.tempo}`;
     })()}</p></div>
@@ -1476,11 +1478,11 @@ function verTreinoPlanilha(p, perfil, feito) {
     ${
       feito
         ? `<a class="btn ghost block" href="#/corrida/${feito.id}" style="margin-top:16px">✓ Feito: ${fmtKm(feito.distancia_m, 1)} · ${fmtPace(paceDe(feito))}</a>`
-        : !S.staff && est.length && !semCorrida(p)
-          ? `<p class="small muted" style="margin-top:16px;font-weight:700">Treinar pelo celular</p><div class="grid2 gps-onde" style="margin-top:8px"><a class="btn gps-pri" href="#/gps/${p.id}" data-close>${I.play} Na rua</a><a class="btn gps-pri" href="#/gps/${p.id}/esteira" data-close>${GPS_IC.esteira} Na esteira</a></div>
+        : !S.staff && podeFazerNoCelular(p)
+          ? `<p class="small muted" style="margin-top:16px;font-weight:700">${cam ? 'Caminhar com o celular' : 'Treinar pelo celular'}</p><div class="grid2 gps-onde" style="margin-top:8px"><a class="btn gps-pri" href="#/gps/${p.id}" data-close>${I.play} Na rua</a><a class="btn gps-pri" href="#/gps/${p.id}/esteira" data-close>${GPS_IC.esteira} Na esteira</a></div>
     ${p.data < hojeISO() ? '<p class="tiny dim" style="margin-top:6px;text-align:center">Treino de outro dia? Pode fazer agora: ele conta para este treino da planilha.</p>' : ''}
-    <button class="btn ghost block" id="reg-agora" style="margin-top:8px">${I.plus} Já corri: registrar</button>`
-          : `<button class="btn block" id="reg-agora" style="margin-top:16px">${I.plus} Registrar esta corrida</button>`
+    <button class="btn ghost block" id="reg-agora" style="margin-top:8px">${I.plus} ${cam ? 'Já caminhei: registrar' : 'Já corri: registrar'}</button>`
+          : `<button class="btn block" id="reg-agora" style="margin-top:16px">${I.plus} ${cam ? 'Registrar esta caminhada' : 'Registrar esta corrida'}</button>`
     }
     ${!feito && !S.staff && p.data >= hojeISO() && est.length ? `<button class="btn ghost block gar-btn" id="gar-env" style="margin-top:8px" hidden>${RELOGIO_IC} ${p.garmin_enviado_em ? 'Já está no seu relógio ✓ · reenviar' : 'Enviar para o meu relógio'}</button>` : ''}
     <button class="btn ghost block" data-close style="margin-top:8px">Fechar</button>`,
@@ -2940,7 +2942,14 @@ async function viewCorridaPainel(alunoId, box, staff, m, subs, silencioso) {
         if (DIA_EXTRA[p.tipo])
           return staff
             ? diaExtraSheet({ tipo: p.tipo, p, alunoId, aoSalvar: recarregar })
-            : toast(`${DIA_EXTRA[p.tipo].nome}: ${diaExtraTxt(p)}.`);
+            : caminhadaFazivel(p)
+              ? // a caminhada abre como um treino: o aluno faz pelo celular (rua ou esteira) ou registra
+                verTreinoPlanilha(
+                  p,
+                  perfil,
+                  corridas.find((c) => c.plano_id === p.id),
+                )
+              : toast(`${DIA_EXTRA[p.tipo].nome}: ${diaExtraTxt(p)}.`);
         if (p.tipo === 'forca')
           return staff
             ? openSheet(

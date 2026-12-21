@@ -1071,6 +1071,22 @@ function perfilHTML(estrutura, perfil, alto = false) {
     })
     .join('')}</div>`;
 }
+// caminhada da planilha: o aluno também faz pelo celular, com o cronômetro dos minutos que o treinador marcou
+const caminhadaFazivel = (p) =>
+  !!p && p.tipo === 'caminhada' && ((p.estrutura && p.estrutura.length) || p.duracao_min > 0);
+// os passos para o aluno FAZER o treino: corrida como sempre; caminhada vira um passo de caminhada com os minutos.
+// (estruturaDe continua sem a caminhada para não entrar nas contas de volume e adesão de corrida)
+function estruturaFazer(p) {
+  if (p && p.tipo === 'caminhada')
+    return p.estrutura && p.estrutura.length
+      ? p.estrutura
+      : p.duracao_min > 0
+        ? [passo('ca', +p.duracao_min, 'min', 'rec')]
+        : [];
+  return estruturaDe(p);
+}
+// dá para fazer pelo celular? (corrida com passos ou caminhada com minutos)
+const podeFazerNoCelular = (p) => !!p && (caminhadaFazivel(p) || (!semCorrida(p) && estruturaDe(p).length > 0));
 function estruturaDe(p) {
   if (semCorrida(p)) return [];
   if (p.estrutura && p.estrutura.length) return p.estrutura;
