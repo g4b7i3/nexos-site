@@ -60,6 +60,8 @@ async function reacCarregar() {
     const ch = el.dataset.reac;
     if (reacCache[ch] && agora - (reacLido[ch] || 0) < 15000) return reacDesenhar(ch);
     const [alvo, id] = ch.split(':');
+    // só item já salvo tem reações (a prévia do áudio, antes de enviar, ainda não tem código no banco)
+    if (!/^[0-9a-f-]{36}$/i.test(id || '')) return;
     (falta[alvo] = falta[alvo] || new Set()).add(id);
     // o botão de reagir dos cartões já aparece enquanto as reações carregam
     if (reacCartao(el) && !el.querySelector(':scope > .reac-row'))

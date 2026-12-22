@@ -2186,6 +2186,7 @@ function escutarChamadas() {
 }
 async function verChamadaRecebida() {
   if (chamadaAtual || document.querySelector('.cham-toca, .vs-lobby') || !S.user) return;
+  await sessaoViva();
   let q = sb
     .from('nx_chamadas')
     .select('id,tipo,treinador_id,criado_em')
@@ -2298,11 +2299,13 @@ function tocarChamada(c, quem) {
 let presT = null;
 function iniciarPresenca() {
   if (presT || !S.user) return;
-  const marca = (e) =>
+  const marca = async (e) => {
+    await sessaoViva();
     sb.rpc('nx_presenca_marcar', { p_estado: e }).then(
       () => {},
       () => {},
     );
+  };
   const agora = () => marca(document.visibilityState === 'visible' ? 'online' : 'ausente');
   agora();
   presT = setInterval(() => document.visibilityState === 'visible' && marca('online'), 30000);

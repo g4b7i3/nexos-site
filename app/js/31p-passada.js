@@ -1451,7 +1451,14 @@ function psTocarQuadros(v, ini, fim, passo, detectar, vel = 0.25) {
     };
     v.muted = true;
     v.playsInline = true;
-    await psBuscar(v, Math.max(0, ini - 0.05));
+    // o vigia já começa aqui: se o vídeo não conseguir ir para o começo do trecho, a análise não fica parada para sempre
+    armar();
+    try {
+      await psBuscar(v, Math.max(0, ini - 0.05));
+    } catch {
+      return encerra();
+    }
+    if (acabou) return;
     // devagar o bastante para não perder quadros (o vídeo para em cada quadro enquanto mede)
     v.playbackRate = vel;
     const cb = async (_, meta) => {

@@ -155,20 +155,35 @@ function taBindPlayer(card, a) {
     card.classList.remove('tocando');
   };
   au.onended = () => {
-    au.currentTime = 0;
+    pular(0);
     pintar();
   };
   au.ontimeupdate = pintar;
+  // pular para um ponto: no iPhone, mexer no tempo antes de o áudio carregar dá erro (InvalidStateError);
+  // nesse caso guarda o ponto e aplica quando o áudio carregar
+  const pular = (t) => {
+    if (!au.src) return;
+    if (au.readyState < 1) {
+      au.addEventListener('loadedmetadata', () => pular(t), { once: true });
+      try {
+        au.load();
+      } catch {}
+      return;
+    }
+    try {
+      au.currentTime = Math.max(0, Math.min(dur(), t));
+    } catch {}
+  };
   const ir = (x) => {
     const r = onda.getBoundingClientRect();
     const f = Math.max(0, Math.min(1, (x - r.left) / r.width));
-    if (au.src) au.currentTime = f * dur();
+    pular(f * dur());
     pintar();
   };
   onda.onclick = (e) => ir(e.clientX);
   onda.onkeydown = (e) => {
-    if (e.key === 'ArrowRight') au.currentTime = Math.min(dur(), au.currentTime + 5);
-    else if (e.key === 'ArrowLeft') au.currentTime = Math.max(0, au.currentTime - 5);
+    if (e.key === 'ArrowRight') pular(au.currentTime + 5);
+    else if (e.key === 'ArrowLeft') pular(au.currentTime - 5);
     else return;
     e.preventDefault();
     pintar();
