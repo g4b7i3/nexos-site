@@ -3292,10 +3292,8 @@ function bindAudio(box, alunoId, depois, treinadorId, opt) {
     } catch {
       return toast('Libere o microfone para gravar.', true);
     }
-    const tipo =
-      ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac'].find((t) =>
-        MediaRecorder.isTypeSupported(t),
-      ) || '';
+    // m4a primeiro: toca em todo celular (o webm fica "carregando" no iPhone)
+    const tipo = taTipo();
     rec = new MediaRecorder(stream, tipo ? { mimeType: tipo } : undefined);
     partes = [];
     t0 = Date.now();
@@ -3309,13 +3307,14 @@ function bindAudio(box, alunoId, depois, treinadorId, opt) {
       const r0 = rec;
       rec = null;
       if (seg < 1) return;
-      const mime = (r0.mimeType || 'audio/webm').split(';')[0],
-        ext = mime.includes('mp4') || mime.includes('aac') ? 'm4a' : 'webm';
-      const path = `${S.org.id}/${alunoId}/${Date.now()}.${ext}`;
       b.disabled = true;
-      const { error } = await sb.storage
-        .from('nx-audios')
-        .upload(path, new Blob(partes, { type: mime }), { contentType: mime });
+      const {
+        blob: arq,
+        mime,
+        ext,
+      } = await audioUniversal(new Blob(partes, { type: (r0.mimeType || 'audio/webm').split(';')[0] }));
+      const path = `${S.org.id}/${alunoId}/${Date.now()}.${ext}`;
+      const { error } = await sb.storage.from('nx-audios').upload(path, arq, { contentType: mime });
       if (error) {
         b.disabled = false;
         console.error(error);
@@ -3348,6 +3347,48 @@ function bindAudio(box, alunoId, depois, treinadorId, opt) {
     }, 500);
     toast('Gravando. Toque de novo para enviar.');
   };
+}
+/** áudio que toca em qualquer celular: m4a passa direto; se o aparelho só gravou webm (o iPhone não toca),
+ * vira WAV mono de 12 kHz, que todo celular toca (3 min dá uns 4,3 MB, dentro do limite de 5 MB) */
+async function audioUniversal(blob) {
+  const mime = (blob.type || '').split(';')[0];
+  if (/mp4|aac|m4a|mpeg|wav/.test(mime)) return { blob, mime, ext: /wav/.test(mime) ? 'wav' : 'm4a' };
+  try {
+    const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const buf = await ac.decodeAudioData(await blob.arrayBuffer());
+    ac.close && ac.close();
+    const taxa = 12000,
+      n = Math.ceil(buf.duration * taxa);
+    const off = new Ctx(1, n, taxa);
+    const src = off.createBufferSource();
+    src.buffer = buf;
+    src.connect(off.destination);
+    src.start();
+    const pcm = (await off.startRendering()).getChannelData(0);
+    const dv = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+    const str = (o, t) => [...t].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
+    str(0, 'RIFF');
+    dv.setUint32(4, 36 + pcm.length * 2, true);
+    str(8, 'WAVEfmt ');
+    dv.setUint32(16, 16, true);
+    dv.setUint16(20, 1, true);
+    dv.setUint16(22, 1, true);
+    dv.setUint32(24, taxa, true);
+    dv.setUint32(28, taxa * 2, true);
+    dv.setUint16(32, 2, true);
+    dv.setUint16(34, 16, true);
+    str(36, 'data');
+    dv.setUint32(40, pcm.length * 2, true);
+    for (let i = 0; i < pcm.length; i++) {
+      const v = Math.max(-1, Math.min(1, pcm[i]));
+      dv.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+    }
+    return { blob: new Blob([dv], { type: 'audio/wav' }), mime: 'audio/wav', ext: 'wav' };
+  } catch (e) {
+    console.error('audioUniversal', e);
+    return { blob, mime: mime || 'audio/webm', ext: 'webm' };
+  }
 }
 /** conteúdo da bolha: áudio, "Áudio expirado" ou o texto */
 function audioBolhaHTML(m, meu, tipo) {

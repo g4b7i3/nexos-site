@@ -520,7 +520,7 @@ function taGravar(ref, alunoId, titulo) {
     };
     raf = requestAnimationFrame(loop);
     rec.ondataavailable = (e) => e.data && e.data.size && partes.push(e.data);
-    rec.onstop = () => {
+    rec.onstop = async () => {
       seg = Math.max(1, Math.round((Date.now() - t0) / 1000));
       soltar();
       if (descartando) return;
@@ -529,7 +529,8 @@ function taGravar(ref, alunoId, titulo) {
         return fechar();
       }
       const mime = ((rec && rec.mimeType) || tipo || 'audio/webm').split(';')[0];
-      blob = new Blob(partes, { type: mime });
+      // aparelho que só grava webm: converte para um formato que o iPhone toca
+      blob = (await audioUniversal(new Blob(partes, { type: mime }))).blob;
       ondas = taReduzirOndas(niveis);
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(blob);
@@ -574,7 +575,13 @@ function taGravar(ref, alunoId, titulo) {
     $('.ta-f-prev audio')?.pause();
     bt.disabled = true;
     bt.textContent = 'Enviando…';
-    const ext = blob.type.includes('webm') ? 'webm' : blob.type.includes('aac') ? 'aac' : 'm4a';
+    const ext = blob.type.includes('wav')
+      ? 'wav'
+      : blob.type.includes('webm')
+        ? 'webm'
+        : blob.type.includes('aac')
+          ? 'aac'
+          : 'm4a';
     const path = `${S.org.id}/${alunoId}/treino-${Date.now()}.${ext}`;
     const up = await sb.storage.from('nx-audios').upload(path, blob, { contentType: blob.type });
     if (up.error) {
