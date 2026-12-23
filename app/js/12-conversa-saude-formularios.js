@@ -1485,7 +1485,7 @@ function adesaoTexto(aluno, ano) {
     '<b>Análise biomecânica (Evolução e Integral):</b> a cada 2 meses, a partir de vídeos que o aluno grava seguindo as orientações do treinador, com relatório e comparação com a análise anterior.',
     '<b>Avaliação física (planos de força e Integral):</b> no início do plano e a cada 8 semanas, online ou presencial conforme o plano. No Integral, a avaliação é online; para fazê-la presencialmente, o valor é R$ 30 a mais por mês.',
     '<b>Ajustes:</b> o treino é ajustado ao longo do período, conforme a periodização, os dados do aplicativo e o retorno do aluno.',
-    '<b>Camisetas:</b> 2 camisetas oficiais no plano anual e 1 no Integral semestral, entregues após o segundo mês de plano, conforme os tamanhos disponíveis. Quem cancela antes da entrega não recebe a camiseta.',
+    '<b>Camisetas:</b> 2 camisetas oficiais no plano anual e 1 no plano semestral, entregues após o segundo mês de plano, conforme os tamanhos disponíveis. Quem cancela antes da entrega não recebe a camiseta.',
     '<b>Compromisso do aluno:</b> registrar os treinos e o check-in no aplicativo e avisar o treinador sobre dores, lesões e mudanças de rotina. Sem esse retorno, o treinador não consegue ajustar o treino.',
   ]
     .map(li)
