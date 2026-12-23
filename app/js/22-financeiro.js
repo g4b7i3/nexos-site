@@ -251,6 +251,11 @@ const PRECO_FORCA = {
   online: { pix: { 1: 190, 3: 184, 6: 179, 12: 171 }, cartao: { 1: 198, 3: 192, 6: 187, 12: 179 } },
   presencial: { pix: { 1: 220, 3: 214, 6: 207, 12: 198 }, cartao: { 1: 230, 3: 223, 6: 216, 12: 207 } },
 };
+/** período do plano do aluno, pela ficha financeira: 'mensal', 'trimestral', 'semestral' ou 'anual' */
+const periodoDoAluno = (a) => {
+  const fz = (a && a.financeiro) || {};
+  return fz.plano_id ? COMPROMISSO_NOME[[1, 3, 6, 12].includes(+fz.compromisso) ? +fz.compromisso : 1] : '';
+};
 /** quanto da mensalidade é da força e quanto é da corrida, num plano que junta as duas (null nos outros) */
 function partesDoPlano(pl, fz, valor) {
   const nome = pl.nome || '',
@@ -467,7 +472,12 @@ async function staffFinanceiro() {
   // o plano numa linha própria, acima do vencimento (os nomes dos planos são longos)
   const subCob = (c, txt) => {
     const pn = planoDaCob(c);
-    return `${pn ? `<span class="cob-plano">${esc(pn)}</span>` : ''}<span class="small muted">${c.forma === 'parceria' ? 'sem cobrança' : txt}</span>`;
+    // o período combinado com o aluno (mensal, trimestral, semestral, anual) aparece sempre, ao lado do plano
+    const per = c.forma === 'parceria' ? '' : periodoDoAluno(nome[c.aluno_id]);
+    const tg = per
+      ? `<span class="tag ${per === 'mensal' ? '' : 'acc'} cob-per">${per[0].toUpperCase() + per.slice(1)}</span>`
+      : '';
+    return `${pn ? `<span class="cob-plano">${esc(pn)}${tg}</span>` : tg}<span class="small muted">${c.forma === 'parceria' ? 'sem cobrança' : txt}</span>`;
   };
   const futuro = !mesComCobranca(st.comp);
   const reais = (cobsT || []).filter((c) => c.status !== 'cancelada' && nome[c.aluno_id]);
@@ -1797,7 +1807,11 @@ async function viewPagamentos(abrir) {
     .limit(24);
   const l = data || [];
   const auto = await assinaturaDoAluno(S.user.id).catch(() => null);
+  // o período do plano (mensal, trimestral, semestral, anual), só para quem paga mensalidade
+  const ad = l.some((c) => +c.valor > 0) ? await carregarAdesao().catch(() => null) : null;
+  const per = ad && COMPROMISSO_NOME[ad.compromisso];
   $app.innerHTML = `<a class="back" href="#/perfil">${I.back} Perfil</a><p class="eyebrow">Pagamentos</p><h1 class="h1">Minhas mensalidades</h1>
+    ${per ? `<p class="small muted" style="margin-top:6px">Seu plano é <b>${per}</b>.</p>` : ''}
     ${autoAlunoHTML(auto)}${auto && auto.status === 'ativa' ? `<div class="lib-bar ok" style="margin-top:12px"><span>${I.check} ${FORMA_AUTO[auto.forma]} ativo: ${brl(auto.valor)} ${auto.ciclo_meses > 1 ? `a cada ${auto.ciclo_meses} meses` : 'por mês'}</span></div>` : ''}
     <div class="stack" style="margin-top:16px" id="pg-l">${
       l

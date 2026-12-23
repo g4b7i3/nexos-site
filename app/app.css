@@ -41198,3 +41198,11 @@ html[data-tema='escuro'] .yg-folha {
 .cmv.cmv-simples .cmv-fim {
   flex: 1;
 }
+
+/* período do plano (mensal, semestral, anual) ao lado do nome do plano, no financeiro */
+.cob-per {
+  margin-left: 6px;
+  padding: 1px 7px;
+  font-size: 0.68rem;
+  vertical-align: 1px;
+}
