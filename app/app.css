@@ -42058,3 +42058,29 @@ html[data-tema='escuro'] .yg-folha {
 .lj-stp b {
   min-width: 20px;
 }
+
+/* loja: anexar o comprovante do Pix */
+.lj-anexo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1.5px dashed #b9c0d0;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+.lj-anexo.ok {
+  border-style: solid;
+  border-color: #11915f;
+  background: rgba(17, 145, 95, 0.07);
+}
+.lj-anexo b {
+  display: block;
+  font-size: 0.94rem;
+  color: #0d1a3f;
+}
+.lj-anexo small {
+  color: #646d86;
+  font-size: 0.8rem;
+}

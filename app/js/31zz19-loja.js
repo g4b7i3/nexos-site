@@ -1,6 +1,6 @@
 /* ---------- Loja oficial Nexos: camisetas (aluno e equipe) e Administração da loja (só equipe) ----------
    O estoque, o preço, o presente do plano (anual 2, semestral 1) e os pedidos ficam no banco, atrás de funções
-   (nx_loja_ver, nx_loja_pedir, nx_loja_avisar, nx_loja_adm, nx_loja_status, nx_loja_estoque_ajustar).
+   (nx_loja_ver, nx_loja_pedir, nx_loja_avisar com o comprovante, nx_loja_adm, nx_loja_status, nx_loja_estoque_ajustar).
    O pedido reserva a camiseta na hora; sem pagamento em 48 horas, o banco cancela e devolve ao estoque. */
 const LJ_ZAP = '5598984334880'; // avisos da loja vão só para o Gabriel Vinícius
 const LJ_IMG = '/app/img/loja/';
@@ -174,8 +174,6 @@ function ljPedidosHTML() {
 const ljItensTxt = (p) => p.itens.map((i) => `${ljNome(i)} ${i.tam}`).join(', ');
 const ljMsgCombinar = (p) =>
   `Olá, Gabriel Vinícius! Sou ${firstName(S.me.nome)}. Meu pedido ${ljNum(p)} na loja da Nexos: ${ljItensTxt(p)}. ${p.entrega === 'retirar' ? 'Quero combinar o local para receber.' : `Quero receber em casa, no CEP ${p.cep}. Qual o valor do frete?`}`;
-const ljMsgPaguei = (p) =>
-  `Olá, Gabriel Vinícius! Sou ${firstName(S.me.nome)}. Fiz o pedido ${ljNum(p)} na loja da Nexos (${ljItensTxt(p)}) e já paguei ${brl(p.valor)} por Pix. Segue o comprovante. ${p.entrega === 'retirar' ? 'Quero combinar o local para receber.' : `Quero receber em casa, no CEP ${p.cep}. Qual o valor do frete?`}`;
 
 function ljPintar() {
   const d = LJ.dados;
@@ -212,7 +210,7 @@ function ljPintar() {
     <ul class="lj-vant">
       <li><b>Retirada grátis</b><span>Você combina o local com o treinador pelo WhatsApp.</span></li>
       <li><b>Entrega pelos Correios</b><span>O treinador passa o frete pelo WhatsApp. Pago por quem recebe, também no presente.</span></li>
-      <li><b>Pagamento por Pix</b><span>Você paga e avisa pelo WhatsApp. O treinador confirma.</span></li>
+      <li><b>Pagamento por Pix</b><span>Você paga, anexa o comprovante aqui no app e o treinador confirma.</span></li>
     </ul>
     <p class="lj-desc">Símbolo Nexos no peito, Atleta nas costas e a frase Treine para a vida perto da barra. No plano anual, 2 camisetas de presente; no semestral, 1. As fotos do baby look são uma simulação do caimento.</p>
     ${ljPedidosHTML()}
@@ -398,9 +396,11 @@ async function ljPagar(p) {
   const f = ljFolha(`<h2>Pague com Pix</h2><p class="lj-mute">Pedido ${ljNum(p)}. ${esc(ljItensTxt(p))}.</p>
     <div class="lj-pix"><small>Valor</small><span class="lj-vl">${brl(p.valor)}</span>
       ${payload ? `<div class="lj-qr" id="lj-qr"></div><small>Pix copia e cola</small><code>${esc(payload)}</code><button id="lj-copiar">Copiar código Pix</button>` : '<p class="lj-mute">A chave Pix não está disponível agora. Fale com o treinador pelo WhatsApp.</p>'}</div>
-    <ol class="lj-pass"><li class="f">Pedido reservado no estoque por 48 horas</li><li>Pague o Pix e avise pelo WhatsApp</li><li>O treinador confirma o pagamento</li><li>${p.entrega === 'retirar' ? 'Vocês combinam o local da entrega' : 'O treinador passa o frete e posta nos Correios'}</li></ol>
-    <a class="lj-pill wa" id="lj-paguei" target="_blank" rel="noopener" href="${ljWa(ljMsgPaguei(p))}">${LJ_WA_IC}Já paguei, avisar no WhatsApp</a>
-    <button class="lj-pill sec" data-fechar>Pagar depois</button>`);
+    <p class="lj-rot" style="margin-top:4px">Depois de pagar</p>
+    <label class="lj-anexo" id="lj-anexo"><input type="file" id="lj-arq" accept="image/*,application/pdf" hidden><span><b id="lj-arq-t">Anexar o comprovante</b><small id="lj-arq-s">Print ou PDF do Pix</small></span></label>
+    <button class="lj-pill" id="lj-paguei" disabled>Enviar comprovante e avisar que paguei</button>
+    <button class="lj-pill sec" data-fechar>Pagar depois</button>
+    <p class="lj-mute" style="margin-top:10px">O pedido fica reservado por 48 horas. O aviso de pagamento vai junto com o comprovante, e o treinador confirma.</p>`);
   if (payload)
     qrSVG(payload).then(
       (svg) => {
@@ -416,16 +416,40 @@ async function ljPagar(p) {
         () => (cp.textContent = 'Código copiado'),
         () => toast('Não foi possível copiar. Selecione o código e copie.', true),
       );
-  f.el.querySelector('#lj-paguei').addEventListener('click', async () => {
-    await sb.rpc('nx_loja_avisar', { p_pedido: p.id }).then(
-      () => {},
-      () => {},
-    );
-    await ljCarregar().catch(() => {});
-    f.fechar();
-    if (location.hash === '#/loja') ljPintar();
-    toast('Aviso registrado. O treinador vai confirmar o pagamento.');
-  });
+  const inp = f.el.querySelector('#lj-arq'),
+    env = f.el.querySelector('#lj-paguei');
+  let arq = null;
+  inp.onchange = () => {
+    arq = inp.files && inp.files[0];
+    if (!arq) return;
+    f.el.querySelector('#lj-anexo').classList.add('ok');
+    f.el.querySelector('#lj-arq-t').textContent = arq.name.length > 30 ? `${arq.name.slice(0, 27)}…` : arq.name;
+    f.el.querySelector('#lj-arq-s').textContent = 'Toque para trocar o arquivo';
+    env.disabled = false;
+  };
+  env.onclick = async () => {
+    if (!arq) return;
+    env.disabled = true;
+    env.textContent = 'Enviando…';
+    try {
+      const c = await prepararComprovante(arq);
+      const path = `${S.org.id}/${S.user.id}/comprovantes/loja-${p.id}-${Date.now()}.${c.ext}`;
+      const up = await sb.storage.from('nx-fotos').upload(path, c.blob, { contentType: c.tipo });
+      if (up.error) throw new Error('Não foi possível enviar o arquivo. Tente de novo.');
+      const r = await sb.rpc('nx_loja_avisar', { p_pedido: p.id, p_comprovante: path });
+      if (r.error) throw new Error('Não foi possível avisar agora. Tente de novo.');
+      await ljCarregar().catch(() => {});
+      if (location.hash === '#/loja') ljPintar();
+      ljFolha(`<h2>Comprovante enviado</h2><p class="lj-mute">Pedido ${ljNum(p)}. O treinador vai confirmar o pagamento e você recebe o aviso no app.</p>
+        <ol class="lj-pass"><li class="f">Pedido reservado</li><li class="f">Comprovante enviado</li><li>O treinador confirma o pagamento</li><li>${p.entrega === 'retirar' ? 'Vocês combinam o local da entrega' : 'O treinador passa o frete e posta nos Correios'}</li></ol>
+        <a class="lj-pill wa" target="_blank" rel="noopener" href="${ljWa(ljMsgCombinar(p))}" data-fechar>${LJ_WA_IC}${p.entrega === 'retirar' ? 'Marcar local com o treinador' : 'Ver o frete com o treinador'}</a>
+        <button class="lj-pill sec" data-fechar>Voltar à loja</button>`);
+    } catch (e) {
+      env.disabled = false;
+      env.textContent = 'Tentar de novo';
+      toast(e.message || 'Não foi possível enviar.', true);
+    }
+  };
 }
 
 function ljRecebido(p) {
@@ -459,7 +483,7 @@ async function viewLojaAdm(dadosProntos) {
       p.presentes && !['entregue', 'cancelado'].includes(p.status)
         ? `<div class="small ${p.pagas >= 2 ? 'muted' : ''}" ${p.pagas >= 2 ? '' : 'style="color:var(--warn)"'}>${ljCam(p.presentes)} de presente (${COMPROMISSO_NOME[p.compromisso] || 'plano'}): ${p.pagas >= 2 ? 'já pagou o segundo mês, pode entregar' : `${p.pagas} mensalidade${p.pagas === 1 ? '' : 's'} paga${p.pagas === 1 ? '' : 's'}, entrega só depois da segunda`}</div>`
         : ''
-    }</div><b style="white-space:nowrap">${+p.valor ? brl(p.valor) : 'Presente'}</b></div>${ac || tel ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">${ac || ''}${tel ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/${tel}">WhatsApp</a>` : ''}</div>` : ''}</div>`;
+    }</div><b style="white-space:nowrap">${+p.valor ? brl(p.valor) : 'Presente'}</b></div>${ac || tel || p.comprovante_path ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">${ac || ''}${p.comprovante_path ? `<button class="btn ghost sm" data-comp="${p.id}">Ver comprovante</button>` : ''}${tel ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/${tel}">WhatsApp</a>` : ''}</div>` : ''}</div>`;
   };
   const lista = (a, ac, vz) =>
     a.length ? a.map((p) => card(p, ac(p))).join('') : `<p class="small muted lj-adm-vz">${vz}</p>`;
@@ -536,6 +560,9 @@ async function viewLojaAdm(dadosProntos) {
         viewLojaAdm(r.data);
       }),
   );
+  $app
+    .querySelectorAll('[data-comp]')
+    .forEach((b) => (b.onclick = () => verComprovante(P.find((p) => p.id === b.dataset.comp))));
   $app.querySelectorAll('[data-est]').forEach(
     (b) =>
       (b.onclick = async () => {
