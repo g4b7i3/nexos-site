@@ -42290,3 +42290,34 @@ html[data-tema='escuro'] .yg-folha {
   font: 700 0.9rem var(--f-b);
   cursor: pointer;
 }
+.rn-fim .rn-b1,
+.rn-fim .rn-b2 {
+  min-height: 46px;
+}
+.rn-grav {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: calc(10px + var(--safe-t));
+  z-index: 7;
+  background: rgba(5, 11, 31, 0.82);
+  color: #fff;
+  border-radius: 14px;
+  padding: 8px 8px 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 0.78rem var(--f-b);
+}
+.rn-grav span {
+  flex: 1;
+}
+.rn-grav .rn-b3 {
+  color: #fff;
+  min-height: 40px;
+  padding: 0 10px;
+}
+.rn-vidinfo {
+  font-size: 0.8rem;
+  color: #5a6482;
+}

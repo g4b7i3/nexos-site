@@ -1282,7 +1282,7 @@ async function retroDesenhar(cv, c, esc = 1, cam = null, H = RN_H) {
   }
   /* conteúdo: encolhe até caber */
   const topo = feed ? 190 : 288,
-    fundo = H - (feed ? 120 : c.b.some((b) => b[0] === 'fim') ? 470 : 230);
+    fundo = H - (feed ? 120 : c.b.some((b) => b[0] === 'fim') ? 600 : 230);
   let k = 1;
   while (k > (feed ? 0.44 : 0.6) && rnBlocos(x, c, k, topo, false, im) > fundo) k -= 0.04;
   let xc = x;
@@ -1305,6 +1305,172 @@ async function retroDesenhar(cv, c, esc = 1, cam = null, H = RN_H) {
   x.fillText('@nexos.perform', RN_W - RN_PX, H - (feed ? 54 : 84));
   x.textAlign = 'left';
   x.globalAlpha = 1;
+}
+
+/* ---------- animação de entrada do cartão (tela e vídeo) ----------
+   O fundo abre em círculo sobre o cartão anterior; depois cada bloco entra do seu jeito (o rótulo desliza, o número
+   conta, o selo gira, o gráfico cresce, as linhas chegam pela direita). No fim fica o cartão fixo. */
+const RN_ANIM = { INI: 420, PASSO: 240, DUR: 820 };
+const rnAnimFim = (cam) => RN_ANIM.INI + Math.max(0, cam.faixas.length - 1) * RN_ANIM.PASSO + RN_ANIM.DUR + 60;
+/** desenha em g o quadro do instante t (ms); fundo = cartão sem o conteúdo, cam = camada do conteúdo e faixas */
+function rnQuadroAnim(g, fundo, cam, antes, t) {
+  const F = cam.faixas,
+    { INI, PASSO, DUR } = RN_ANIM,
+    pf = Math.min(1, t / 640);
+  const cub = (v) => 1 - Math.pow(1 - v, 3),
+    mola = (v) => 1 + 2.70158 * Math.pow(v - 1, 3) + 1.70158 * Math.pow(v - 1, 2);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 1;
+  if (antes && pf < 1) {
+    g.drawImage(antes, 0, 0);
+    g.save();
+    g.beginPath();
+    g.arc(RN_W * 0.86, RN_H * 0.56, cub(pf) * RN_H * 1.15, 0, 7);
+    g.clip();
+    g.drawImage(fundo, 0, 0);
+    g.restore();
+  } else g.drawImage(fundo, 0, 0);
+  if (t >= rnAnimFim(cam)) return void g.drawImage(cam.cont, 0, 0);
+  F.forEach(([a, b, tipo, inf], q) => {
+    const p0 = Math.max(0, Math.min(1, (t - INI - q * PASSO) / DUR));
+    if (p0 <= 0) return;
+    const h = b - a,
+      p = cub(p0),
+      fatia = () => g.drawImage(cam.cont, 0, a, RN_W, h, 0, a, RN_W, h);
+    g.save();
+    g.globalAlpha = Math.min(1, p0 * 2.4);
+    if (p0 >= 1) fatia();
+    else if (tipo === 'bars') {
+      g.globalAlpha = 1;
+      g.beginPath();
+      g.rect(0, b - h * p, RN_W, h * p);
+      g.clip();
+      fatia();
+    } else if (tipo === 'sem' || tipo === 'faixa') {
+      g.globalAlpha = 1;
+      g.beginPath();
+      g.rect(0, a, RN_W * p, h);
+      g.clip();
+      fatia();
+    } else if (tipo === 'num' && inf && inf.val > 1) {
+      g.fillStyle = inf.cor;
+      g.textBaseline = 'alphabetic';
+      rnFonte(g, 600, inf.px, 'Unbounded');
+      g.fillText(rnN(inf.val * p, inf.dec) + inf.suf, inf.bx, inf.by + (1 - p) * 30);
+    } else if (tipo === 'num' || tipo === 'seta') {
+      const e = 0.6 + 0.4 * mola(p0),
+        cy = a + h / 2;
+      g.translate(RN_PX, cy);
+      g.scale(e, e);
+      g.translate(-RN_PX, -cy);
+      fatia();
+    } else if (tipo === 'selo' || tipo === 'par' || tipo === 'arv') {
+      const e = 0.3 + 0.7 * mola(p0),
+        cx = RN_PX + h * 0.42,
+        cy = a + h / 2;
+      g.translate(cx, cy);
+      g.rotate((1 - p) * -0.6);
+      g.scale(e, e);
+      g.translate(-cx, -cy);
+      fatia();
+    } else if (tipo === 'rot') {
+      g.translate(-(1 - p) * 90, 0);
+      fatia();
+    } else if (tipo === 'linhas') {
+      g.translate((1 - p) * 150, 0);
+      fatia();
+    } else {
+      g.translate(0, (1 - p) * 64);
+      fatia();
+    }
+    g.restore();
+  });
+}
+
+/* ---------- vídeo para postar: os cartões animados, gravados do próprio canvas (1080 × 1920, sem som) ---------- */
+const rnVideoMime = () =>
+  window.MediaRecorder && HTMLCanvasElement.prototype.captureStream
+    ? ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) =>
+        MediaRecorder.isTypeSupported(t),
+      ) || null
+    : null;
+/** grava os cartões um a um no canvas cv; devolve o vídeo (Blob) ou null se cancelado */
+async function rnGravarVideo(cards, cv, aoAndar, cancelado) {
+  const mime = rnVideoMime();
+  if (!mime) throw new Error('sem gravador');
+  cv.width = RN_W;
+  cv.height = RN_H;
+  const g = cv.getContext('2d'),
+    rec = new MediaRecorder(cv.captureStream(30), { mimeType: mime, videoBitsPerSecond: 9e6 }),
+    partes = [],
+    V = 1.5; // a animação corre um pouco mais rápida no vídeo, para caber em menos de um minuto
+  rec.ondataavailable = (e) => e.data && e.data.size && partes.push(e.data);
+  const parou = new Promise((ok) => (rec.onstop = ok));
+  let antes = null,
+    sem = 7;
+  const rnd = () => {
+    sem = (sem * 1664525 + 1013904223) >>> 0;
+    return sem / 4294967296;
+  };
+  const cores = ['#2fc4f2', RN_OURO, '#ffffff', '#5b86ff', '#ff8a65'];
+  for (let k = 0; k < cards.length && !cancelado(); k++) {
+    aoAndar(k);
+    const c = cards[k],
+      fundo = document.createElement('canvas'),
+      cam = {};
+    await retroDesenhar(fundo, c, 1, cam);
+    if (k === 0) rec.start();
+    const selo = c.b.some((b) => b[0] === 'selo'),
+      total = rnAnimFim(cam) + (selo ? 2000 : k === cards.length - 1 ? 2200 : 800) * V,
+      conf = selo
+        ? Array.from({ length: 150 }, () => ({
+            x: rnd() * RN_W,
+            y: -80 - rnd() * 900,
+            vx: (rnd() - 0.5) * 5,
+            vy: 9 + rnd() * 12,
+            r: rnd() * 6,
+            vr: (rnd() - 0.5) * 0.4,
+            w: 14 + rnd() * 14,
+            h: 8 + rnd() * 10,
+            c: cores[Math.floor(rnd() * cores.length)],
+          }))
+        : null;
+    let t0 = 0;
+    await new Promise((ok) => {
+      const q = (agora) => {
+        if (cancelado() || !cv.isConnected) return ok();
+        t0 = t0 || agora;
+        const t = (agora - t0) * V;
+        rnQuadroAnim(g, fundo, cam, antes, t);
+        if (conf && t > 900)
+          conf.forEach((p) => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.12;
+            p.r += p.vr;
+            g.save();
+            g.translate(p.x, p.y);
+            g.rotate(p.r);
+            g.fillStyle = p.c;
+            g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            g.restore();
+          });
+        if (t >= total) return ok();
+        requestAnimationFrame(q);
+      };
+      requestAnimationFrame(q);
+    });
+    antes = document.createElement('canvas');
+    antes.width = RN_W;
+    antes.height = RN_H;
+    const ga = antes.getContext('2d');
+    ga.drawImage(fundo, 0, 0);
+    ga.drawImage(cam.cont, 0, 0);
+  }
+  if (rec.state !== 'inactive') rec.stop();
+  await parou;
+  if (cancelado()) return null;
+  return new Blob(partes, { type: mime.split(';')[0] });
 }
 
 /* ---------- dados ---------- */
@@ -1471,12 +1637,15 @@ function abrirRetroNexos(R, volta) {
     <div class="rn-topo"><button class="rn-bt rn-baixar" data-a="baixar">${RN_BAIXAR_IC}<span>Baixar card</span></button><button class="rn-bt" data-a="fechar" aria-label="Fechar">${I.x}</button></div>
     <p class="rn-dica">Toque para continuar</p>
     <div class="rn-menu" hidden role="dialog" aria-label="Formato da imagem"><div class="rn-menuc"><b>Baixar em qual formato?</b><button class="rn-b1" data-a="fmt" data-f="st">Para os stories <small>vertical, 9:16</small></button><button class="rn-b1" data-a="fmt" data-f="fd">Para o feed <small>retrato, 4:5</small></button><button class="rn-b3" data-a="cancelar">Cancelar</button></div></div>
-    <div class="rn-fim" hidden><button class="rn-b1" data-a="todos">Baixar todos os cartões</button><button class="rn-b2" data-a="denovo">Ver de novo</button></div></div>`;
+    <div class="rn-menu rn-vidok" hidden role="dialog" aria-label="Vídeo pronto"><div class="rn-menuc"><b>O vídeo está pronto</b><span class="rn-vidinfo"></span><button class="rn-b1" data-a="salvarvid">Salvar o vídeo</button><button class="rn-b3" data-a="cancelar">Fechar</button></div></div>
+    <div class="rn-grav" hidden><span></span><button class="rn-b3" data-a="pararvid">Cancelar</button></div>
+    <div class="rn-fim" hidden><button class="rn-b1" data-a="todos">Baixar todos os cartões</button>${rnVideoMime() ? '<button class="rn-b2" data-a="video">Gerar vídeo para postar</button>' : ''}<button class="rn-b2" data-a="denovo">Ver de novo</button></div></div>`;
   document.body.append(ov);
   document.body.style.overflow = 'hidden';
   const cv = ov.querySelector('.rn-cv'),
     palco = ov.querySelector('.rn-palco');
   const fecha = () => {
+    gravando = false;
     ov.remove();
     document.body.style.overflow = '';
     removeEventListener('keydown', tecla);
@@ -1502,88 +1671,14 @@ function abrirRetroNexos(R, volta) {
     cv.height = RN_H;
     const g = cv.getContext('2d'),
       t0 = performance.now(),
-      F = cam.faixas,
-      INI = 420,
-      PASSO = 240,
-      DUR = 820,
-      fim = INI + Math.max(0, F.length - 1) * PASSO + DUR + 60;
-    const cub = (v) => 1 - Math.pow(1 - v, 3),
-      mola = (v) => 1 + 2.70158 * Math.pow(v - 1, 3) + 1.70158 * Math.pow(v - 1, 2);
+      fim = rnAnimFim(cam);
     if (!semMov() && c.b.some((b) => b[0] === 'selo'))
-      setTimeout(() => minha === vez && cv.isConnected && confete(3200), INI + 700);
-    /* animação de entrada: o fundo abre em círculo; depois cada bloco entra do seu jeito (o rótulo desliza, o número
-       conta, o selo gira, o gráfico cresce, as linhas chegam pela direita). No fim fica o cartão fixo. */
+      setTimeout(() => minha === vez && cv.isConnected && confete(3200), RN_ANIM.INI + 700);
     const quadro = (agora) => {
       if (minha !== vez || !cv.isConnected) return;
-      const t = semMov() ? fim : Math.max(0, agora - t0),
-        pf = Math.min(1, t / 640);
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalAlpha = 1;
-      if (antes && pf < 1) {
-        g.drawImage(antes, 0, 0);
-        g.save();
-        g.beginPath();
-        g.arc(RN_W * 0.86, RN_H * 0.56, cub(pf) * RN_H * 1.15, 0, 7);
-        g.clip();
-        g.drawImage(tmp, 0, 0);
-        g.restore();
-      } else g.drawImage(tmp, 0, 0);
-      if (t >= fim) return void g.drawImage(cam.cont, 0, 0);
-      F.forEach(([a, b, tipo, inf], q) => {
-        const p0 = Math.max(0, Math.min(1, (t - INI - q * PASSO) / DUR));
-        if (p0 <= 0) return;
-        const h = b - a,
-          p = cub(p0),
-          fatia = () => g.drawImage(cam.cont, 0, a, RN_W, h, 0, a, RN_W, h);
-        g.save();
-        g.globalAlpha = Math.min(1, p0 * 2.4);
-        if (p0 >= 1) fatia();
-        else if (tipo === 'bars') {
-          g.globalAlpha = 1;
-          g.beginPath();
-          g.rect(0, b - h * p, RN_W, h * p);
-          g.clip();
-          fatia();
-        } else if (tipo === 'sem' || tipo === 'faixa') {
-          g.globalAlpha = 1;
-          g.beginPath();
-          g.rect(0, a, RN_W * p, h);
-          g.clip();
-          fatia();
-        } else if (tipo === 'num' && inf && inf.val > 1) {
-          g.fillStyle = inf.cor;
-          g.textBaseline = 'alphabetic';
-          rnFonte(g, 600, inf.px, 'Unbounded');
-          g.fillText(rnN(inf.val * p, inf.dec) + inf.suf, inf.bx, inf.by + (1 - p) * 30);
-        } else if (tipo === 'num' || tipo === 'seta') {
-          const e = 0.6 + 0.4 * mola(p0),
-            cy = a + h / 2;
-          g.translate(RN_PX, cy);
-          g.scale(e, e);
-          g.translate(-RN_PX, -cy);
-          fatia();
-        } else if (tipo === 'selo' || tipo === 'par' || tipo === 'arv') {
-          const e = 0.3 + 0.7 * mola(p0),
-            cx = RN_PX + h * 0.42,
-            cy = a + h / 2;
-          g.translate(cx, cy);
-          g.rotate((1 - p) * -0.6);
-          g.scale(e, e);
-          g.translate(-cx, -cy);
-          fatia();
-        } else if (tipo === 'rot') {
-          g.translate(-(1 - p) * 90, 0);
-          fatia();
-        } else if (tipo === 'linhas') {
-          g.translate((1 - p) * 150, 0);
-          fatia();
-        } else {
-          g.translate(0, (1 - p) * 64);
-          fatia();
-        }
-        g.restore();
-      });
-      requestAnimationFrame(quadro);
+      const t = semMov() ? fim : Math.max(0, agora - t0);
+      rnQuadroAnim(g, tmp, cam, antes, t);
+      if (t < fim) requestAnimationFrame(quadro);
     };
     quadro(t0);
     cv.setAttribute('aria-label', `Cartão ${i + 1} de ${cards.length}. ${retroTexto(c)}`);
@@ -1623,6 +1718,44 @@ function abrirRetroNexos(R, volta) {
           : 'Card baixado. Ele fica em Downloads e na galeria.',
       );
   };
+  let gravando = false,
+    video = null;
+  /** grava o vídeo na própria tela: a pessoa vê os cartões passando e, no fim, salva */
+  async function gravarVideo() {
+    if (gravando) return;
+    gravando = true;
+    vez++; // para a animação que estiver na tela
+    const barra = ov.querySelector('.rn-grav'),
+      esconder = ov.querySelectorAll('.rn-topo, .rn-fim, .rn-zona, .rn-dica, .rn-barras');
+    esconder.forEach((el) => (el.style.visibility = 'hidden'));
+    barra.hidden = false;
+    let blob = null,
+      falhou = false;
+    try {
+      blob = await rnGravarVideo(
+        cards,
+        cv,
+        (k) => {
+          barra.firstElementChild.textContent = `Gravando o vídeo: cartão ${k + 1} de ${cards.length}. Deixe o app aberto.`;
+          palco.classList.toggle('claro', RN_COR[cards[k].cor].fg === RN_NAVY);
+        },
+        () => !gravando,
+      );
+    } catch {
+      falhou = true;
+    }
+    gravando = false;
+    barra.hidden = true;
+    esconder.forEach((el) => (el.style.visibility = ''));
+    await ir(cards.length - 1);
+    if (falhou || (blob && blob.size < 20000))
+      return toast('Este aparelho não conseguiu gravar o vídeo. Baixe os cartões.', true);
+    if (!blob) return;
+    video = blob;
+    ov.querySelector('.rn-vidinfo').textContent =
+      `${blob.type.includes('mp4') ? 'MP4' : 'WebM'}, vertical, sem som, ${rnN(blob.size / 1048576, 1)} MB${blob.type.includes('mp4') ? '' : '. Se o Instagram não aceitar este formato, atualize o navegador do celular e gere de novo'}.`;
+    ov.querySelector('.rn-vidok').hidden = false;
+  }
   const zipNome = (fmt) => `retrospectiva-nexos-${rnSlug(R.nome)}-${RN_FMT[fmt][0]}.zip`;
   ov.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-a]');
@@ -1630,7 +1763,18 @@ function abrirRetroNexos(R, volta) {
     const a = b.dataset.a;
     if (a === 'fechar') return fecha();
     if (a === 'denovo') return ir(0);
-    if (a === 'cancelar') return void (menu.hidden = true);
+    if (a === 'cancelar') return void ov.querySelectorAll('.rn-menu').forEach((m) => (m.hidden = true));
+    if (a === 'pararvid') return void (gravando = false);
+    if (a === 'salvarvid' && video) {
+      // o toque abre a tela de compartilhar (iPhone) ou baixa o arquivo
+      const nome = `retrospectiva-nexos-${rnSlug(R.nome)}.${video.type.includes('mp4') ? 'mp4' : 'webm'}`,
+        arq = new File([video], nome, { type: video.type });
+      if (rnIOS() && navigator.canShare && navigator.canShare({ files: [arq] }))
+        return void navigator.share({ files: [arq] }).catch(() => {});
+      rnBaixarBlob(video, nome);
+      return void toast('Vídeo baixado. Ele fica em Downloads e na galeria.');
+    }
+    if (a === 'video') return void gravarVideo();
     if (b.disabled) return;
     try {
       if (a === 'baixar' || (a === 'todos' && !todosProntos)) {
