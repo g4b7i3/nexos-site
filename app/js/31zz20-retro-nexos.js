@@ -945,6 +945,8 @@ function rnBlocos(x, c, k, y0, desenhar, im, faixas) {
     const t = b[0],
       ant = i ? c.b[i - 1][0] : '',
       yIni = y;
+    let partes = null, // faixas menores dentro do bloco (cada linha da lista entra sozinha)
+      inf = null; // dados para a contagem do número na animação
     if (t === 'arv' || t === 'selo') {
       const a = t === 'arv' ? 205 * k : 430 * k,
         w = t === 'arv' ? a : a,
@@ -1005,6 +1007,17 @@ function rnBlocos(x, c, k, y0, desenhar, im, faixas) {
         x.textBaseline = 'alphabetic';
         x.fillText(b[1], RN_PX - px * 0.03, y + px * 0.8);
       }
+      const mN = String(b[1]).match(/^(\d[\d.]*)(?:,(\d+))?(\D.*)?$/);
+      if (mN)
+        inf = {
+          px,
+          bx: RN_PX - px * 0.03,
+          by: y + px * 0.8,
+          cor: cor.fg,
+          val: parseFloat(`${mN[1].replace(/\./g, '')}.${mN[2] || '0'}`),
+          dec: mN[2] ? mN[2].length : 0,
+          suf: mN[3] || '',
+        };
       y += px * 0.98 + 10 * k;
     } else if (t === 'h2') {
       txt(b[1], 80 * k * (b[2] || 1), 'Unbounded', 600, 600, 1.12);
@@ -1065,7 +1078,9 @@ function rnBlocos(x, c, k, y0, desenhar, im, faixas) {
       y += d;
     } else if (t === 'linhas') {
       y += 56 * k;
+      partes = [];
       b[1].forEach((l) => {
+        const yL = partes.length ? y : yIni;
         regua(y);
         y += 22 * k;
         cabe(l[1], 56 * k, maxW * 0.5);
@@ -1089,6 +1104,7 @@ function rnBlocos(x, c, k, y0, desenhar, im, faixas) {
           }
         }
         y += alt + 16 * k;
+        partes.push([yL, y]);
       });
     } else if (t === 'duo') {
       y += 60 * k;
@@ -1146,7 +1162,7 @@ function rnBlocos(x, c, k, y0, desenhar, im, faixas) {
       y += 84 * k + 14 * k;
       txt(b[2], 36 * k, 'Manrope', 700, 700, 1.3, maxW, 0.85);
     }
-    if (faixas && y > yIni) faixas.push([yIni, y]);
+    if (faixas && y > yIni) (partes || [[yIni, y]]).forEach((r) => faixas.push([r[0], r[1], t, inf]));
   });
   return y;
 }
@@ -1444,24 +1460,98 @@ function abrirRetroNexos(R, volta) {
       cam = {};
     await retroDesenhar(tmp, c, 1, cam);
     if (minha !== vez) return;
+    // guarda o cartão anterior: o novo abre em círculo por cima dele
+    let antes = null;
+    if (cv.width === RN_W && !semMov()) {
+      antes = document.createElement('canvas');
+      antes.width = RN_W;
+      antes.height = RN_H;
+      antes.getContext('2d').drawImage(cv, 0, 0);
+    }
     cv.width = RN_W;
     cv.height = RN_H;
     const g = cv.getContext('2d'),
       t0 = performance.now(),
-      fim = 420 + cam.faixas.length * 110;
-    // cada bloco do cartão entra subindo e aparecendo, um depois do outro; no fim fica o cartão fixo
+      F = cam.faixas,
+      INI = 420,
+      PASSO = 240,
+      DUR = 820,
+      fim = INI + Math.max(0, F.length - 1) * PASSO + DUR + 60;
+    const cub = (v) => 1 - Math.pow(1 - v, 3),
+      mola = (v) => 1 + 2.70158 * Math.pow(v - 1, 3) + 1.70158 * Math.pow(v - 1, 2);
+    if (!semMov() && c.b.some((b) => b[0] === 'selo'))
+      setTimeout(() => minha === vez && cv.isConnected && confete(3200), INI + 700);
+    /* animação de entrada: o fundo abre em círculo; depois cada bloco entra do seu jeito (o rótulo desliza, o número
+       conta, o selo gira, o gráfico cresce, as linhas chegam pela direita). No fim fica o cartão fixo. */
     const quadro = (agora) => {
       if (minha !== vez || !cv.isConnected) return;
-      const t = semMov() ? fim : agora - t0;
+      const t = semMov() ? fim : Math.max(0, agora - t0),
+        pf = Math.min(1, t / 640);
+      g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalAlpha = 1;
-      g.drawImage(tmp, 0, 0);
+      if (antes && pf < 1) {
+        g.drawImage(antes, 0, 0);
+        g.save();
+        g.beginPath();
+        g.arc(RN_W * 0.86, RN_H * 0.56, cub(pf) * RN_H * 1.15, 0, 7);
+        g.clip();
+        g.drawImage(tmp, 0, 0);
+        g.restore();
+      } else g.drawImage(tmp, 0, 0);
       if (t >= fim) return void g.drawImage(cam.cont, 0, 0);
-      cam.faixas.forEach(([a, b], q) => {
-        const p0 = Math.max(0, Math.min(1, (t - q * 110) / 420)),
-          p = 1 - Math.pow(1 - p0, 3);
-        if (!p) return;
-        g.globalAlpha = p;
-        g.drawImage(cam.cont, 0, a, RN_W, b - a, 0, a + (1 - p) * 44, RN_W, b - a);
+      F.forEach(([a, b, tipo, inf], q) => {
+        const p0 = Math.max(0, Math.min(1, (t - INI - q * PASSO) / DUR));
+        if (p0 <= 0) return;
+        const h = b - a,
+          p = cub(p0),
+          fatia = () => g.drawImage(cam.cont, 0, a, RN_W, h, 0, a, RN_W, h);
+        g.save();
+        g.globalAlpha = Math.min(1, p0 * 2.4);
+        if (p0 >= 1) fatia();
+        else if (tipo === 'bars') {
+          g.globalAlpha = 1;
+          g.beginPath();
+          g.rect(0, b - h * p, RN_W, h * p);
+          g.clip();
+          fatia();
+        } else if (tipo === 'sem' || tipo === 'faixa') {
+          g.globalAlpha = 1;
+          g.beginPath();
+          g.rect(0, a, RN_W * p, h);
+          g.clip();
+          fatia();
+        } else if (tipo === 'num' && inf && inf.val > 1) {
+          g.fillStyle = inf.cor;
+          g.textBaseline = 'alphabetic';
+          rnFonte(g, 600, inf.px, 'Unbounded');
+          g.fillText(rnN(inf.val * p, inf.dec) + inf.suf, inf.bx, inf.by + (1 - p) * 30);
+        } else if (tipo === 'num' || tipo === 'seta') {
+          const e = 0.6 + 0.4 * mola(p0),
+            cy = a + h / 2;
+          g.translate(RN_PX, cy);
+          g.scale(e, e);
+          g.translate(-RN_PX, -cy);
+          fatia();
+        } else if (tipo === 'selo' || tipo === 'par' || tipo === 'arv') {
+          const e = 0.3 + 0.7 * mola(p0),
+            cx = RN_PX + h * 0.42,
+            cy = a + h / 2;
+          g.translate(cx, cy);
+          g.rotate((1 - p) * -0.6);
+          g.scale(e, e);
+          g.translate(-cx, -cy);
+          fatia();
+        } else if (tipo === 'rot') {
+          g.translate(-(1 - p) * 90, 0);
+          fatia();
+        } else if (tipo === 'linhas') {
+          g.translate((1 - p) * 150, 0);
+          fatia();
+        } else {
+          g.translate(0, (1 - p) * 64);
+          fatia();
+        }
+        g.restore();
       });
       requestAnimationFrame(quadro);
     };
