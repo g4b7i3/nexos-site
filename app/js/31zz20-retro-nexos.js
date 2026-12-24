@@ -1355,8 +1355,6 @@ function rnZip(arqs) {
 }
 
 /* ---------- tela: cartões em tela cheia ---------- */
-const RN_IC =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M10 8h4M10 12h4M10 16h2"/></svg>';
 const RN_BAIXAR_IC =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/></svg>';
 const rnSlug = (nome) =>
@@ -1512,7 +1510,7 @@ async function viewRetroLista() {
 }
 /** linha no Mais (aluno e equipe) */
 function retroLinhaHTML() {
-  return `<a class="list-item rn-linha" href="#/retro" style="color:inherit"><span class="ativ-ic">${RN_IC}</span><div class="grow"><b>${S.staff ? 'Retrospectivas dos alunos' : 'Retrospectiva na Nexos'}</b><div class="small muted">${S.staff ? 'Os cartões de cada aluno, como ele vê' : 'Seus treinos desde que chegou, em cartões para baixar'}</div></div>${I.chev}</a>`;
+  return `<a class="list-item rn-linha" href="#/retro" style="color:inherit"><span class="rn-simb" aria-hidden="true"></span><div class="grow"><b>${S.staff ? 'Retrospectivas dos alunos' : 'Retrospectiva na Nexos'}</b><div class="small muted">${S.staff ? 'Os cartões de cada aluno, como ele vê' : 'Seus treinos desde que chegou, em cartões para baixar'}</div></div>${I.chev}</a>`;
 }
 /** aviso na tela Hoje do aluno, uma vez, com X: de 24 de dezembro a 10 de janeiro */
 function retroPopupTalvez() {

@@ -42241,3 +42241,11 @@ html[data-tema='escuro'] .yg-folha {
   outline: 3px solid #f1c65b;
   outline-offset: -3px;
 }
+.rn-simb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  background: currentColor;
+  -webkit-mask: url(icons/simbolo.svg) center / contain no-repeat;
+  mask: url(icons/simbolo.svg) center / contain no-repeat;
+}
