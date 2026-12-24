@@ -1190,16 +1190,17 @@ async function rnLogo(escuro) {
   tx.fillRect(0, 0, t.width, t.height);
   return t;
 }
-/** desenha um cartão. esc=2 gera a imagem em alta definição (2160 × 3840) para baixar.
+/** desenha um cartão. esc=2 gera a imagem em alta definição para baixar (stories 2160 × 3840; feed, com H = 1350, 2160 × 2700).
    Com cam, o conteúdo vai para uma camada à parte (cam.cont, com as faixas de cada bloco em cam.faixas),
    para a tela animar a entrada; sem cam, sai o cartão inteiro, fixo. */
-async function retroDesenhar(cv, c, esc = 1, cam = null) {
+async function retroDesenhar(cv, c, esc = 1, cam = null, H = RN_H) {
+  const feed = H < 1600; // formato do feed (4:5): menos altura, então topo e rodapé mais justos
   await fontesStory();
   try {
     await Promise.all(["700 40px 'Manrope'", "800 40px 'Manrope'"].map((f) => document.fonts.load(f)));
   } catch {}
   cv.width = RN_W * esc;
-  cv.height = RN_H * esc;
+  cv.height = H * esc;
   const x = cv.getContext('2d'),
     cor = RN_COR[c.cor],
     claro = cor.fg === RN_NAVY;
@@ -1219,30 +1220,30 @@ async function retroDesenhar(cv, c, esc = 1, cam = null) {
   /* fundo */
   let g;
   if (c.cor === 'navy') {
-    g = x.createRadialGradient(RN_W * 0.3, RN_H * 0.2, 0, RN_W * 0.3, RN_H * 0.2, RN_H * 0.8);
+    g = x.createRadialGradient(RN_W * 0.3, H * 0.2, 0, RN_W * 0.3, H * 0.2, H * 0.8);
     g.addColorStop(0, '#1d3f92');
     g.addColorStop(0.6, RN_NAVY);
     g.addColorStop(1, '#081230');
   } else if (c.cor === 'azul') {
-    g = x.createLinearGradient(0, 0, RN_W * 0.6, RN_H);
+    g = x.createLinearGradient(0, 0, RN_W * 0.6, H);
     g.addColorStop(0, '#2450bd');
     g.addColorStop(0.55, '#1b3f9c');
     g.addColorStop(1, '#15317c');
   } else if (c.cor === 'noite') {
-    g = x.createLinearGradient(0, 0, 0, RN_H * 1.28);
+    g = x.createLinearGradient(0, 0, 0, H * 1.28);
     g.addColorStop(0, '#081230');
     g.addColorStop(0.45, '#16306e');
     g.addColorStop(1, '#e98a4b');
   }
   x.fillStyle = g || cor.bg;
-  x.fillRect(0, 0, RN_W, RN_H);
+  x.fillRect(0, 0, RN_W, H);
   /* marca d'água: três barras ou raias de pista */
   x.save();
   x.fillStyle = x.strokeStyle = cor.fg;
   if (c.deco === 'bar') {
     x.globalAlpha = 0.1;
     const s = 5.2;
-    x.translate(RN_W - 560, RN_H - 290);
+    x.translate(RN_W - 560, H - 290);
     x.scale(s, s);
     x.fill(new Path2D('M18 0h26L26 60H0zM56 0h26L64 60H38zM94 0h26l-18 60H76z'));
   } else if (c.deco === 'raia') {
@@ -1250,7 +1251,7 @@ async function retroDesenhar(cv, c, esc = 1, cam = null) {
     x.lineWidth = 3;
     [0, 1, 2, 3, 4].forEach((n) => {
       x.beginPath();
-      x.arc(RN_W / 2, RN_H + 180, 1020 - n * 72, 0, 7);
+      x.arc(RN_W / 2, H + 180, 1020 - n * 72, 0, 7);
       x.stroke();
     });
   }
@@ -1260,13 +1261,13 @@ async function retroDesenhar(cv, c, esc = 1, cam = null) {
   if (lg) {
     const hh = 40,
       w = (lg.width / lg.height) * hh;
-    x.drawImage(lg, RN_PX, 112, w, hh);
+    x.drawImage(lg, RN_PX, feed ? 78 : 112, w, hh);
   }
   /* conteúdo: encolhe até caber */
-  const topo = 288,
-    fundo = RN_H - (c.b.some((b) => b[0] === 'fim') ? 470 : 230);
+  const topo = feed ? 190 : 288,
+    fundo = H - (feed ? 120 : c.b.some((b) => b[0] === 'fim') ? 470 : 230);
   let k = 1;
-  while (k > 0.6 && rnBlocos(x, c, k, topo, false, im) > fundo) k -= 0.04;
+  while (k > (feed ? 0.44 : 0.6) && rnBlocos(x, c, k, topo, false, im) > fundo) k -= 0.04;
   let xc = x;
   if (cam) {
     cam.cont = document.createElement('canvas');
@@ -1282,9 +1283,9 @@ async function retroDesenhar(cv, c, esc = 1, cam = null) {
   x.fillStyle = cor.fg;
   x.globalAlpha = 0.7;
   x.textBaseline = 'alphabetic';
-  x.fillText('Minha retrospectiva na Nexos', RN_PX, RN_H - 84);
+  x.fillText('Minha retrospectiva na Nexos', RN_PX, H - (feed ? 54 : 84));
   x.textAlign = 'right';
-  x.fillText('@nexos.perform', RN_W - RN_PX, RN_H - 84);
+  x.fillText('@nexos.perform', RN_W - RN_PX, H - (feed ? 54 : 84));
   x.textAlign = 'left';
   x.globalAlpha = 1;
 }
@@ -1402,10 +1403,12 @@ const rnSlug = (nome) =>
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'atleta';
-const rnArq = (nome, i) => `retrospectiva-nexos-${rnSlug(nome)}-${String(i + 1).padStart(2, '0')}.jpg`;
-const rnBlobCartao = async (c) => {
+const rnArq = (nome, i, fmt = 'st') =>
+  `retrospectiva-nexos-${rnSlug(nome)}-${RN_FMT[fmt][0]}-${String(i + 1).padStart(2, '0')}.jpg`;
+const RN_FMT = { st: ['stories', RN_H], fd: ['feed', 1350] };
+const rnBlobCartao = async (c, fmt = 'st') => {
   const cv = document.createElement('canvas');
-  await retroDesenhar(cv, c, 2); // alta definição, cartão fixo (sem animação)
+  await retroDesenhar(cv, c, 2, null, RN_FMT[fmt][1]); // alta definição, cartão fixo (sem animação)
   return await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.95));
 };
 function rnBaixarBlob(b, nome) {
@@ -1450,6 +1453,7 @@ function abrirRetroNexos(R, volta) {
     <button class="rn-zona rn-ant" aria-label="Cartão anterior"></button><button class="rn-zona rn-prox" aria-label="Próximo cartão"></button>
     <div class="rn-topo"><button class="rn-bt rn-baixar" data-a="baixar">${RN_BAIXAR_IC}<span>Baixar card</span></button><button class="rn-bt" data-a="fechar" aria-label="Fechar">${I.x}</button></div>
     <p class="rn-dica">Toque para continuar</p>
+    <div class="rn-menu" hidden role="dialog" aria-label="Formato da imagem"><div class="rn-menuc"><b>Baixar em qual formato?</b><button class="rn-b1" data-a="fmt" data-f="st">Para os stories <small>vertical, 9:16</small></button><button class="rn-b1" data-a="fmt" data-f="fd">Para o feed <small>retrato, 4:5</small></button><button class="rn-b3" data-a="cancelar">Cancelar</button></div></div>
     <div class="rn-fim" hidden><button class="rn-b1" data-a="todos">Baixar todos os cartões</button><button class="rn-b2" data-a="denovo">Ver de novo</button></div></div>`;
   document.body.append(ov);
   document.body.style.overflow = 'hidden';
@@ -1566,7 +1570,8 @@ function abrirRetroNexos(R, volta) {
     };
     quadro(t0);
     cv.setAttribute('aria-label', `Cartão ${i + 1} de ${cards.length}. ${retroTexto(c)}`);
-    preparar(i).catch(() => {});
+    preparar(i, 'st').catch(() => {});
+    menu.hidden = true;
     palco.classList.toggle('claro', RN_COR[c.cor].fg === RN_NAVY);
     [...ov.querySelectorAll('.rn-barras i')].forEach((b, q) => b.classList.toggle('ok', q <= i));
     const ult = i === cards.length - 1;
@@ -1585,8 +1590,12 @@ function abrirRetroNexos(R, volta) {
   /* as imagens em alta definição ficam prontas antes do toque: no iPhone, compartilhar só abre dentro do toque */
   const prontos = {},
     fila = {};
-  const preparar = (q) => fila[q] || (fila[q] = rnBlobCartao(cards[q]).then((bl) => (prontos[q] = bl)));
-  let todosProntos = null;
+  const preparar = (q, fmt) =>
+    fila[fmt + q] || (fila[fmt + q] = rnBlobCartao(cards[q], fmt).then((bl) => (prontos[fmt + q] = bl)));
+  let todosProntos = null, // { fmt, arqs }: imagens de todos os cartões já prontas (iPhone espera um toque novo)
+    pedido = null; // 'baixar' ou 'todos', enquanto o menu de formato está aberto
+  const menu = ov.querySelector('.rn-menu'),
+    btTodos = ov.querySelector('[data-a="todos"]');
   const avisar = (r, varios) => {
     if (r === 'toque')
       toast(varios ? 'Imagens prontas. Toque de novo para salvar.' : 'Imagem pronta. Toque de novo em Baixar card.');
@@ -1597,42 +1606,62 @@ function abrirRetroNexos(R, volta) {
           : 'Card baixado. Ele fica em Downloads e na galeria.',
       );
   };
+  const zipNome = (fmt) => `retrospectiva-nexos-${rnSlug(R.nome)}-${RN_FMT[fmt][0]}.zip`;
   ov.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-a]');
     if (!b) return;
     const a = b.dataset.a;
     if (a === 'fechar') return fecha();
     if (a === 'denovo') return ir(0);
+    if (a === 'cancelar') return void (menu.hidden = true);
     if (b.disabled) return;
-    b.disabled = true;
     try {
-      if (a === 'baixar') {
-        const q = i;
-        // pronta: entrega direto, ainda dentro do toque
-        avisar(await rnEntregar([[rnArq(R.nome, q), prontos[q] || (await preparar(q))]]), false);
+      if (a === 'baixar' || (a === 'todos' && !todosProntos)) {
+        // primeiro escolhe o formato: stories (9:16) ou feed (4:5)
+        pedido = a;
+        menu.hidden = false;
+        if (a === 'baixar') ['st', 'fd'].forEach((f) => preparar(i, f).catch(() => {}));
+        return;
       }
       if (a === 'todos') {
-        const zip = `retrospectiva-nexos-${rnSlug(R.nome)}.zip`;
-        if (todosProntos) avisar(await rnEntregar(todosProntos, zip), true);
-        else {
-          const arqs = [];
-          for (let q = 0; q < cards.length; q++) {
-            b.textContent = `Preparando ${q + 1} de ${cards.length}…`;
-            arqs.push([rnArq(R.nome, q), await preparar(q)]);
-          }
-          todosProntos = arqs;
-          // iPhone: precisa de um toque novo para abrir a tela de compartilhar; nos outros, já baixa
-          if (rnIOS() && navigator.canShare) b.textContent = `Salvar os ${cards.length} cartões`;
-          else {
-            b.textContent = 'Baixar todos os cartões';
-            avisar(await rnEntregar(arqs, zip), true);
-          }
+        // iPhone: as imagens já estão prontas e este toque abre a tela de compartilhar
+        const t = todosProntos;
+        todosProntos = null;
+        btTodos.textContent = 'Baixar todos os cartões';
+        return void avisar(await rnEntregar(t.arqs, zipNome(t.fmt)), true);
+      }
+      if (a === 'fmt') {
+        const fmt = b.dataset.f,
+          q = i;
+        menu.hidden = true;
+        if (pedido === 'baixar') {
+          // pronta: entrega direto, ainda dentro do toque
+          return void avisar(
+            await rnEntregar([[rnArq(R.nome, q, fmt), prontos[fmt + q] || (await preparar(q, fmt))]]),
+            false,
+          );
+        }
+        btTodos.disabled = true;
+        const arqs = [];
+        for (let n = 0; n < cards.length; n++) {
+          btTodos.textContent = `Preparando ${n + 1} de ${cards.length}…`;
+          arqs.push([rnArq(R.nome, n, fmt), await preparar(n, fmt)]);
+        }
+        btTodos.disabled = false;
+        // iPhone: precisa de um toque novo para abrir a tela de compartilhar; nos outros, já baixa
+        if (rnIOS() && navigator.canShare) {
+          todosProntos = { fmt, arqs };
+          btTodos.textContent = `Salvar os ${cards.length} cartões`;
+        } else {
+          btTodos.textContent = 'Baixar todos os cartões';
+          avisar(await rnEntregar(arqs, zipNome(fmt)), true);
         }
       }
     } catch {
+      btTodos.disabled = false;
+      btTodos.textContent = 'Baixar todos os cartões';
       toast('Não foi possível gerar a imagem. Tente de novo.', true);
     }
-    b.disabled = false;
   });
   ir(0);
 }

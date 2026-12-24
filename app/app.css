@@ -42249,3 +42249,44 @@ html[data-tema='escuro'] .yg-folha {
   -webkit-mask: url(icons/simbolo.svg) center / contain no-repeat;
   mask: url(icons/simbolo.svg) center / contain no-repeat;
 }
+.rn-menu {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: rgba(5, 11, 31, 0.72);
+  display: grid;
+  place-items: end center;
+  padding: 0 6% calc(8% + var(--safe-b));
+}
+.rn-menuc {
+  width: 100%;
+  background: #fff;
+  color: #0d1a3f;
+  border-radius: 22px;
+  padding: 18px 16px 12px;
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.rn-menuc b {
+  font: 600 1rem var(--f-h);
+}
+.rn-menuc .rn-b1 {
+  background: #0d1a3f;
+  color: #fff;
+  border-color: #0d1a3f;
+}
+.rn-menuc .rn-b1 small {
+  display: block;
+  font-weight: 500;
+  font-size: 0.74rem;
+  opacity: 0.8;
+}
+.rn-b3 {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: #5a6482;
+  font: 700 0.9rem var(--f-b);
+  cursor: pointer;
+}
