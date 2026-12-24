@@ -1418,8 +1418,8 @@ function rnBaixarBlob(b, nome) {
 const rnIOS = () => ehIOS() || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const rnAndroid = () => /android/i.test(navigator.userAgent);
 /** entrega as imagens já prontas, sem esperar nada antes (o iPhone só abre a tela de compartilhar dentro do toque).
-   iPhone e iPad: tela de compartilhar, que é por onde a imagem vai para Fotos. Android: baixa cada imagem.
-   Computador: uma imagem, ou um .zip com todas. Devolve 'ok', 'cancelou' ou 'toque' (o iPhone pediu outro toque). */
+   iPhone e iPad: tela de compartilhar, que é por onde a imagem vai para Fotos. Android e computador: uma imagem,
+   ou um .zip com todas (o Android bloqueia vários downloads seguidos). Devolve 'ok', 'cancelou' ou 'toque' (o iPhone pediu outro toque). */
 function rnEntregar(arqs, zipNome) {
   const files = arqs.map(([nome, b]) => new File([b], nome, { type: 'image/jpeg' }));
   if (rnIOS() && navigator.canShare && navigator.canShare({ files }))
@@ -1427,8 +1427,9 @@ function rnEntregar(arqs, zipNome) {
       () => 'ok',
       (e) => (e && e.name === 'AbortError' ? 'cancelou' : 'toque'),
     );
-  if (arqs.length === 1 || rnAndroid()) {
-    arqs.forEach(([nome, b], q) => setTimeout(() => rnBaixarBlob(b, nome), q * 450));
+  // várias imagens de uma vez: o Android só deixa passar o primeiro download automático, então vai tudo num .zip
+  if (arqs.length === 1) {
+    rnBaixarBlob(arqs[0][1], arqs[0][0]);
     return Promise.resolve('ok');
   }
   return (async () => {
@@ -1592,7 +1593,7 @@ function abrirRetroNexos(R, volta) {
     else if (r === 'ok' && rnAndroid())
       toast(
         varios
-          ? 'Baixando os cartões. Eles ficam em Downloads e na galeria.'
+          ? 'Baixado um arquivo .zip com todos os cartões. Abra em Downloads para ver as imagens.'
           : 'Card baixado. Ele fica em Downloads e na galeria.',
       );
   };
