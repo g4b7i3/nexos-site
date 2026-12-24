@@ -297,6 +297,8 @@ async function abrirConversaTreino(ref, alunoId, titulo) {
               () => {
                 document.querySelectorAll(`[data-ct="${ref}"]`).forEach((b) => b.removeAttribute('data-ct-ok'));
                 ctContar(document);
+                // na tela Retornos, a conversa lida sai da lista na hora
+                if (S.staff) ctTirarDaLista([ref]);
               },
               () => {},
             );
@@ -349,6 +351,104 @@ async function viewConversaTreinoRota(ref) {
     .limit(1);
   const m = (data || [])[0];
   if (m) abrirConversaTreino(ref, m.aluno_id, m.titulo);
+}
+/** tira da lista de Retornos as conversas já lidas (e a seção, quando esvazia) */
+function ctTirarDaLista(refs) {
+  refs.forEach((ref) => document.querySelectorAll(`.ct-linha[data-ct="${ref}"]`).forEach((b) => b.remove()));
+  const sec = document.getElementById('ct-sec');
+  if (sec && !sec.querySelector('.ct-linha')) sec.remove();
+}
+/** equipe: marca como lidas as mensagens dos alunos nessas conversas (não apaga nada do aluno) */
+async function ctMarcarLidas(refs) {
+  if (!refs.length) return true;
+  const { error } = await sb
+    .from('nx_treino_msgs')
+    .update({ lida_em: new Date().toISOString() })
+    .in('ref', refs)
+    .neq('autor_id', S.user.id)
+    .is('lida_em', null);
+  return !error;
+}
+/** Retornos: arrastar a conversa para o lado tira da lista (marca como lida); "Limpar" faz isso com todas */
+function ctLigarLista() {
+  const sec = document.getElementById('ct-sec');
+  if (!sec) return;
+  const limpar = sec.querySelector('#ct-limpar');
+  if (limpar)
+    limpar.onclick = async () => {
+      const refs = [...sec.querySelectorAll('.ct-linha')].map((b) => b.dataset.ct);
+      limpar.disabled = true;
+      if (!(await ctMarcarLidas(refs))) {
+        limpar.disabled = false;
+        return toast('Não foi possível limpar agora.', true);
+      }
+      ctTirarDaLista(refs);
+      toast('Conversas marcadas como lidas.');
+    };
+  sec.querySelectorAll('.ct-linha').forEach((b) => {
+    let x0 = null,
+      y0 = 0,
+      dx = 0,
+      arrastou = false;
+    b.addEventListener(
+      'touchstart',
+      (e) => {
+        x0 = e.touches[0].clientX;
+        y0 = e.touches[0].clientY;
+        dx = 0;
+        arrastou = false;
+        b.style.transition = 'none';
+      },
+      { passive: true },
+    );
+    b.addEventListener(
+      'touchmove',
+      (e) => {
+        if (x0 == null) return;
+        const mx = e.touches[0].clientX - x0,
+          my = e.touches[0].clientY - y0;
+        if (!arrastou && Math.abs(mx) < 12) return;
+        if (!arrastou && Math.abs(my) > Math.abs(mx)) return (x0 = null); // está rolando a tela
+        arrastou = true;
+        dx = mx;
+        b.style.transform = `translateX(${dx}px)`;
+        b.style.opacity = String(Math.max(0.25, 1 - Math.abs(dx) / 260));
+      },
+      { passive: true },
+    );
+    const fim = async () => {
+      if (x0 == null && !arrastou) return;
+      x0 = null;
+      b.style.transition = 'transform .2s, opacity .2s';
+      if (Math.abs(dx) > 100) {
+        b.style.transform = `translateX(${dx > 0 ? 110 : -110}%)`;
+        b.style.opacity = '0';
+        const ref = b.dataset.ct;
+        if (await ctMarcarLidas([ref])) setTimeout(() => ctTirarDaLista([ref]), 180);
+        else {
+          b.style.transform = '';
+          b.style.opacity = '';
+          toast('Não foi possível tirar da lista agora.', true);
+        }
+      } else {
+        b.style.transform = '';
+        b.style.opacity = '';
+      }
+    };
+    b.addEventListener('touchend', fim);
+    b.addEventListener('touchcancel', fim);
+    // depois de arrastar, o toque não abre a conversa
+    b.addEventListener(
+      'click',
+      (e) => {
+        if (!arrastou) return;
+        arrastou = false;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      },
+      true,
+    );
+  });
 }
 /** equipe: conversas de treino com mensagem do aluno ainda sem leitura (tela Retornos e Hoje) */
 async function ctNaoLidasEquipe() {

@@ -175,6 +175,9 @@ const ljItensTxt = (p) => p.itens.map((i) => `${ljNome(i)} ${i.tam}`).join(', ')
 const ljMsgCombinar = (p) =>
   `Olá, Gabriel Vinícius! Sou ${firstName(S.me.nome)}. Meu pedido ${ljNum(p)} na loja da Nexos: ${ljItensTxt(p)}. ${p.entrega === 'retirar' ? 'Quero combinar o local para receber.' : `Quero receber em casa, no CEP ${p.cep}. Qual o valor do frete?`}`;
 
+const ljMsgPaguei = (p) =>
+  `Olá, Gabriel Vinícius! Sou ${firstName(S.me.nome)}. Fiz o pedido ${ljNum(p)} na loja da Nexos (${ljItensTxt(p)}), já paguei ${brl(p.valor)} por Pix e enviei o comprovante pelo app. ${p.entrega === 'retirar' ? 'Quero combinar o local para receber.' : `Quero receber em casa, no CEP ${p.cep}. Qual o valor do frete?`}`;
+
 function ljPintar() {
   const d = LJ.dados;
   if (!d.ativa) {
@@ -442,7 +445,7 @@ async function ljPagar(p) {
       if (location.hash === '#/loja') ljPintar();
       ljFolha(`<h2>Comprovante enviado</h2><p class="lj-mute">Pedido ${ljNum(p)}. O treinador vai confirmar o pagamento e você recebe o aviso no app.</p>
         <ol class="lj-pass"><li class="f">Pedido reservado</li><li class="f">Comprovante enviado</li><li>O treinador confirma o pagamento</li><li>${p.entrega === 'retirar' ? 'Vocês combinam o local da entrega' : 'O treinador passa o frete e posta nos Correios'}</li></ol>
-        <a class="lj-pill wa" target="_blank" rel="noopener" href="${ljWa(ljMsgCombinar(p))}" data-fechar>${LJ_WA_IC}${p.entrega === 'retirar' ? 'Marcar local com o treinador' : 'Ver o frete com o treinador'}</a>
+        <a class="lj-pill wa" target="_blank" rel="noopener" href="${ljWa(ljMsgPaguei(p))}" data-fechar>${LJ_WA_IC}Avisar também no WhatsApp</a>
         <button class="lj-pill sec" data-fechar>Voltar à loja</button>`);
     } catch (e) {
       env.disabled = false;
