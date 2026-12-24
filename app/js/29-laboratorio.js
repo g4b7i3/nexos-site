@@ -1879,6 +1879,8 @@ function staffMais() {
   // agrupado pelo que o treinador quer fazer: acompanhar os alunos, falar com a equipe, cuidar da assessoria
   $app.innerHTML = `<p class="eyebrow">Mais</p><h1 class="h1">Gestão da assessoria</h1>
     ${buscaCampoHTML()}
+    ${lojaBannerHTML()}
+    ${lojaAdmLinhaHTML()}
     ${ygBannerHTML()}
     <p class="sec-lbl">Acompanhar os alunos</p><div class="stack">
       ${souDonoApp() ? it('#/perfis', I.user, 'Perfis dos alunos', 'Só você vê: a página Hoje de cada aluno, foto e capa ampliadas e edição do perfil') : ''}

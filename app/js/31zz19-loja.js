@@ -1,0 +1,560 @@
+/* ---------- Loja oficial Nexos: camisetas (aluno e equipe) e Administração da loja (só equipe) ----------
+   O estoque, o preço, o presente do plano (anual 2, semestral 1) e os pedidos ficam no banco, atrás de funções
+   (nx_loja_ver, nx_loja_pedir, nx_loja_avisar, nx_loja_adm, nx_loja_status, nx_loja_estoque_ajustar).
+   O pedido reserva a camiseta na hora; sem pagamento em 48 horas, o banco cancela e devolve ao estoque. */
+const LJ_ZAP = '5598984334880'; // avisos da loja vão só para o Gabriel Vinícius
+const LJ_IMG = '/app/img/loja/';
+const LJ_CORES = [
+  ['marinho', 'Azul-marinho'],
+  ['branca', 'Branca'],
+];
+const LJ_MODS = [
+  ['trad', 'Tradicional', 'Corte reto'],
+  ['baby', 'Baby look', 'Corte acinturado'],
+];
+const LJ_TAMS = ['P', 'M', 'G'];
+const LJ_IC =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 3 6l2 4 2-1v11h10V9l2 1 2-4-5-3a4 4 0 0 1-8 0z"/></svg>';
+const LJ_WA_IC =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 21l1.6-4.8A8.5 8.5 0 1 1 8 19.6z"/></svg>';
+const LJ = { dados: null, cor: 'marinho', mod: 'trad', tam: null, qtd: 1, sacola: [], entrega: 'retirar', cep: '' };
+
+const ljImg = (m, c, v) => `${LJ_IMG}${c}-${m}-${v}.webp`;
+const ljNome = (i) =>
+  `${(LJ_MODS.find((m) => m[0] === (i.mod || i.modelo)) || [])[1] || ''} ${((LJ_CORES.find((c) => c[0] === i.cor) || [])[1] || '').toLowerCase()}`;
+const ljCam = (n) => (n === 1 ? '1 camiseta' : `${n} camisetas`);
+const ljWa = (t) => `https://wa.me/${LJ_ZAP}?text=${encodeURIComponent(t)}`;
+const ljEstoque = (m, c, t) => {
+  const e = ((LJ.dados && LJ.dados.estoque) || []).find((x) => x.modelo === m && x.cor === c && x.tam === t);
+  return e ? e.qtd : 0;
+};
+const ljResta = (m, c, t) =>
+  ljEstoque(m, c, t) - LJ.sacola.filter((i) => i.mod === m && i.cor === c && i.tam === t).length;
+/** presentes do plano que ainda dá para escolher (fora o que já está na sacola) */
+const ljLivres = () => {
+  const d = (LJ.dados && LJ.dados.direito) || {};
+  return Math.max(0, (d.total || 0) - (d.usados || 0));
+};
+const ljNum = (p) => `NX-${p.numero}`;
+const LJ_STATUS = {
+  aguarda: ['Aguardando Pix', 'warn'],
+  avisou: ['Aguardando confirmação', 'warn'],
+  separar: ['Em separação', 'acc'],
+  separado: ['Separado', 'acc'],
+  entregue: ['Entregue', 'ok'],
+  cancelado: ['Cancelado', ''],
+};
+
+async function ljCarregar() {
+  const { data, error } = await sb.rpc('nx_loja_ver', { p_org: S.org.id });
+  if (error) throw error;
+  LJ.dados = data || { ativa: false };
+  S.cache.loja = LJ.dados;
+  return LJ.dados;
+}
+
+/* ---------- card da loja no Mais (aluno e equipe) ---------- */
+function lojaBannerHTML() {
+  return `<a class="lj-banner" href="#/loja"><span class="lj-banner-tx"><small>Novo</small><b>Loja oficial</b><span>Camisetas Nexos em azul-marinho e branca, tradicional e baby look</span><em>Visitar a loja</em></span><img src="${ljImg('trad', 'marinho', 'frente')}" alt="" loading="lazy"></a>`;
+}
+/** linha da Administração da loja no Mais do treinador, com quantos pagamentos esperam confirmação */
+function lojaAdmLinhaHTML() {
+  if (S.cache.lojaConf == null)
+    sb.rpc('nx_loja_adm', { p_org: S.org.id }).then(
+      (r) => {
+        const n = ((r.data && r.data.pedidos) || []).filter((p) =>
+          ['aguarda', 'avisou', 'separar'].includes(p.status),
+        ).length;
+        S.cache.lojaConf = n;
+        const el = document.getElementById('lj-adm-n');
+        if (el && n) {
+          el.hidden = false;
+          el.textContent = n;
+        }
+      },
+      () => {},
+    );
+  const n = S.cache.lojaConf || 0;
+  return `<div class="stack" style="margin-top:10px"><a class="list-item" href="#/loja-adm" style="color:inherit"><span class="ativ-ic">${LJ_IC}</span><div class="grow"><b>Administração da loja <span class="tag warn" id="lj-adm-n" ${n ? '' : 'hidden'}>${n}</span></b><div class="small muted">Pagamentos a confirmar, pedidos e estoque das camisetas</div></div>${I.chev}</a></div>`;
+}
+
+/* ---------- cartão de abertura: uma vez por pessoa ---------- */
+function lojaPopupTalvez() {
+  if (store.get('nx-loja-visto') || (typeof DEMO_ON !== 'undefined' && DEMO_ON)) return;
+  setTimeout(async () => {
+    if (!['', '#', '#/'].includes(location.hash) || document.querySelector('.lj-pop')) return;
+    let d;
+    try {
+      d = await ljCarregar();
+    } catch {
+      return;
+    }
+    if (!d.ativa || !['', '#', '#/'].includes(location.hash)) return;
+    const livres = ljLivres();
+    const el = document.createElement('div');
+    el.className = 'lj-pop';
+    el.innerHTML = `<div class="lj-popc" role="dialog" aria-modal="true" aria-label="Loja oficial da Nexos">
+      <button class="lj-x" data-f aria-label="Fechar">✕</button>
+      <div class="lj-pop-ft"><img src="${ljImg('trad', 'marinho', 'frente')}" alt=""><img src="${ljImg('trad', 'branca', 'frente')}" alt=""></div>
+      <div class="lj-pop-tx"><h3>Chegou a loja oficial da Nexos</h3>
+      <p>${livres ? `O seu plano dá direito a ${ljCam(livres)} de presente. Escolha cor, modelo e tamanho.` : 'Camisetas oficiais em azul-marinho e branca, tradicional e baby look.'}</p>
+      <a class="lj-pill" href="#/loja" data-f>Visitar a loja</a><button class="lj-nao" data-f>Agora não</button></div></div>`;
+    el.addEventListener('click', (e) => {
+      if (e.target === el || e.target.closest('[data-f]')) {
+        store.set('nx-loja-visto', 1);
+        el.remove();
+      }
+    });
+    document.body.appendChild(el);
+  }, 1400);
+}
+
+/* ---------- a loja ---------- */
+async function viewLoja() {
+  $app.innerHTML = `<div class="lj"><a class="lj-volta" href="#/mais">${I.back} Sair da loja</a><p class="lj-mute" style="padding:30px 0">Abrindo a loja…</p></div>`;
+  try {
+    await ljCarregar();
+  } catch {
+    $app.innerHTML = `<div class="lj"><a class="lj-volta" href="#/mais">${I.back} Sair da loja</a><p class="lj-mute" style="padding:30px 0">Não foi possível abrir a loja agora. Confira a internet e tente de novo.</p></div>`;
+    return;
+  }
+  store.set('nx-loja-visto', 1);
+  ljPintar();
+}
+
+function ljDireitoHTML() {
+  const d = LJ.dados.direito || {},
+    tot = d.total || 0;
+  if (!tot) return '';
+  const naS = LJ.sacola.slice(0, ljLivres()),
+    feitos = (d.usados || 0) + naS.length,
+    falta = tot - feitos;
+  const slots = Array.from({ length: tot }, (_, i) => {
+    const it = i < d.usados ? null : naS[i - d.usados];
+    return i < d.usados
+      ? '<span class="ok">✓</span>'
+      : it
+        ? `<span class="ok"><img src="${ljImg(it.mod, it.cor, 'frente')}" alt=""></span>`
+        : `<span>${i + 1}</span>`;
+  }).join('');
+  const t =
+    d.usados >= tot
+      ? 'Você já escolheu o seu presente'
+      : !feitos
+        ? `Você tem direito a escolher ${ljCam(tot)} de presente`
+        : falta
+          ? `Você escolheu ${feitos} de ${tot}. Falta escolher ${falta === 1 && tot > 1 ? 'a outra' : ljCam(falta)}`
+          : 'Presente completo';
+  const s =
+    d.usados >= tot
+      ? 'As próximas camisetas são compra.'
+      : falta
+        ? `Presente do plano ${COMPROMISSO_NOME[d.compromisso] || ''}. Escolha cor, modelo e tamanho abaixo.`
+        : 'Abra a sacola para confirmar o pedido.';
+  return `<div class="lj-dir" id="lj-dir"><div class="lj-slots">${slots}</div><p><b>${t}</b>${s}</p></div>`;
+}
+
+function ljPedidosHTML() {
+  const l = (LJ.dados.pedidos || []).filter((p) => p.status !== 'cancelado');
+  if (!l.length) return '';
+  return `<div class="lj-peds"><h2>Seus pedidos</h2>${l
+    .map((p) => {
+      const [tx, cls] = LJ_STATUS[p.status] || ['', ''];
+      return `<div class="lj-ped"><div><b>${ljNum(p)}</b> <span class="lj-chip ${cls}">${p.status === 'entregue' && p.entrega === 'correios' ? 'Postado' : tx}</span><small>${esc(p.itens.map((i) => `${ljNome(i)} ${i.tam}`).join(', '))}</small><small>${p.entrega === 'retirar' ? 'Marcar local com o treinador' : 'Correios, frete a combinar'}${p.presentes ? ` · ${ljCam(p.presentes)} de presente` : ''}</small></div><b class="lj-ped-v">${+p.valor ? brl(p.valor) : 'Presente'}</b>${
+        p.status === 'aguarda'
+          ? `<div class="lj-ped-ac"><button class="lj-pill" data-pagar="${p.id}">Pagar com Pix</button><button class="lj-pill sec" data-desistir="${p.id}">Cancelar pedido</button></div>`
+          : ['separar', 'separado'].includes(p.status)
+            ? `<div class="lj-ped-ac"><a class="lj-pill wa" target="_blank" rel="noopener" href="${ljWa(ljMsgCombinar(p))}">${LJ_WA_IC}${p.entrega === 'retirar' ? 'Marcar local com o treinador' : 'Ver o frete com o treinador'}</a></div>`
+            : ''
+      }</div>`;
+    })
+    .join('')}</div>`;
+}
+
+const ljItensTxt = (p) => p.itens.map((i) => `${ljNome(i)} ${i.tam}`).join(', ');
+const ljMsgCombinar = (p) =>
+  `Olá, Gabriel Vinícius! Sou ${firstName(S.me.nome)}. Meu pedido ${ljNum(p)} na loja da Nexos: ${ljItensTxt(p)}. ${p.entrega === 'retirar' ? 'Quero combinar o local para receber.' : `Quero receber em casa, no CEP ${p.cep}. Qual o valor do frete?`}`;
+const ljMsgPaguei = (p) =>
+  `Olá, Gabriel Vinícius! Sou ${firstName(S.me.nome)}. Fiz o pedido ${ljNum(p)} na loja da Nexos (${ljItensTxt(p)}) e já paguei ${brl(p.valor)} por Pix. Segue o comprovante. ${p.entrega === 'retirar' ? 'Quero combinar o local para receber.' : `Quero receber em casa, no CEP ${p.cep}. Qual o valor do frete?`}`;
+
+function ljPintar() {
+  const d = LJ.dados;
+  if (!d.ativa) {
+    $app.innerHTML = `<div class="lj"><a class="lj-volta" href="#/mais">${I.back} Sair da loja</a><p class="lj-mute" style="padding:30px 0">A loja está fechada no momento.</p></div>`;
+    return;
+  }
+  if (LJ.tam && ljResta(LJ.mod, LJ.cor, LJ.tam) <= 0) LJ.tam = null;
+  const livres = Math.max(0, ljLivres() - LJ.sacola.length),
+    gratis = livres > 0,
+    max = LJ.tam ? ljResta(LJ.mod, LJ.cor, LJ.tam) : 1;
+  if (LJ.qtd > max) LJ.qtd = Math.max(1, max);
+  const corNome = LJ_CORES.find((c) => c[0] === LJ.cor)[1];
+  $app.innerHTML = `<div class="lj">
+    <div class="lj-top"><a class="lj-volta" href="#/mais">${I.back} Sair da loja</a><button class="lj-sac" id="lj-sac" aria-label="Abrir sacola">Sacola <b>${LJ.sacola.length}</b></button></div>
+    <p class="lj-cat">Camisetas · Nexos Performance e Saúde</p><h1>Camiseta oficial Atleta</h1>
+    <div class="lj-preco">${gratis ? `<strong>Grátis</strong><s>${brl(d.preco)}</s><em>Presente do plano</em>` : `<strong>${brl(d.preco)}</strong>`}</div>
+    <p class="lj-mute lj-p">${gratis ? 'Entrega após o segundo pagamento do plano.' : 'Pagamento por Pix.'}</p>
+    ${ljDireitoHTML()}
+    <div class="lj-palco" id="lj-palco"><figure><img src="${ljImg(LJ.mod, LJ.cor, 'frente')}" alt="Camiseta ${esc(ljNome(LJ))}, frente"><figcaption>Frente</figcaption></figure><figure><img src="${ljImg(LJ.mod, LJ.cor, 'costas')}" alt="Camiseta ${esc(ljNome(LJ))}, costas" loading="lazy"><figcaption>Costas</figcaption></figure></div>
+    <div class="lj-sob"><div class="lj-cores">${LJ_CORES.map(([id, n]) => `<button data-cor="${id}" aria-pressed="${id === LJ.cor}" aria-label="${n}"><img src="${ljImg(LJ.mod, id, 'frente')}" alt=""></button>`).join('')}</div><p><small>Cor</small>${corNome}</p>
+      <div class="lj-seg"><button data-foto="0" aria-pressed="true">Frente</button><button data-foto="1" aria-pressed="false">Costas</button></div></div>
+    <p class="lj-rot">Modelo</p><div class="lj-mods">${LJ_MODS.map(([id, n, dsc]) => `<button data-mod="${id}" aria-pressed="${id === LJ.mod}"><b>${n}</b><small>${dsc}</small></button>`).join('')}</div>
+    <div id="lj-gtam"><p class="lj-rot" id="lj-tamrot">${LJ.tam ? `Tamanho ${LJ.tam}` : 'Selecione o tamanho'}</p><div class="lj-tams">${LJ_TAMS.map(
+      (t) => {
+        const r = ljResta(LJ.mod, LJ.cor, t),
+          tx = r <= 0 ? 'Esgotado' : r === 1 ? 'Última' : r <= 2 ? `Últimas ${r}` : `${r} disponíveis`;
+        return `<button data-tam="${t}" aria-pressed="${t === LJ.tam}" ${r <= 0 ? 'disabled' : ''} aria-label="Tamanho ${t}, ${tx}"><b>${t}</b><small class="${r > 0 && r <= 2 ? 'pouco' : ''}">${tx}</small></button>`;
+      },
+    ).join('')}</div></div>
+    <div class="lj-compra"><div class="lj-qtd"><button id="lj-menos" aria-label="Diminuir">−</button><output>${LJ.qtd}</output><button id="lj-mais" aria-label="Aumentar">+</button></div>
+      <button class="lj-pill" id="lj-add">${livres ? (LJ.qtd <= livres ? 'Escolher como presente' : `Escolher ${livres} de presente e comprar ${LJ.qtd - livres}`) : 'Adicionar à sacola'}</button></div>
+    <p class="lj-aviso" id="lj-aviso" role="status"></p>
+    <ul class="lj-vant">
+      <li><b>Retirada grátis</b><span>Você combina o local com o treinador pelo WhatsApp.</span></li>
+      <li><b>Entrega pelos Correios</b><span>O treinador passa o frete pelo WhatsApp. Pago por quem recebe, também no presente.</span></li>
+      <li><b>Pagamento por Pix</b><span>Você paga e avisa pelo WhatsApp. O treinador confirma.</span></li>
+    </ul>
+    <p class="lj-desc">Símbolo Nexos no peito, Atleta nas costas e a frase Treine para a vida perto da barra. No plano anual, 2 camisetas de presente; no semestral, 1. As fotos do baby look são uma simulação do caimento.</p>
+    ${ljPedidosHTML()}
+    <p class="lj-rodape"><b>Nexos Performance e Saúde</b>CNPJ 66.401.426/0001-65</p>
+  </div>`;
+  ljLigar();
+}
+
+function ljAviso(t, erro) {
+  const el = document.getElementById('lj-aviso');
+  if (!el) return;
+  el.textContent = t;
+  el.classList.toggle('erro', !!erro);
+}
+
+function ljLigar() {
+  const r = $app.querySelector('.lj');
+  const palco = document.getElementById('lj-palco');
+  const marca = (i) =>
+    r.querySelectorAll('[data-foto]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.foto === i));
+  palco.addEventListener('scroll', () => marca(Math.round(palco.scrollLeft / palco.clientWidth)), { passive: true });
+  r.onclick = async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const d = b.dataset;
+    if (d.foto) return palco.scrollTo({ left: +d.foto * palco.clientWidth, behavior: 'smooth' });
+    if (d.cor) {
+      LJ.cor = d.cor;
+      return ljPintar();
+    }
+    if (d.mod) {
+      LJ.mod = d.mod;
+      return ljPintar();
+    }
+    if (d.tam) {
+      LJ.tam = d.tam;
+      LJ.qtd = 1;
+      const y = scrollY;
+      ljPintar();
+      return scrollTo(0, y);
+    }
+    if (d.pagar) return ljPagar((LJ.dados.pedidos || []).find((p) => p.id === d.pagar));
+    if (d.desistir) {
+      b.disabled = true;
+      const { error } = await sb.rpc('nx_loja_desistir', { p_pedido: d.desistir });
+      if (error) {
+        b.disabled = false;
+        return toast(error.message || 'Não foi possível cancelar.', true);
+      }
+      toast('Pedido cancelado.');
+      await ljCarregar().catch(() => {});
+      return ljPintar();
+    }
+    if (b.id === 'lj-sac') return ljSacola();
+    if (b.id === 'lj-menos' || b.id === 'lj-mais') {
+      const max = LJ.tam ? ljResta(LJ.mod, LJ.cor, LJ.tam) : 1;
+      LJ.qtd = Math.min(Math.max(1, LJ.qtd + (b.id === 'lj-mais' ? 1 : -1)), Math.max(1, max));
+      const y = scrollY;
+      ljPintar();
+      return scrollTo(0, y);
+    }
+    if (b.id === 'lj-add') {
+      if (!LJ.tam) {
+        document.getElementById('lj-gtam').classList.add('erro');
+        ljAviso('Selecione um tamanho para continuar.', true);
+        return document.getElementById('lj-gtam').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      const n = LJ.qtd;
+      for (let i = 0; i < n; i++) LJ.sacola.push({ mod: LJ.mod, cor: LJ.cor, tam: LJ.tam });
+      LJ.tam = null;
+      LJ.qtd = 1;
+      const falta = Math.max(0, ljLivres() - LJ.sacola.length);
+      ljPintar();
+      if (falta) {
+        ljAviso(`Presente escolhido. Falta escolher mais ${ljCam(falta)}.`);
+        const dir = document.getElementById('lj-dir');
+        if (dir) dir.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else ljSacola();
+    }
+  };
+}
+
+/* ---------- folha de baixo da loja (sacola, Pix, pedido recebido) ---------- */
+function ljFolha(html, aoFechar) {
+  document.querySelectorAll('.lj-folha-bg').forEach((x) => x.remove());
+  const bg = document.createElement('div');
+  bg.className = 'lj-folha-bg';
+  bg.innerHTML = `<div class="lj-folha" role="dialog" aria-modal="true"><button class="lj-x" data-fechar aria-label="Fechar">✕</button>${html}</div>`;
+  const fechar = () => {
+    bg.remove();
+    if (aoFechar) aoFechar();
+  };
+  bg.addEventListener('click', (e) => {
+    if (e.target === bg || e.target.closest('[data-fechar]')) fechar();
+  });
+  document.body.appendChild(bg);
+  return { el: bg.firstElementChild, fechar };
+}
+
+function ljSacola() {
+  const d = LJ.dados,
+    livres = ljLivres(),
+    n = LJ.sacola.length,
+    g = Math.min(livres, n),
+    total = (n - g) * d.preco;
+  if (!n) {
+    ljFolha(
+      '<h2>Sacola</h2><p class="lj-mute" style="padding:24px 0">Sua sacola está vazia. Escolha cor, modelo e tamanho para começar.</p>',
+    );
+    return;
+  }
+  const cepOk = () => LJ.entrega === 'retirar' || LJ.cep.replace(/\D/g, '').length === 8;
+  const f = ljFolha(`<h2>Sacola</h2>
+    ${LJ.sacola
+      .map(
+        (i, k) =>
+          `<div class="lj-item"><span class="lj-item-ft"><img src="${ljImg(i.mod, i.cor, 'frente')}" alt=""></span><div><b>${esc(ljNome(i))}</b><small>Tamanho ${i.tam}</small>${k < g ? '<span class="lj-chip ok">Presente do plano</span>' : ''}<button class="lj-rm" data-rm="${k}">Remover</button></div><b>${k < g ? 'Grátis' : brl(d.preco)}</b></div>`,
+      )
+      .join('')}
+    ${livres > n ? `<div class="lj-falta">Você ainda tem ${ljCam(livres - n)} de presente para escolher.<button data-fechar>Escolher agora</button></div>` : ''}
+    <p class="lj-rot" style="margin-top:18px">Entrega</p>
+    <label class="lj-opc"><input type="radio" name="lj-ent" value="retirar" ${LJ.entrega === 'retirar' ? 'checked' : ''}><span><b>Marcar local com o treinador</b><small>Você combina pelo WhatsApp onde receber.</small></span><b>Grátis</b></label>
+    <label class="lj-opc"><input type="radio" name="lj-ent" value="correios" ${LJ.entrega === 'correios' ? 'checked' : ''}><span><b>Receber em casa</b><small>Pelos Correios. O treinador passa o valor do frete pelo WhatsApp, e o frete é pago por quem recebe, também no presente.</small></span><b>A combinar</b></label>
+    <input class="lj-cep" id="lj-cep" inputmode="numeric" autocomplete="postal-code" placeholder="Seu CEP" maxlength="9" value="${esc(LJ.cep)}" aria-label="CEP" ${LJ.entrega === 'correios' ? '' : 'hidden'}>
+    <div class="lj-tot"><span>${g ? `${ljCam(g)} de presente${n - g ? ` e ${ljCam(n - g)} de compra` : ''}` : ljCam(n)}</span><b>${brl(total)}</b></div>
+    <button class="lj-pill" id="lj-fim" ${cepOk() ? '' : 'disabled'}>${total > 0 ? 'Ir para o pagamento por Pix' : LJ.entrega === 'correios' ? 'Confirmar e ver o frete' : 'Confirmar pedido'}</button>`);
+  f.el.addEventListener('change', (e) => {
+    if (e.target.name === 'lj-ent') {
+      LJ.entrega = e.target.value;
+      ljSacola();
+    }
+  });
+  f.el.addEventListener('input', (e) => {
+    if (e.target.id !== 'lj-cep') return;
+    const v = e.target.value.replace(/\D/g, '').slice(0, 8);
+    e.target.value = v.length > 5 ? `${v.slice(0, 5)}-${v.slice(5)}` : v;
+    LJ.cep = e.target.value;
+    f.el.querySelector('#lj-fim').disabled = !cepOk();
+  });
+  f.el.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.rm != null) {
+      LJ.sacola.splice(+b.dataset.rm, 1);
+      ljPintar();
+      return ljSacola();
+    }
+    if (b.id !== 'lj-fim') return;
+    b.disabled = true;
+    b.textContent = 'Enviando…';
+    const { data, error } = await sb.rpc('nx_loja_pedir', {
+      p_org: S.org.id,
+      p_itens: LJ.sacola.map((i) => ({ modelo: i.mod, cor: i.cor, tam: i.tam })),
+      p_entrega: LJ.entrega,
+      p_cep: LJ.entrega === 'correios' ? LJ.cep : null,
+    });
+    if (error) {
+      toast((error.message || 'Não foi possível fazer o pedido.').replace(/^.*?:\s*(?=[A-ZÁÉ])/, ''), true);
+      await ljCarregar().catch(() => {});
+      // tira da sacola o que esgotou nesse meio tempo
+      LJ.sacola = LJ.sacola.filter(
+        (i, k, a) =>
+          a.slice(0, k + 1).filter((x) => x.mod === i.mod && x.cor === i.cor && x.tam === i.tam).length <=
+          ljEstoque(i.mod, i.cor, i.tam),
+      );
+      f.fechar();
+      return ljPintar();
+    }
+    LJ.sacola = [];
+    LJ.entrega = 'retirar';
+    S.cache.lojaConf = null;
+    await ljCarregar().catch(() => {});
+    ljPintar();
+    if (+data.valor > 0) ljPagar(data);
+    else ljRecebido(data);
+  });
+}
+
+async function ljPagar(p) {
+  if (!p) return;
+  const px = LJ.dados.pix;
+  const payload = px ? pixCopiaECola({ ...px, valor: p.valor, txid: `LJ${p.numero}` }) : '';
+  const f = ljFolha(`<h2>Pague com Pix</h2><p class="lj-mute">Pedido ${ljNum(p)}. ${esc(ljItensTxt(p))}.</p>
+    <div class="lj-pix"><small>Valor</small><span class="lj-vl">${brl(p.valor)}</span>
+      ${payload ? `<div class="lj-qr" id="lj-qr"></div><small>Pix copia e cola</small><code>${esc(payload)}</code><button id="lj-copiar">Copiar código Pix</button>` : '<p class="lj-mute">A chave Pix não está disponível agora. Fale com o treinador pelo WhatsApp.</p>'}</div>
+    <ol class="lj-pass"><li class="f">Pedido reservado no estoque por 48 horas</li><li>Pague o Pix e avise pelo WhatsApp</li><li>O treinador confirma o pagamento</li><li>${p.entrega === 'retirar' ? 'Vocês combinam o local da entrega' : 'O treinador passa o frete e posta nos Correios'}</li></ol>
+    <a class="lj-pill wa" id="lj-paguei" target="_blank" rel="noopener" href="${ljWa(ljMsgPaguei(p))}">${LJ_WA_IC}Já paguei, avisar no WhatsApp</a>
+    <button class="lj-pill sec" data-fechar>Pagar depois</button>`);
+  if (payload)
+    qrSVG(payload).then(
+      (svg) => {
+        const q = f.el.querySelector('#lj-qr');
+        if (q) q.innerHTML = svg;
+      },
+      () => {},
+    );
+  const cp = f.el.querySelector('#lj-copiar');
+  if (cp)
+    cp.onclick = () =>
+      navigator.clipboard.writeText(payload).then(
+        () => (cp.textContent = 'Código copiado'),
+        () => toast('Não foi possível copiar. Selecione o código e copie.', true),
+      );
+  f.el.querySelector('#lj-paguei').addEventListener('click', async () => {
+    await sb.rpc('nx_loja_avisar', { p_pedido: p.id }).then(
+      () => {},
+      () => {},
+    );
+    await ljCarregar().catch(() => {});
+    f.fechar();
+    if (location.hash === '#/loja') ljPintar();
+    toast('Aviso registrado. O treinador vai confirmar o pagamento.');
+  });
+}
+
+function ljRecebido(p) {
+  ljFolha(`<h2>Pedido recebido</h2><p class="lj-mute">Pedido ${ljNum(p)}. ${esc(ljItensTxt(p))}.</p>
+    <ol class="lj-pass"><li class="f">Presente reservado no estoque</li><li>Liberação após o segundo pagamento do plano</li><li>${p.entrega === 'retirar' ? 'Vocês combinam o local da entrega' : 'O treinador passa o frete e posta nos Correios'}</li></ol>
+    <a class="lj-pill wa" target="_blank" rel="noopener" href="${ljWa(ljMsgCombinar(p))}" data-fechar>${LJ_WA_IC}${p.entrega === 'retirar' ? 'Marcar local com o treinador' : 'Ver o frete com o treinador'}</a>
+    <button class="lj-pill sec" data-fechar>Voltar à loja</button>`);
+}
+
+/* ---------- Administração da loja (só equipe) ---------- */
+async function viewLojaAdm(dadosProntos) {
+  if (!S.staff) return trocarRota(location.pathname + '#/loja');
+  let d = dadosProntos;
+  if (!d) {
+    $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a><p class="eyebrow">Loja</p><h1 class="h1">Administração da loja</h1><p class="small muted" style="margin-top:16px">Carregando…</p>`;
+    const r = await sb.rpc('nx_loja_adm', { p_org: S.org.id });
+    if (r.error || !r.data) {
+      $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a><h1 class="h1">Administração da loja</h1><p class="small muted" style="margin-top:16px">Não foi possível carregar. Tente de novo.</p>`;
+      return;
+    }
+    d = r.data;
+  }
+  const P = d.pedidos || [],
+    f = (...s) => P.filter((p) => s.includes(p.status)),
+    tot = (d.estoque || []).reduce((s, e) => s + e.qtd, 0);
+  S.cache.lojaConf = f('aguarda', 'avisou', 'separar').length;
+  const card = (p, ac) => {
+    const [tx, cls] = p.status === 'avisou' ? ['Disse que pagou', 'warn'] : LJ_STATUS[p.status] || ['', ''];
+    const tel = p.telefone ? telWa(p.telefone) : '';
+    return `<div class="card lj-adm-ped"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><b>${esc(p.nome || 'Aluno')}</b> <span class="tag ${cls}">${p.status === 'entregue' && p.entrega === 'correios' ? 'Postado' : tx}</span><div class="small muted">${ljNum(p)} · ${esc(ljItensTxt(p))}</div><div class="small muted">${p.entrega === 'retirar' ? 'Marcar local' : `Correios, frete a combinar · CEP ${esc(p.cep || '')}`} · ${fmtData(p.criado_em)}</div>${
+      p.presentes && !['entregue', 'cancelado'].includes(p.status)
+        ? `<div class="small ${p.pagas >= 2 ? 'muted' : ''}" ${p.pagas >= 2 ? '' : 'style="color:var(--warn)"'}>${ljCam(p.presentes)} de presente (${COMPROMISSO_NOME[p.compromisso] || 'plano'}): ${p.pagas >= 2 ? 'já pagou o segundo mês, pode entregar' : `${p.pagas} mensalidade${p.pagas === 1 ? '' : 's'} paga${p.pagas === 1 ? '' : 's'}, entrega só depois da segunda`}</div>`
+        : ''
+    }</div><b style="white-space:nowrap">${+p.valor ? brl(p.valor) : 'Presente'}</b></div>${ac || tel ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">${ac || ''}${tel ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/${tel}">WhatsApp</a>` : ''}</div>` : ''}</div>`;
+  };
+  const lista = (a, ac, vz) =>
+    a.length ? a.map((p) => card(p, ac(p))).join('') : `<p class="small muted lj-adm-vz">${vz}</p>`;
+  const bt = (p, acao, t, cls = '') => `<button class="btn sm ${cls}" data-lj="${p.id}|${acao}">${t}</button>`;
+  $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a><p class="eyebrow">Loja</p><h1 class="h1">Administração da loja</h1>
+    <div class="fin-tot" style="margin-top:14px"><div class="${f('aguarda', 'avisou').length ? 'err' : ''}"><span>A confirmar</span><b>${f('aguarda', 'avisou').length}</b></div><div><span>A separar</span><b>${f('separar', 'separado').length}</b></div><div class="ok"><span>Em estoque</span><b>${tot}</b></div></div>
+    <a class="btn ghost block" href="#/loja" style="margin-top:12px">Ver a loja como os alunos veem</a>
+    <p class="sec-lbl">Pagamentos a confirmar</p><div class="stack">${lista(
+      [...f('avisou'), ...f('aguarda')],
+      (p) =>
+        bt(p, 'confirmar', 'Confirmar pagamento') +
+        (p.status === 'avisou'
+          ? bt(p, 'nao_recebi', 'Não recebi', 'ghost')
+          : bt(p, 'cancelar', 'Cancelar pedido', 'ghost')),
+      'Nenhum pagamento esperando confirmação.',
+    )}</div>
+    <p class="sec-lbl">Separar e entregar</p><div class="stack">${lista(
+      f('separar', 'separado'),
+      (p) =>
+        (p.status === 'separar'
+          ? bt(p, 'separado', 'Marcar como separado')
+          : bt(p, 'entregue', p.entrega === 'correios' ? 'Marcar como postado' : 'Marcar como entregue')) +
+        bt(p, 'cancelar', 'Cancelar', 'ghost'),
+      'Nada para separar.',
+    )}</div>
+    <p class="sec-lbl">Presentes do plano</p><div class="stack">${
+      (d.presentes || []).length
+        ? d.presentes
+            .map(
+              (a) =>
+                `<div class="list-item"><div class="grow"><b>${esc(a.nome)}</b><div class="small muted">Plano ${COMPROMISSO_NOME[a.direito.compromisso] || ''}: ${ljCam(a.direito.total)} de presente</div></div><span class="tag ${a.direito.usados >= a.direito.total ? 'ok' : 'warn'}">${a.direito.usados >= a.direito.total ? 'Já escolheu' : `Falta ${a.direito.total - a.direito.usados}`}</span></div>`,
+            )
+            .join('')
+        : '<p class="small muted lj-adm-vz">Nenhum aluno semestral ou anual.</p>'
+    }</div>
+    <p class="sec-lbl">Estoque</p>
+    <div class="card"><table class="lj-est"><thead><tr><th>Modelo e cor</th>${LJ_TAMS.map((t) => `<th>${t}</th>`).join('')}</tr></thead><tbody>${LJ_MODS.flatMap(
+      ([m, mn]) =>
+        LJ_CORES.map(
+          ([c, cn]) =>
+            `<tr><td>${mn} ${cn.toLowerCase()}</td>${LJ_TAMS.map((t) => {
+              const q = ((d.estoque || []).find((e) => e.modelo === m && e.cor === c && e.tam === t) || {}).qtd || 0;
+              return `<td><span class="lj-stp"><button data-est="${m}|${c}|${t}|-1" aria-label="Tirar uma">−</button><b class="${q <= 2 ? 'pouco' : ''}">${q}</b><button data-est="${m}|${c}|${t}|1" aria-label="Somar uma">+</button></span></td>`;
+            }).join('')}</tr>`,
+        ),
+    ).join('')}</tbody></table>
+    <p class="tiny dim" style="margin-top:10px">Use os botões quando sair ou chegar camiseta fora da loja. Os pedidos da loja descontam sozinhos, e pedido sem pagamento em 48 horas é cancelado e volta ao estoque.</p></div>
+    <p class="sec-lbl">Concluídos</p><div class="stack">${lista(f('entregue'), () => '', 'Nenhum pedido concluído.')}</div>`;
+  $app.querySelectorAll('[data-lj]').forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const [id, acao] = b.dataset.lj.split('|');
+        // cancelar pede um segundo toque, porque devolve o estoque e avisa o aluno
+        if (acao === 'cancelar' && !b.dataset.ok) {
+          b.dataset.ok = 1;
+          b.textContent = 'Toque de novo para cancelar';
+          return;
+        }
+        b.disabled = true;
+        const r = await sb.rpc('nx_loja_status', { p_pedido: id, p_acao: acao });
+        if (r.error) {
+          b.disabled = false;
+          return toast(r.error.message || 'Não foi possível salvar.', true);
+        }
+        toast(
+          {
+            confirmar: 'Pagamento confirmado.',
+            nao_recebi: 'O aluno foi avisado.',
+            separado: 'Marcado como separado. O aluno foi avisado.',
+            entregue: 'Pedido concluído.',
+            cancelar: 'Pedido cancelado e estoque devolvido.',
+          }[acao],
+        );
+        viewLojaAdm(r.data);
+      }),
+  );
+  $app.querySelectorAll('[data-est]').forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const [m, c, t, dv] = b.dataset.est.split('|');
+        b.disabled = true;
+        const r = await sb.rpc('nx_loja_estoque_ajustar', {
+          p_org: S.org.id,
+          p_modelo: m,
+          p_cor: c,
+          p_tam: t,
+          p_delta: +dv,
+        });
+        if (r.error) {
+          b.disabled = false;
+          return toast('Não foi possível ajustar.', true);
+        }
+        const y = scrollY;
+        await viewLojaAdm(r.data);
+        scrollTo(0, y);
+      }),
+  );
+}

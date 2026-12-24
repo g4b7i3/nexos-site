@@ -41206,3 +41206,855 @@ html[data-tema='escuro'] .yg-folha {
   font-size: 0.68rem;
   vertical-align: 1px;
 }
+
+/* ---------- Loja oficial (camisetas): página clara dentro do app, no estilo de loja virtual ---------- */
+.lj-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 140px;
+  margin-top: 18px;
+  border-radius: 24px;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(120deg, #16306e, #0f1d47);
+  box-shadow: 0 14px 32px -12px rgba(11, 24, 52, 0.6);
+}
+.lj-banner-tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 16px 0 16px 18px;
+  max-width: 62%;
+}
+.lj-banner-tx small {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #7fdcfa;
+}
+.lj-banner-tx b {
+  font-size: 1.25rem;
+  line-height: 1.15;
+  margin: 2px 0 4px;
+}
+.lj-banner-tx span {
+  font-size: 0.8rem;
+  color: #c5cfea;
+  line-height: 1.35;
+}
+.lj-banner-tx em {
+  font-style: normal;
+  font-weight: 800;
+  font-size: 0.8rem;
+  background: #2fc4f2;
+  color: #0d1a3f;
+  border-radius: 999px;
+  padding: 6px 14px;
+  margin-top: 10px;
+}
+.lj-banner img {
+  position: absolute;
+  right: -8px;
+  bottom: -26px;
+  height: 165px;
+  width: auto;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.4));
+}
+.lj {
+  --lj-ink: #0d1a3f;
+  --lj-mute: #646d86;
+  --lj-linha: #e3e6ee;
+  --lj-tile: #f2f3f6;
+  margin: calc(-18px - var(--safe-t)) -18px 0;
+  padding: calc(14px + var(--safe-t)) 18px 30px;
+  background: #fff;
+  color: var(--lj-ink);
+  min-height: 100vh;
+  font-size: 1rem;
+}
+.lj h1 {
+  font-size: 1.3rem;
+  line-height: 1.15;
+  margin: 0;
+  color: var(--lj-ink);
+}
+.lj h2 {
+  font-size: 1.1rem;
+  margin: 0 0 10px;
+  color: var(--lj-ink);
+}
+.lj-mute {
+  color: var(--lj-mute);
+  font-size: 0.86rem;
+  margin: 0;
+}
+.lj-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.lj-volta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--lj-mute);
+}
+.lj-volta svg {
+  width: 18px;
+  height: 18px;
+}
+.lj-sac {
+  border: 0;
+  background: var(--lj-ink);
+  color: #fff;
+  border-radius: 999px;
+  height: 44px;
+  padding: 0 8px 0 16px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lj-sac b {
+  background: #2fc4f2;
+  color: var(--lj-ink);
+  border-radius: 999px;
+  min-width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+}
+.lj-cat {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--lj-mute);
+}
+.lj-preco {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 0 2px;
+}
+.lj-preco strong {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.lj-preco s {
+  color: var(--lj-mute);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.lj-preco em,
+.lj-chip {
+  font-style: normal;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: rgba(47, 196, 242, 0.16);
+  color: #0a6885;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.lj-chip.ok {
+  background: rgba(17, 145, 95, 0.14);
+  color: #11915f;
+}
+.lj-chip.warn {
+  background: rgba(199, 119, 0, 0.15);
+  color: #a86400;
+}
+.lj-dir {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: rgba(47, 196, 242, 0.12);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-top: 12px;
+}
+.lj-dir p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--lj-mute);
+  line-height: 1.35;
+}
+.lj-dir b {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--lj-ink);
+}
+.lj-slots {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.lj-slots span {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  border: 1.5px dashed #0a6885;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  color: #0a6885;
+  background: #fff;
+}
+.lj-slots span.ok {
+  border-style: solid;
+  border-color: #11915f;
+  color: #11915f;
+}
+.lj-slots img {
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+}
+.lj-palco {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  margin: 14px -18px 0;
+}
+.lj-palco::-webkit-scrollbar {
+  display: none;
+}
+.lj-palco figure {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  margin: 0;
+  background: var(--lj-tile);
+  aspect-ratio: 1 / 0.96;
+  position: relative;
+  overflow: hidden;
+}
+.lj-palco img {
+  position: absolute;
+  inset: 8% 9%;
+  width: 82%;
+  height: 84%;
+  object-fit: contain;
+  filter: drop-shadow(0 22px 20px rgba(13, 26, 63, 0.2)) drop-shadow(0 3px 5px rgba(13, 26, 63, 0.12));
+}
+.lj-palco figcaption {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: #fff;
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+.lj-sob {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.lj-sob p {
+  margin: 0;
+  font-size: 0.88rem;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lj-sob p small {
+  display: block;
+  color: var(--lj-mute);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.lj-cores {
+  display: flex;
+  gap: 8px;
+}
+.lj-cores button {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  border: 0;
+  background: var(--lj-tile);
+  padding: 5px;
+}
+.lj-cores img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.lj-cores button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--lj-ink);
+}
+.lj-seg {
+  display: flex;
+  margin-left: auto;
+  flex: none;
+  border: 1px solid var(--lj-linha);
+  border-radius: 999px;
+  padding: 3px;
+}
+.lj-seg button {
+  border: 0;
+  background: none;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--lj-mute);
+  min-height: 32px;
+}
+.lj-seg button[aria-pressed='true'] {
+  background: var(--lj-ink);
+  color: #fff;
+}
+.lj-rot {
+  margin: 20px 0 10px;
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+.lj-mods {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.lj-mods button,
+.lj-tams button {
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--lj-linha);
+  background: #fff;
+  color: var(--lj-ink);
+  border-radius: 8px;
+}
+.lj-mods button {
+  padding: 11px 14px;
+  text-align: left;
+  min-height: 60px;
+}
+.lj-mods b {
+  display: block;
+  font-size: 0.94rem;
+}
+.lj-mods small {
+  color: var(--lj-mute);
+  font-size: 0.8rem;
+}
+.lj-mods button[aria-pressed='true'],
+.lj-tams button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--lj-ink);
+}
+.lj-tams {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.lj-tams button {
+  height: 60px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 1px;
+}
+.lj-tams b {
+  font-size: 1rem;
+}
+.lj-tams small {
+  font-size: 0.72rem;
+  color: var(--lj-mute);
+  font-weight: 700;
+}
+.lj-tams small.pouco,
+.lj-stp b.pouco {
+  color: #c77700;
+}
+.lj-tams button:disabled {
+  color: var(--lj-mute);
+  background: var(--lj-tile);
+}
+.lj-tams button:disabled b {
+  text-decoration: line-through;
+}
+#lj-gtam.erro .lj-rot {
+  color: #d13c3c;
+}
+#lj-gtam.erro .lj-tams {
+  outline: 1.5px solid #d13c3c;
+  outline-offset: 6px;
+  border-radius: 8px;
+}
+.lj-compra {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+.lj-qtd {
+  display: flex;
+  align-items: center;
+  box-shadow: inset 0 0 0 1px var(--lj-linha);
+  border-radius: 999px;
+  flex: none;
+}
+.lj-qtd button {
+  width: 44px;
+  height: 56px;
+  border: 0;
+  background: none;
+  color: var(--lj-ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.lj-qtd output {
+  width: 22px;
+  text-align: center;
+  font-weight: 800;
+}
+.lj-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  border: 0;
+  border-radius: 999px;
+  background: #0d1a3f;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.98rem;
+  text-decoration: none;
+  padding: 0 20px;
+  text-align: center;
+}
+.lj-pill.sec {
+  background: none;
+  color: #0d1a3f;
+  box-shadow: inset 0 0 0 1.5px #e3e6ee;
+}
+.lj-pill.wa {
+  background: #1faa59;
+}
+.lj-pill:disabled {
+  opacity: 0.4;
+}
+.lj-pill + .lj-pill {
+  margin-top: 8px;
+}
+.lj-aviso {
+  font-size: 0.86rem;
+  color: var(--lj-mute);
+  margin: 10px 0 0;
+  min-height: 20px;
+}
+.lj-aviso.erro {
+  color: #d13c3c;
+  font-weight: 700;
+}
+.lj-vant {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--lj-linha);
+}
+.lj-vant li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--lj-linha);
+}
+.lj-vant b {
+  display: block;
+  font-size: 0.88rem;
+}
+.lj-vant span,
+.lj-desc {
+  color: var(--lj-mute);
+  font-size: 0.8rem;
+}
+.lj-desc {
+  margin: 16px 0 0;
+  line-height: 1.5;
+}
+.lj-peds {
+  margin-top: 26px;
+}
+.lj-ped {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  border: 1px solid var(--lj-linha);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+}
+.lj-ped small {
+  display: block;
+  color: var(--lj-mute);
+  font-size: 0.8rem;
+  margin-top: 2px;
+}
+.lj-ped-v {
+  white-space: nowrap;
+}
+.lj-ped-ac {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+.lj-ped-ac .lj-pill {
+  min-height: 48px;
+  font-size: 0.9rem;
+}
+.lj-rodape {
+  margin: 30px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--lj-linha);
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--lj-mute);
+}
+.lj-rodape b {
+  display: block;
+  color: var(--lj-ink);
+  font-size: 0.88rem;
+}
+/* cartão de abertura e folhas da loja (ficam no body, por cima do app) */
+.lj-pop,
+.lj-folha-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  background: rgba(5, 11, 31, 0.72);
+  display: grid;
+  place-items: end center;
+  padding: 12px;
+}
+.lj-popc,
+.lj-folha {
+  position: relative;
+  width: min(460px, 100%);
+  max-height: calc(100vh - 24px - var(--safe-t));
+  overflow-y: auto;
+  background: #fff;
+  color: #0d1a3f;
+  border-radius: 22px;
+  margin-bottom: var(--safe-b);
+}
+.lj-folha {
+  padding: 20px 18px 18px;
+}
+.lj-folha h2 {
+  font-size: 1.2rem;
+  margin: 0 44px 8px 0;
+  color: #0d1a3f;
+}
+.lj-folha .lj-mute,
+.lj-popc p {
+  color: #646d86;
+  font-size: 0.88rem;
+}
+.lj-x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  background: #f2f3f6;
+  color: #0d1a3f;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.lj-pop-ft {
+  background: radial-gradient(circle at 50% 30%, #fff, #e6e9f0);
+  height: 220px;
+  position: relative;
+}
+.lj-pop-ft img {
+  position: absolute;
+  height: 86%;
+  width: auto;
+  top: 8%;
+  filter: drop-shadow(0 14px 12px rgba(13, 26, 63, 0.25));
+}
+.lj-pop-ft img:first-child {
+  left: 8%;
+}
+.lj-pop-ft img:last-child {
+  right: 8%;
+}
+.lj-pop-tx {
+  padding: 16px 18px 14px;
+}
+.lj-pop-tx h3 {
+  font-size: 1.3rem;
+  line-height: 1.15;
+  margin: 0 0 6px;
+  color: #0d1a3f;
+}
+.lj-pop-tx p {
+  margin: 0 0 14px;
+}
+.lj-nao {
+  display: block;
+  width: 100%;
+  background: none;
+  border: 0;
+  color: #646d86;
+  font-weight: 700;
+  font-size: 0.9rem;
+  min-height: 44px;
+  margin-top: 4px;
+}
+.lj-item {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid #e3e6ee;
+}
+.lj-item-ft {
+  background: #f2f3f6;
+  border-radius: 8px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+}
+.lj-item-ft img {
+  width: 84%;
+  height: 84%;
+  object-fit: contain;
+}
+.lj-item small {
+  display: block;
+  color: #646d86;
+  font-size: 0.8rem;
+}
+.lj-rm {
+  display: block;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #646d86;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: underline;
+  min-height: 36px;
+}
+.lj-falta {
+  background: rgba(47, 196, 242, 0.12);
+  border-radius: 10px;
+  padding: 12px;
+  margin-top: 14px;
+  font-size: 0.88rem;
+}
+.lj-falta button {
+  display: block;
+  margin-top: 6px;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-weight: 800;
+  text-decoration: underline;
+  color: #0d1a3f;
+  min-height: 32px;
+}
+.lj-folha .lj-rot {
+  color: #0d1a3f;
+}
+.lj-opc {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  box-shadow: inset 0 0 0 1px #e3e6ee;
+  border-radius: 10px;
+  padding: 13px;
+  margin-bottom: 8px;
+  font-size: 0.92rem;
+}
+.lj-opc input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: #0d1a3f;
+  flex: none;
+}
+.lj-opc span {
+  flex: 1;
+  min-width: 0;
+}
+.lj-opc span b {
+  display: block;
+}
+.lj-opc small {
+  color: #646d86;
+  font-size: 0.8rem;
+}
+.lj-opc > b {
+  white-space: nowrap;
+  font-size: 0.86rem;
+}
+.lj-opc:has(input:checked) {
+  box-shadow: inset 0 0 0 2px #0d1a3f;
+}
+.lj-cep {
+  width: 100%;
+  height: 50px;
+  border: 1px solid #e3e6ee;
+  border-radius: 10px;
+  padding: 0 14px;
+  font-size: 16px;
+  background: #fff;
+  color: #0d1a3f;
+  margin-bottom: 8px;
+}
+.lj-tot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin: 14px 0 12px;
+  font-size: 0.88rem;
+  color: #646d86;
+}
+.lj-tot b {
+  font-size: 1.2rem;
+  color: #0d1a3f;
+}
+.lj-pix {
+  background: #f2f3f6;
+  border-radius: 12px;
+  padding: 14px;
+  margin: 14px 0;
+}
+.lj-pix small {
+  color: #646d86;
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: block;
+}
+.lj-vl {
+  font-size: 1.7rem;
+  font-weight: 800;
+  display: block;
+  margin: 2px 0 10px;
+}
+.lj-qr {
+  width: 170px;
+  margin: 0 auto 10px;
+  background: #fff;
+  border-radius: 10px;
+  padding: 6px;
+}
+.lj-qr:empty {
+  display: none;
+}
+.lj-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lj-pix code {
+  display: block;
+  background: #fff;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  margin: 6px 0 10px;
+  max-height: 74px;
+  overflow: hidden;
+}
+.lj-pix button {
+  width: 100%;
+  height: 46px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #0d1a3f;
+  box-shadow: inset 0 0 0 1.5px #e3e6ee;
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+.lj-pass {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 16px;
+  font-size: 0.88rem;
+  color: #646d86;
+}
+.lj-pass li {
+  padding: 3px 0 3px 22px;
+  position: relative;
+}
+.lj-pass li::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 11px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #cfd4e0;
+}
+.lj-pass li.f {
+  color: #0d1a3f;
+}
+.lj-pass li.f::before {
+  background: #11915f;
+}
+/* Administração da loja: no visual do app */
+.lj-adm-vz {
+  border: 1px dashed var(--line, rgba(255, 255, 255, 0.15));
+  border-radius: 14px;
+  padding: 14px;
+  margin: 0;
+}
+.lj-est {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.lj-est th,
+.lj-est td {
+  padding: 9px 2px;
+  text-align: center;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.1));
+}
+.lj-est th:first-child,
+.lj-est td:first-child {
+  text-align: left;
+  width: 30%;
+}
+.lj-est th {
+  font-size: 0.76rem;
+  color: var(--mute);
+}
+.lj-stp {
+  display: inline-flex;
+  align-items: center;
+}
+.lj-stp button {
+  width: 28px;
+  height: 36px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--s2);
+  color: inherit;
+  font-weight: 800;
+  padding: 0;
+}
+.lj-stp b {
+  min-width: 20px;
+}

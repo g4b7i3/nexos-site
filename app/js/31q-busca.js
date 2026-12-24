@@ -114,6 +114,12 @@ function buscaTelasAluno() {
     ['#/medalhas', 'Medalhas', 'Conquistas dos seus treinos', 'conquista trofeu'],
     ['#/tv', 'TV Nexos', 'Filmes e documentários de corrida', 'filme documentario video assistir'],
     [
+      '#/loja',
+      'Loja oficial',
+      'Camisetas da Nexos, presente do plano e pedidos',
+      'loja camiseta camisa comprar presente pix baby look uniforme',
+    ],
+    [
       '#/espaco',
       'Viagem pelo espaço',
       'Sistema Solar e Via Láctea em 3D',
@@ -233,6 +239,13 @@ function buscaTelasEquipe() {
     ['#/dicas', 'Dicas da Nexos', 'Textos curtos com base científica para os alunos', 'dica texto'],
     ['#/formularios', 'Formulários', 'Ficha de entrada para mandar no WhatsApp', 'formulario ficha entrada link'],
     ['#/tv', 'TV Nexos', 'Filmes e documentários de corrida', 'filme documentario'],
+    ['#/loja', 'Loja oficial', 'A loja de camisetas como os alunos veem', 'loja camiseta camisa comprar'],
+    [
+      '#/loja-adm',
+      'Administração da loja',
+      'Pagamentos a confirmar, pedidos e estoque',
+      'loja camiseta camisa estoque pedido pagamento pix presente',
+    ],
     ['#/espaco', 'Viagem pelo espaço', 'Sistema Solar e Via Láctea em 3D', 'espaco planetas galaxia cosmos'],
     [
       '#/yoga',
