@@ -258,15 +258,17 @@ function retroCalc(d, hoje) {
       }
     } catch {}
   });
-  const limpa = (l) => {
+  // tiro forte vale: só cai o que passa de 2:00 por km (ninguém corre isso) e o erro grosseiro de GPS (mais de 35%
+  // mais rápido que os próprios tiros da pessoa). No corre-e-caminha o GPS erra mais nos blocos curtos: lá o corte é 20%
+  const limpa = (l, corte = 0.65) => {
     const md = rnMediana(l.map((v) => v.pace));
-    return l.filter((v) => v.pace >= 0.8 * md && v.pace >= 120);
+    return l.filter((v) => v.pace >= corte * md && v.pace >= 120);
   };
   const mediaG = (l) =>
     l.length >= 3 ? l.reduce((s, v) => s + v.seg, 0) / (l.reduce((s, v) => s + v.d, 0) / 1000) : null;
   const gf = limpa(grupos.forte),
     gm = limpa(grupos.mod),
-    gc = limpa(grupos.cc),
+    gc = limpa(grupos.cc, 0.8),
     ga = limpa(grupos.acel);
   const rapidos = [...gf, ...gc, ...ga].sort((a, b) => a.pace - b.pace);
   /* coerência: quem faz tiros e corre-e-caminha ganha uma linha só de trechos fortes; "moderado" mais rápido que
