@@ -900,6 +900,7 @@ function alunoMais() {
     ${buscaCampoHTML()}
     ${lojaBannerHTML()}
     ${ygBannerHTML()}
+    <div class="stack" style="margin-top:14px">${retroLinhaHTML()}</div>
     <p class="sec-lbl" style="margin-top:20px">Treino e desempenho</p><div class="stack" id="mais-treino">
       ${it('#/nexos', MURAL_IC, 'Mural da Nexos', 'Recados da equipe, WhatsApp e Instagram')}
       ${it('#/agenda', AG_IC, 'Agenda', 'Videochamadas, avaliações, treinos presenciais e eventos')}

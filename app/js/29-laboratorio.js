@@ -1882,6 +1882,7 @@ function staffMais() {
     ${lojaBannerHTML()}
     ${lojaAdmLinhaHTML()}
     ${ygBannerHTML()}
+    <div class="stack" style="margin-top:14px">${retroLinhaHTML()}</div>
     <p class="sec-lbl">Acompanhar os alunos</p><div class="stack">
       ${souDonoApp() ? it('#/perfis', I.user, 'Perfis dos alunos', 'Só você vê: a página Hoje de cada aluno, foto e capa ampliadas e edição do perfil') : ''}
       ${it('#/contato', CONTATO_IC, `Feedback dos treinos${S.cache.contatoAtrasados ? ` <span class="tag warn">${S.cache.contatoAtrasados}</span>` : ''}`, 'Há quantos dias você não dá Visto ou comentário nos treinos de cada aluno')}

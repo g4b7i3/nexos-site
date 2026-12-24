@@ -114,6 +114,12 @@ function buscaTelasAluno() {
     ['#/medalhas', 'Medalhas', 'Conquistas dos seus treinos', 'conquista trofeu'],
     ['#/tv', 'TV Nexos', 'Filmes e documentários de corrida', 'filme documentario video assistir'],
     [
+      '#/retro',
+      'Retrospectiva na Nexos',
+      'Seus treinos desde que chegou, em cartões para baixar',
+      'retrospectiva resumo ano natal cartoes story titulo atleta parecido',
+    ],
+    [
       '#/loja',
       'Loja oficial',
       'Camisetas da Nexos, presente do plano e pedidos',
@@ -240,6 +246,12 @@ function buscaTelasEquipe() {
     ['#/formularios', 'Formulários', 'Ficha de entrada para mandar no WhatsApp', 'formulario ficha entrada link'],
     ['#/tv', 'TV Nexos', 'Filmes e documentários de corrida', 'filme documentario'],
     ['#/loja', 'Loja oficial', 'A loja de camisetas como os alunos veem', 'loja camiseta camisa comprar'],
+    [
+      '#/retro',
+      'Retrospectivas dos alunos',
+      'Os cartões da retrospectiva de cada aluno, como ele vê',
+      'retrospectiva resumo ano natal cartoes titulo atleta',
+    ],
     [
       '#/loja-adm',
       'Administração da loja',
