@@ -1510,7 +1510,7 @@ async function viewRetroLista() {
 }
 /** linha no Mais (aluno e equipe) */
 function retroLinhaHTML() {
-  return `<a class="list-item rn-linha" href="#/retro" style="color:inherit"><span class="rn-simb" aria-hidden="true"></span><div class="grow"><b>${S.staff ? 'Retrospectivas dos alunos' : 'Retrospectiva na Nexos'}</b><div class="small muted">${S.staff ? 'Os cartões de cada aluno, como ele vê' : 'Seus treinos desde que chegou, em cartões para baixar'}</div></div>${I.chev}</a>`;
+  return `<a class="list-item rn-linha" href="#/retro" style="color:inherit"><span class="rn-simb" aria-hidden="true"></span><div class="grow"><b>${S.staff ? 'Retrospectivas dos alunos' : 'Retrospectiva na Nexos'}</b><div class="small muted">${S.staff ? 'Os cartões de cada aluno, como ele vê' : 'As suas estatísticas desde que você chegou, em cartões para baixar'}</div></div>${I.chev}</a>`;
 }
 /** aviso na tela Hoje do aluno, uma vez, com X: de 24 de dezembro a 10 de janeiro */
 function retroPopupTalvez() {
@@ -1525,7 +1525,7 @@ function retroPopupTalvez() {
       <button class="lj-x" data-f aria-label="Fechar">✕</button>
       <div class="rn-pop-ft"><img src="icons/simbolo.svg" alt=""></div>
       <div class="lj-pop-tx"><h3>A sua retrospectiva na Nexos está pronta</h3>
-      <p>Os seus treinos desde que você chegou, em cartões para ver e baixar.</p>
+      <p>As suas estatísticas desde que você chegou, em cartões para ver e baixar.</p>
       <a class="lj-pill" href="#/retro" data-f>Ver a retrospectiva</a><button class="lj-nao" data-f>Agora não</button></div></div>`;
     el.addEventListener('click', (e) => {
       if (e.target === el || e.target.closest('[data-f]')) {

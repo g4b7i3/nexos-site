@@ -811,7 +811,7 @@ async function viewRetrospectiva(k) {
       <p class="small muted" style="margin-top:6px">Toque para ver em tela cheia e gerar o card para o story.</p>
       ${
         meses.length
-          ? `<div class="stack" style="margin-top:16px"><a class="card retro-it ano" href="#/retro"><b>Na Nexos</b><span>Desde que você chegou, em cartões para baixar</span>${I.chev}</a>${anos.map((a) => `<a class="card retro-it ano" href="#/retrospectiva/${a}"><b>${a}</b><span>Retrospectiva do ano</span>${I.chev}</a>`).join('')}${meses
+          ? `<div class="stack" style="margin-top:16px"><a class="card retro-it ano" href="#/retro"><b>Na Nexos</b><span>As suas estatísticas desde que você chegou</span>${I.chev}</a>${anos.map((a) => `<a class="card retro-it ano" href="#/retrospectiva/${a}"><b>${a}</b><span>Retrospectiva do ano</span>${I.chev}</a>`).join('')}${meses
               .map((m) => {
                 const st = statsPeriodo(h, periodoRetro(m).ini, periodoRetro(m).fim);
                 return `<a class="card retro-it" href="#/retrospectiva/${m}"><b>${MESES_N[+m.slice(5) - 1]} ${m.slice(0, 4)}</b><span>${st.dias} dia${st.dias === 1 ? '' : 's'} de treino${st.km ? ` · ${f1(st.km)} km` : ''}${m === hojeISO().slice(0, 7) ? ' · até agora' : ''}</span>${I.chev}</a>`;

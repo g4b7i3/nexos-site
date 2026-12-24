@@ -116,7 +116,7 @@ function buscaTelasAluno() {
     [
       '#/retro',
       'Retrospectiva na Nexos',
-      'Seus treinos desde que chegou, em cartões para baixar',
+      'As suas estatísticas desde que você chegou, em cartões para baixar',
       'retrospectiva resumo ano natal cartoes story titulo atleta parecido',
     ],
     [
