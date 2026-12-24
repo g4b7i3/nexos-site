@@ -51,7 +51,7 @@ const rnN = (n, dec = 0) => {
   return (n < 0 ? '-' : '') + i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (f ? ',' + f : '');
 };
 const rnNota = (v) => rnN(Math.round(v * 10) / 10, Math.round(v * 10) % 10 ? 1 : 0);
-const rnKm = (m) => rnN(m / 1000, m / 1000 >= 100 ? 0 : 1);
+const rnKmTxt = (v) => (v >= 100 ? rnN(v, 0) : rnNota(v));
 const rnData = (d) => `${d.getDate()} de ${RN_MES[d.getMonth()]}`;
 const rnDur = (seg) => {
   const m = Math.round(seg / 60),
@@ -222,7 +222,7 @@ function retroCalc(d, hoje) {
       .map((c) => ({ seg: +c.est.m[k], dia: c.dia }))
       .sort((a, b) => a.seg - b.seg);
   const m5 = marcas('5000')[0] || null,
-    m1 = marcas('1000').find((x) => (m5 ? x.seg >= 0.75 * (m5.seg / 5) : pmed ? x.seg >= 0.5 * pmed : true)) || null;
+    m1 = marcas('1000').find((x) => (m5 ? x.seg >= 0.75 * (m5.seg / 5) : pmed ? x.seg >= 0.7 * pmed : true)) || null;
   R.marcas = [
     ['1 km', m1],
     ['5 km', m5],
@@ -269,11 +269,26 @@ function retroCalc(d, hoje) {
     gc = limpa(grupos.cc),
     ga = limpa(grupos.acel);
   const rapidos = [...gf, ...gc, ...ga].sort((a, b) => a.pace - b.pace);
+  /* coerência: quem faz tiros e corre-e-caminha ganha uma linha só de trechos fortes; "moderado" mais rápido que
+     "forte" vira uma média só; média que não é mais rápida que a de todas as corridas não aparece; e o trecho
+     mais rápido só aparece se for mais rápido que o melhor quilômetro (senão os dois cartões se contradizem) */
+  let fortes = gf.length ? [...gf, ...gc] : gf,
+    forte = mediaG(fortes),
+    mod = mediaG(gm),
+    cc = gf.length ? null : mediaG(gc);
+  if (forte && mod && mod <= forte * 1.02) {
+    fortes = [...fortes, ...gm];
+    forte = mediaG(fortes);
+    mod = null;
+  }
+  const maisRapido = (v) => (v && R.paceGeral && v < R.paceGeral * 0.97 ? v : null);
+  const ex = rapidos.length >= 3 ? rapidos[0] : null,
+    teto = m1 ? m1.seg : R.paceGeral;
   R.ritmos = {
-    forte: mediaG(gf),
-    mod: mediaG(gm),
-    cc: mediaG(gc),
-    extremo: rapidos.length >= 3 ? rapidos[0] : null,
+    forte: maisRapido(forte),
+    mod: maisRapido(mod),
+    cc: maisRapido(cc),
+    extremo: ex && teto && ex.pace < teto ? ex : null,
   };
   if (passosCc.length >= 2) {
     const p0 = passosCc[0],
@@ -557,7 +572,7 @@ function retroCartoes(R) {
     const bs = R.sem.length >= 3 && R.sem.length <= 16;
     add('ouro', null, [
       ['rot', 'Distância'],
-      ['num', `${rnN(R.km, R.km >= 100 ? 0 : 1)} km`, 'm'],
+      ['num', `${rnKmTxt(R.km)} km`, 'm'],
       ['h2', `em ${rnPl(R.nCorr, 'corrida', 'corridas')}`],
       bs && ['cap', 'Quilômetros em cada semana'],
       bs && ['bars', R.sem.map((w) => w.km), true],
@@ -565,7 +580,7 @@ function retroCartoes(R) {
         'tx',
         [
           R.maiorSem &&
-            `A sua maior semana teve **${rnN(R.maiorSem.km, 1)} km** em ${rnPl(R.maiorSem.n, 'corrida', 'corridas')}.`,
+            `A sua maior semana teve **${rnNota(R.maiorSem.km)} km** em ${rnPl(R.maiorSem.n, 'corrida', 'corridas')}.`,
           R.antesDepois &&
             `Nos primeiros sete dias você correu **${rnN(R.antesDepois.antes, 0)} km**; nos últimos sete, **${rnN(R.antesDepois.depois, 0)} km**.`,
         ]
@@ -580,7 +595,7 @@ function retroCartoes(R) {
       R.elev >= 100
         ? [
             'duo',
-            [`${rnN(R.longa.km, R.longa.km >= 10 ? 0 : 1)} km`, `a corrida mais longa, em ${rnData(R.longa.dia)}`],
+            [`${rnNota(R.longa.km)} km`, `a corrida mais longa, em ${rnData(R.longa.dia)}`],
             [`${rnN(R.elev)} m`, 'de subida acumulada'],
           ]
         : ['linhas', [['A corrida mais longa', `${rnNota(R.longa.km)} km`, rnData(R.longa.dia)]]],
@@ -614,12 +629,12 @@ function retroCartoes(R) {
     R.paceGeral && [
       'Média de todas as corridas',
       rnPace(R.paceGeral),
-      rt.cc ? 'corrida e caminhada somadas' : `os ${rnN(R.km, R.km >= 100 ? 0 : 1)} km somados`,
+      rt.cc ? 'corrida e caminhada somadas' : `os ${rnKmTxt(R.km)} km somados`,
     ],
     ex && [
       'O seu trecho mais rápido',
       rnPace(ex.pace),
-      `${ex.d >= 950 ? `${rnN(ex.d / 1000, 1)} km` : `${rnN(Math.round(ex.d / 10) * 10)} m`} em ${rnSegTxt(ex.seg)}, em ${rnData(ex.dia)}`,
+      `${ex.d >= 950 ? `${rnNota(ex.d / 1000)} km` : `${rnN(Math.round(ex.d / 10) * 10)} m`} em ${rnSegTxt(ex.seg)}, em ${rnData(ex.dia)}`,
     ],
   ].filter(Boolean);
   if (linR.length >= 3)

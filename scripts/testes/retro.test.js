@@ -194,6 +194,42 @@ ok(
   );
 }
 
+// 6b) coerência dos ritmos: "moderado" mais rápido que "forte" vira uma linha só, e o trecho mais rápido
+// não aparece quando o melhor quilômetro é mais rápido que ele
+{
+  const V = (l) => l.map(([d, seg]) => ({ d, seg }));
+  const tiros = V([
+    [1000, 400],
+    [1000, 395],
+    ...Array.from({ length: 6 }, () => [
+      [400, 128],
+      [200, 95],
+    ]).flat(),
+    [1000, 410],
+  ]);
+  const sub = V([
+    [1000, 400],
+    [1000, 395],
+    ...Array.from({ length: 4 }, () => [
+      [1200, 360],
+      [200, 95],
+    ]).flat(),
+    [1000, 410],
+  ]);
+  const cs = [
+    corr(2026, 11, 3, 6, 400, { est: { m: { 1000: 290, 5000: 1700 } } }),
+    corr(2026, 11, 5, 6, 400),
+    corr(2026, 11, 7, 6.6, 380, { titulo: 'Tiros 6 × 400 m', voltas: tiros }),
+    corr(2026, 11, 9, 8, 370, { titulo: 'Sublimiar 4 × 6 min', voltas: sub }),
+  ];
+  const R = retroCalc(base(cs), hoje);
+  ok(
+    R.ritmos.forte && !R.ritmos.mod,
+    `Moderado (5:00) mais rápido que forte (5:20) deveria virar uma média só; veio forte ${R.ritmos.forte} e mod ${R.ritmos.mod}.`,
+  );
+  ok(!R.ritmos.extremo, 'Melhor km em 4:50 e tiro mais rápido a 5:00: o "trecho mais rápido" não pode aparecer.');
+}
+
 // 7) atleta parecido: só entra com 90% ou mais
 {
   const cs = [];
