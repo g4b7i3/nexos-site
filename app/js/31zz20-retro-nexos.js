@@ -1394,6 +1394,68 @@ const rnVideoMime = () =>
         MediaRecorder.isTypeSupported(t),
       ) || null
     : null;
+/** O gravador do navegador escreve a duração do MP4 numa unidade errada (ou zerada), e o Instagram mostra o vídeo
+   com 1 segundo. Aqui a duração é corrigida no cabeçalho do arquivo (mvhd, tkhd e mdhd), sem regravar nada. */
+async function rnMp4Duracao(blob, ms) {
+  try {
+    const buf = await blob.arrayBuffer(),
+      dv = new DataView(buf),
+      tipo = (o) => String.fromCharCode(dv.getUint8(o + 4), dv.getUint8(o + 5), dv.getUint8(o + 6), dv.getUint8(o + 7));
+    const filhos = (ini, fim) => {
+      const l = [];
+      for (let o = ini; o + 8 <= fim; ) {
+        let tam = dv.getUint32(o),
+          cab = 8;
+        if (tam === 1) {
+          tam = Number(dv.getBigUint64(o + 8));
+          cab = 16;
+        }
+        if (tam < 8) break;
+        l.push({ t: tipo(o), o, ini: o + cab, fim: Math.min(fim, o + tam) });
+        o += tam;
+      }
+      return l;
+    };
+    const acha = (l, t) => l.find((b) => b.t === t);
+    /** escala e duração de uma caixa: antes delas vêm versão, datas e "pula" bytes (v0: 32 bits; v1: 64 bits) */
+    const campo = (b, temEscala, pula) => {
+      const v1 = dv.getUint8(b.ini) === 1,
+        oEsc = b.ini + 4 + (v1 ? 16 : 8) + pula,
+        oDur = oEsc + (temEscala ? 4 : 0);
+      return {
+        escala: temEscala ? dv.getUint32(oEsc) : 0,
+        dur: v1 ? Number(dv.getBigUint64(oDur)) : dv.getUint32(oDur),
+        grava: (n) => (v1 ? dv.setBigUint64(oDur, BigInt(Math.round(n))) : dv.setUint32(oDur, Math.round(n))),
+      };
+    };
+    const moov = acha(filhos(0, buf.byteLength), 'moov');
+    if (!moov) return blob;
+    const noMoov = filhos(moov.ini, moov.fim),
+      mvhd = acha(noMoov, 'mvhd');
+    if (!mvhd) return blob;
+    const mv = campo(mvhd, true, 0),
+      real = ms / 1000;
+    // duração de verdade: a do cabeçalho do filme, se fizer sentido; senão, o tempo que a gravação levou
+    const seg = mv.escala && mv.dur / mv.escala > real / 2 && mv.dur / mv.escala < real * 2 ? mv.dur / mv.escala : real;
+    mv.grava(seg * mv.escala);
+    noMoov
+      .filter((b) => b.t === 'trak')
+      .forEach((trak) => {
+        const ft = filhos(trak.ini, trak.fim),
+          tkhd = acha(ft, 'tkhd'),
+          mdia = acha(ft, 'mdia');
+        if (tkhd) campo(tkhd, false, 8).grava(seg * mv.escala); // depois do id da faixa e do reservado, na escala do filme
+        const mdhd = mdia && acha(filhos(mdia.ini, mdia.fim), 'mdhd');
+        if (mdhd) {
+          const md = campo(mdhd, true, 0);
+          if (md.escala) md.grava(seg * md.escala);
+        }
+      });
+    return new Blob([buf], { type: blob.type });
+  } catch {
+    return blob;
+  }
+}
 /** grava os cartões um a um no canvas cv; devolve o vídeo (Blob) ou null se cancelado */
 async function rnGravarVideo(cards, cv, aoAndar, cancelado) {
   const mime = rnVideoMime();
@@ -1407,6 +1469,7 @@ async function rnGravarVideo(cards, cv, aoAndar, cancelado) {
   rec.ondataavailable = (e) => e.data && e.data.size && partes.push(e.data);
   const parou = new Promise((ok) => (rec.onstop = ok));
   let antes = null,
+    inicio = 0,
     sem = 7;
   const rnd = () => {
     sem = (sem * 1664525 + 1013904223) >>> 0;
@@ -1419,7 +1482,10 @@ async function rnGravarVideo(cards, cv, aoAndar, cancelado) {
       fundo = document.createElement('canvas'),
       cam = {};
     await retroDesenhar(fundo, c, 1, cam);
-    if (k === 0) rec.start();
+    if (k === 0) {
+      rec.start();
+      inicio = performance.now();
+    }
     const selo = c.b.some((b) => b[0] === 'selo'),
       total = rnAnimFim(cam) + (selo ? 2000 : k === cards.length - 1 ? 2200 : 800) * V,
       conf = selo
@@ -1470,7 +1536,8 @@ async function rnGravarVideo(cards, cv, aoAndar, cancelado) {
   if (rec.state !== 'inactive') rec.stop();
   await parou;
   if (cancelado()) return null;
-  return new Blob(partes, { type: mime.split(';')[0] });
+  const video = new Blob(partes, { type: mime.split(';')[0] });
+  return video.type.includes('mp4') ? await rnMp4Duracao(video, performance.now() - inicio) : video;
 }
 
 /* ---------- dados ---------- */
@@ -1638,6 +1705,7 @@ function abrirRetroNexos(R, volta) {
     <p class="rn-dica">Toque para continuar</p>
     <div class="rn-menu" hidden role="dialog" aria-label="Formato da imagem"><div class="rn-menuc"><b>Baixar em qual formato?</b><button class="rn-b1" data-a="fmt" data-f="st">Para os stories <small>vertical, 9:16</small></button><button class="rn-b1" data-a="fmt" data-f="fd">Para o feed <small>retrato, 4:5</small></button><button class="rn-b3" data-a="cancelar">Cancelar</button></div></div>
     <div class="rn-menu rn-vidok" hidden role="dialog" aria-label="Vídeo pronto"><div class="rn-menuc"><b>O vídeo está pronto</b><span class="rn-vidinfo"></span><button class="rn-b1" data-a="salvarvid">Salvar o vídeo</button><button class="rn-b3" data-a="cancelar">Fechar</button></div></div>
+    <div class="rn-status" hidden role="status"><i></i><span></span></div>
     <div class="rn-grav" hidden><span></span><button class="rn-b3" data-a="pararvid">Cancelar</button></div>
     <div class="rn-fim" hidden><button class="rn-b1" data-a="todos">Baixar todos os cartões</button>${rnVideoMime() ? '<button class="rn-b2" data-a="video">Gerar vídeo para postar</button>' : ''}<button class="rn-b2" data-a="denovo">Ver de novo</button></div></div>`;
   document.body.append(ov);
@@ -1756,6 +1824,15 @@ function abrirRetroNexos(R, volta) {
       `${blob.type.includes('mp4') ? 'MP4' : 'WebM'}, vertical, sem som, ${rnN(blob.size / 1048576, 1)} MB${blob.type.includes('mp4') ? '' : '. Se o Instagram não aceitar este formato, atualize o navegador do celular e gere de novo'}.`;
     ov.querySelector('.rn-vidok').hidden = false;
   }
+  /** faixa com a rodinha girando: "Preparando…", "Baixando…" */
+  const stEl = ov.querySelector('.rn-status');
+  let stT = 0;
+  const status = (txt, ms) => {
+    clearTimeout(stT);
+    stEl.hidden = !txt;
+    if (txt) stEl.lastElementChild.textContent = txt;
+    if (txt && ms) stT = setTimeout(() => (stEl.hidden = true), ms);
+  };
   const zipNome = (fmt) => `retrospectiva-nexos-${rnSlug(R.nome)}-${RN_FMT[fmt][0]}.zip`;
   ov.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-a]');
@@ -1771,8 +1848,9 @@ function abrirRetroNexos(R, volta) {
         arq = new File([video], nome, { type: video.type });
       if (rnIOS() && navigator.canShare && navigator.canShare({ files: [arq] }))
         return void navigator.share({ files: [arq] }).catch(() => {});
+      status('Baixando o vídeo…', 2500);
       rnBaixarBlob(video, nome);
-      return void toast('Vídeo baixado. Ele fica em Downloads e na galeria.');
+      return void setTimeout(() => toast('Vídeo baixado. Ele fica em Downloads e na galeria.'), 2500);
     }
     if (a === 'video') return void gravarVideo();
     if (b.disabled) return;
@@ -1797,18 +1875,20 @@ function abrirRetroNexos(R, volta) {
         menu.hidden = true;
         if (pedido === 'baixar') {
           // pronta: entrega direto, ainda dentro do toque
-          return void avisar(
-            await rnEntregar([[rnArq(R.nome, q, fmt), prontos[fmt + q] || (await preparar(q, fmt))]]),
-            false,
-          );
+          if (!prontos[fmt + q]) status('Preparando a imagem…');
+          const img = prontos[fmt + q] || (await preparar(q, fmt));
+          status(rnIOS() ? '' : 'Baixando o card…', 1600);
+          return void avisar(await rnEntregar([[rnArq(R.nome, q, fmt), img]]), false);
         }
         btTodos.disabled = true;
         const arqs = [];
         for (let n = 0; n < cards.length; n++) {
           btTodos.textContent = `Preparando ${n + 1} de ${cards.length}…`;
+          status(`Preparando os cartões: ${n + 1} de ${cards.length}`);
           arqs.push([rnArq(R.nome, n, fmt), await preparar(n, fmt)]);
         }
         btTodos.disabled = false;
+        status(rnIOS() && navigator.canShare ? '' : 'Baixando os cartões…', 2200);
         // iPhone: precisa de um toque novo para abrir a tela de compartilhar; nos outros, já baixa
         if (rnIOS() && navigator.canShare) {
           todosProntos = { fmt, arqs };
@@ -1819,6 +1899,7 @@ function abrirRetroNexos(R, volta) {
         }
       }
     } catch {
+      status('');
       btTodos.disabled = false;
       btTodos.textContent = 'Baixar todos os cartões';
       toast('Não foi possível gerar a imagem. Tente de novo.', true);
