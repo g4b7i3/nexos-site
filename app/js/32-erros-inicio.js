@@ -6,7 +6,7 @@
 const NX_VERSAO = '2026.11.03';
 const ERROS_ENVIADOS = new Set();
 let errosN = 0;
-function reportarErro(err, onde) {
+function reportarErro(err, onde, local) {
   try {
     if (window.NX_DEMO) return;
     const msg = String((err && (err.message || (typeof err.reason === 'string' && err.reason))) || err || '').slice(
@@ -27,7 +27,7 @@ function reportarErro(err, onde) {
     sb.rpc('nx_registrar_erro', {
       p_org: S.org ? S.org.id : null,
       p_msg: msg,
-      p_stack: `${onde ? '[' + onde + ']\n' : ''}${String((err && err.stack) || '').slice(0, 3800)}`,
+      p_stack: `${onde ? '[' + onde + ']\n' : ''}${String((err && err.stack) || local || '').slice(0, 3800)}`,
       p_url: (location.hash || '#/').slice(0, 300),
       p_area: AREA,
       p_ua: navigator.userAgent,
@@ -39,7 +39,10 @@ function reportarErro(err, onde) {
   } catch {}
 }
 window.addEventListener('error', (e) => {
-  if (e && (e.error || e.message)) reportarErro(e.error || e.message, 'erro na tela');
+  // no iPhone alguns erros chegam sem a pilha: guarda o arquivo e a linha para dar para achar depois
+  const local =
+    e && e.filename ? `em ${String(e.filename).split('/').pop()}, linha ${e.lineno}, coluna ${e.colno}` : '';
+  if (e && (e.error || e.message)) reportarErro(e.error || e.message, 'erro na tela', local);
 });
 window.addEventListener('unhandledrejection', (e) => reportarErro(e && e.reason, 'ação que falhou'));
 // resumo em português dos erros mais comuns do navegador (o texto original fica nos detalhes)
