@@ -82,6 +82,26 @@ ok(
   ok(seg.semCom === seg.semTot, 'Semana em andamento sem treino não pode contar como semana em branco.');
 }
 
+// 2b) entrou e só começou a treinar duas semanas depois: a frase fala do primeiro treino, não da chegada
+{
+  const cs = [];
+  for (let s = 2; s < 8; s++) [3, 5].forEach((d) => cs.push(corr(2026, 11, 2 + s * 7 + d - 2, 6, 400)));
+  const R = retroCalc(base(cs), hoje);
+  const txt = retroCartoes(R).map(retroTexto).join(' | ');
+  ok(
+    R.semTot === 6 && R.semCom === 6,
+    `Semanas contam do primeiro treino: esperado 6 de 6, veio ${R.semCom} de ${R.semTot}.`,
+  );
+  ok(
+    /Desde o seu primeiro treino, em 17 de novembro, nenhuma semana/.test(txt),
+    'A constância deve dizer "Desde o seu primeiro treino", com a data.',
+  );
+  ok(
+    !/Desde que você chegou, nenhuma semana/.test(txt),
+    'Não pode dizer "desde que você chegou" para semanas contadas do primeiro treino.',
+  );
+}
+
 // 3) semana em branco no meio: sem "semanas seguidas", e o cartão de constância não mente
 {
   const cs = [];

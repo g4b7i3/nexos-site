@@ -403,7 +403,7 @@ function retroTitulo(R) {
     a = R.fem ? 'a' : 'o';
   const semAmbos = R.sem.filter((w) => w.n + w.forca);
   if (n >= 3) {
-    const teto = Math.ceil(Math.max(...R.provas.map((p) => p.pace)) / 10) * 10;
+    const teto = (Math.floor(Math.max(...R.provas.map((p) => p.pace)) / 10) + 1) * 10;
     return [
       'competicao',
       'Atleta de',
@@ -443,15 +443,20 @@ function retroTitulo(R) {
   if (R.forca && R.forca.n >= 8 && R.forca.subiu)
     return ['forca', 'Atleta de', 'Força', `${rnN(R.forca.n)} treinos de força, com as cargas subindo.`];
   if (R.semTot >= 6 && R.semCom === R.semTot)
-    return ['regularidade', 'Atleta de', 'Regularidade', `${rnN(R.semTot)} semanas seguidas com treino.`];
+    return [
+      'regularidade',
+      'Atleta de',
+      'Regularidade',
+      `${rnN(R.semTot)} semanas seguidas com treino, desde o primeiro.`,
+    ];
   if (R.semTot >= 4 && R.semCom / R.semTot >= 0.8)
     return [
       'disciplina',
       'Atleta de',
       'Disciplina',
       R.semCom === R.semTot
-        ? `Você treinou em todas as ${rnN(R.semTot)} semanas.`
-        : `Você treinou em ${rnN(R.semCom)} das ${rnN(R.semTot)} semanas.`,
+        ? `Você treinou em todas as ${rnN(R.semTot)} semanas desde o primeiro treino.`
+        : `Você treinou em ${rnN(R.semCom)} das ${rnN(R.semTot)} semanas desde o primeiro treino.`,
     ];
   if (R.juntos < 28) return ['formacao', 'Atleta em', 'Formação', 'Os primeiros treinos já estão registrados.'];
   return [
@@ -532,7 +537,10 @@ function retroCartoes(R) {
       ['h2', todas ? 'semanas seguidas com treino' : quase ? 'semanas com treino' : 'dias de treino'],
       todas && R.semTot <= 12 && ['sem', R.semTot],
       duoC.length === 2 && ['duo', duoC[0], duoC[1]],
-      todas && ['tx', 'Desde que você chegou, nenhuma semana do calendário ficou em branco.'],
+      todas && [
+        'tx',
+        `Desde o seu primeiro treino, em ${rnData(R.ini)}, nenhuma semana do calendário ficou em branco.`,
+      ],
       duoC.length === 1 &&
         R.seq && [
           'tx',
@@ -581,7 +589,7 @@ function retroCartoes(R) {
 
   if (R.provas.length) {
     const n = R.provas.length,
-      teto = Math.ceil(Math.max(...R.provas.map((p) => p.pace)) / 10) * 10;
+      teto = (Math.floor(Math.max(...R.provas.map((p) => p.pace)) / 10) + 1) * 10;
     add('branco', null, [
       ['rot', 'Provas'],
       ['num', rnN(n), 'g'],
@@ -593,7 +601,7 @@ function retroCartoes(R) {
   if (R.marcas.length >= 2)
     add('navy', 'bar', [
       ['rot', 'Suas melhores marcas'],
-      ['h2', 'Os trechos mais rápidos que o seu relógio registrou'],
+      ['h2', 'Os trechos mais rápidos das suas corridas'],
       ['linhas', R.marcas.map(([k, x]) => [k, rnTempo(x.seg), rnData(x.dia)])],
     ]);
 
@@ -668,7 +676,7 @@ function retroCartoes(R) {
       ['h2', 'calorias gastas correndo'],
       R.energia.passos && [
         'tx',
-        `O relógio também contou **${R.energia.passos >= 10000 ? `${rnN(Math.round(R.energia.passos / 1000))} mil` : rnN(R.energia.passos)} passos** em ${rnN(R.energia.nPassos)} dessas corridas.`,
+        `O aparelho também contou **${R.energia.passos >= 10000 ? `${rnN(Math.round(R.energia.passos / 1000))} mil` : rnN(R.energia.passos)} passos** em ${rnN(R.energia.nPassos)} dessas corridas.`,
       ],
     ]);
   if (R.tenis)
