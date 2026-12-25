@@ -529,6 +529,43 @@ async function viewLojaAdm(dadosProntos) {
         : ''
     }</div><b style="white-space:nowrap">${+p.valor ? brl(p.valor) : 'Presente'}</b></div>${ac || tel || p.comprovante_path ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">${ac || ''}${p.comprovante_path ? `<button class="btn ghost sm" data-comp="${p.id}">Ver comprovante</button>` : ''}${tel ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/${tel}">WhatsApp</a>` : ''}</div>` : ''}</div>`;
   };
+  /** presente do plano de um aluno: o que falta escolher, o que falta entregar e o que já foi entregue */
+  const presente = (a) => {
+    const tot = a.direito.total,
+      maos = a.maos || 0,
+      peds = a.pedidos || [],
+      emPed = (st) => peds.filter((q) => st(q.status)).reduce((n, q) => n + q.presentes, 0),
+      entregues = Math.min(tot, maos + emPed((x) => x === 'entregue')),
+      aEntregar = emPed((x) => x !== 'entregue'),
+      falta = Math.max(0, tot - a.direito.usados);
+    const [tx, cls] =
+      entregues >= tot
+        ? [tot === 1 ? 'Entregue' : 'Entregues', 'ok']
+        : aEntregar
+          ? [`Falta entregar ${aEntregar}`, 'warn']
+          : [`Falta escolher ${falta}`, 'warn'];
+    const linhas = [];
+    if (maos)
+      linhas.push(
+        `Em mãos: ${(a.itens || []).length ? a.itens.map((i) => `${ljNome(i)} ${i.tam}`).join(', ') : ljCam(maos)}${a.obs && !(a.itens || []).length ? ` (${esc(a.obs)})` : ''}`,
+      );
+    peds.forEach((q) =>
+      linhas.push(
+        `Pedido ${ljNum(q)}: ${esc(ljItensTxt(q))}, ${q.status === 'entregue' ? 'entregue' : 'falta entregar, em Separar e entregar'}`,
+      ),
+    );
+    if (falta && entregues + aEntregar < tot)
+      linhas.push(
+        a.pagas >= 2
+          ? `Falta escolher ${ljCam(falta)}. Já pagou o segundo mês.`
+          : `Falta escolher ${ljCam(falta)}. ${a.pagas} mensalidade${a.pagas === 1 ? '' : 's'} paga${a.pagas === 1 ? '' : 's'}; a entrega é depois da segunda.`,
+      );
+    return `<div class="card lj-adm-ped"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><b>${esc(a.nome)}</b><div class="small muted">Plano ${COMPROMISSO_NOME[a.direito.compromisso] || ''}: ${ljCam(tot)} de presente · ${entregues} de ${tot} entregue${tot === 1 ? '' : 's'}</div></div><span class="tag ${cls}" style="white-space:nowrap">${tx}</span></div>${linhas.map((l) => `<div class="small muted">${l}</div>`).join('')}${
+      falta || (a.itens || []).length
+        ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">${falta ? `<button class="btn sm" data-maos="${a.aluno_id}">Entregar em mãos</button>` : ''}${(a.itens || []).length ? `<button class="btn ghost sm" data-desf="${a.aluno_id}">Desfazer a última entrega em mãos</button>` : ''}</div>`
+        : ''
+    }</div>`;
+  };
   const lista = (a, ac, vz) =>
     a.length ? a.map((p) => card(p, ac(p))).join('') : `<p class="small muted lj-adm-vz">${vz}</p>`;
   const bt = (p, acao, t, cls = '') => `<button class="btn sm ${cls}" data-lj="${p.id}|${acao}">${t}</button>`;
@@ -555,12 +592,7 @@ async function viewLojaAdm(dadosProntos) {
     )}</div>
     <p class="sec-lbl">Presentes do plano</p><div class="stack">${
       (d.presentes || []).length
-        ? d.presentes
-            .map(
-              (a) =>
-                `<div class="list-item"><div class="grow"><b>${esc(a.nome)}</b><div class="small muted">Plano ${COMPROMISSO_NOME[a.direito.compromisso] || ''}: ${ljCam(a.direito.total)} de presente</div></div><span class="tag ${a.direito.usados >= a.direito.total ? 'ok' : 'warn'}">${a.direito.usados >= a.direito.total ? 'Já escolheu' : `Falta ${a.direito.total - a.direito.usados}`}</span></div>`,
-            )
-            .join('')
+        ? d.presentes.map(presente).join('')
         : '<p class="small muted lj-adm-vz">Nenhum aluno semestral ou anual.</p>'
     }</div>
     <p class="sec-lbl">Estoque</p>
@@ -607,6 +639,71 @@ async function viewLojaAdm(dadosProntos) {
   $app
     .querySelectorAll('[data-comp]')
     .forEach((b) => (b.onclick = () => verComprovante(P.find((p) => p.id === b.dataset.comp))));
+  // presente entregue em mãos: escolhe a camiseta, desconta do estoque e conta no direito do plano
+  $app.querySelectorAll('[data-maos]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const a = d.presentes.find((x) => x.aluno_id === b.dataset.maos),
+          est = (m, c, t) =>
+            ((d.estoque || []).find((e) => e.modelo === m && e.cor === c && e.tam === t) || {}).qtd || 0,
+          ops = LJ_MODS.flatMap(([m, mn]) =>
+            LJ_CORES.flatMap(([c, cn]) =>
+              LJ_TAMS.filter((t) => est(m, c, t) > 0).map(
+                (t) => `<option value="${m}|${c}|${t}">${mn} ${cn.toLowerCase()} ${t} (${est(m, c, t)})</option>`,
+              ),
+            ),
+          );
+        openSheet(
+          `<div class="h2">Entregar presente em mãos</div><p class="small muted" style="margin:6px 0 14px">${esc(a.nome)}. A camiseta sai do estoque e conta como presente entregue. O número entre parênteses é o estoque. O aluno não recebe aviso.</p>
+          ${ops.length ? `<label class="field"><span>Qual camiseta</span><select id="lj-maos-sel" class="input">${ops.join('')}</select></label><button class="btn block" id="lj-maos-ok">Registrar a entrega</button>` : '<p class="small">Não há camiseta em estoque.</p>'}`,
+          (el) => {
+            const ok = el.querySelector('#lj-maos-ok');
+            if (!ok) return;
+            ok.onclick = async () => {
+              const [m, c, t] = el.querySelector('#lj-maos-sel').value.split('|');
+              ok.disabled = true;
+              const r = await sb.rpc('nx_loja_presente_maos', {
+                p_org: S.org.id,
+                p_aluno: a.aluno_id,
+                p_modelo: m,
+                p_cor: c,
+                p_tam: t,
+              });
+              if (r.error) {
+                ok.disabled = false;
+                return toast(r.error.message || 'Não foi possível registrar.', true);
+              }
+              closeSheet();
+              toast('Presente registrado como entregue.');
+              const y = scrollY;
+              await viewLojaAdm(r.data);
+              scrollTo(0, y);
+            };
+          },
+        );
+      }),
+  );
+  $app.querySelectorAll('[data-desf]').forEach(
+    (b) =>
+      (b.onclick = async () => {
+        // pede um segundo toque, porque devolve a camiseta ao estoque
+        if (!b.dataset.ok) {
+          b.dataset.ok = 1;
+          b.textContent = 'Toque de novo para desfazer';
+          return;
+        }
+        b.disabled = true;
+        const r = await sb.rpc('nx_loja_presente_desfazer', { p_org: S.org.id, p_aluno: b.dataset.desf });
+        if (r.error) {
+          b.disabled = false;
+          return toast(r.error.message || 'Não foi possível desfazer.', true);
+        }
+        toast('Entrega desfeita. A camiseta voltou ao estoque.');
+        const y = scrollY;
+        await viewLojaAdm(r.data);
+        scrollTo(0, y);
+      }),
+  );
   $app.querySelectorAll('[data-est]').forEach(
     (b) =>
       (b.onclick = async () => {
