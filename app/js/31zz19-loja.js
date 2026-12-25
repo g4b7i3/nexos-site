@@ -607,6 +607,11 @@ async function viewLojaAdm(dadosProntos) {
         ),
     ).join('')}</tbody></table>
     <p class="tiny dim" style="margin-top:10px">Use os botões quando sair ou chegar camiseta fora da loja. Os pedidos da loja descontam sozinhos, e pedido sem pagamento em 48 horas é cancelado e volta ao estoque.</p></div>
+    <p class="sec-lbl">Cálculo de frete</p>
+    <div class="card" id="lj-frete"><b>Melhor Envio</b><p class="small muted" id="lj-frete-st" style="margin:4px 0 10px">Conferindo…</p>
+    <label class="field"><span>Token de acesso</span><input class="input" id="lj-frete-tk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole o token aqui"></label>
+    <button class="btn block" id="lj-frete-ok" style="margin-top:10px">Guardar o token</button>
+    <p class="tiny dim" style="margin-top:10px">Gere no Melhor Envio, em Integrações, Permissões de Acesso, marcando só "shipping-calculate". O token fica guardado no servidor e não aparece mais em nenhuma tela.</p></div>
     <p class="sec-lbl">Concluídos</p><div class="stack">${lista(f('entregue'), () => '', 'Nenhum pedido concluído.')}</div>`;
   $app.querySelectorAll('[data-lj]').forEach(
     (b) =>
@@ -704,6 +709,29 @@ async function viewLojaAdm(dadosProntos) {
         scrollTo(0, y);
       }),
   );
+  // token do Melhor Envio: a equipe cola aqui e o servidor guarda; o valor nunca volta para o aparelho
+  const frSt = $app.querySelector('#lj-frete-st'),
+    frTk = $app.querySelector('#lj-frete-tk'),
+    frOk = $app.querySelector('#lj-frete-ok');
+  const frEstado = (tem) =>
+    (frSt.textContent = tem
+      ? 'Token guardado. Para trocar, cole o novo e guarde de novo.'
+      : 'Nenhum token guardado. Sem ele, o frete continua sendo combinado por WhatsApp.');
+  sb.rpc('nx_loja_frete_ok', { p_org: S.org.id }).then(
+    (r) => frEstado(!r.error && r.data === true),
+    () => frEstado(false),
+  );
+  frOk.onclick = async () => {
+    const t = frTk.value.trim();
+    if (!t) return toast('Cole o token antes de guardar.', true);
+    frOk.disabled = true;
+    const r = await sb.rpc('nx_loja_frete_token', { p_org: S.org.id, p_token: t });
+    frOk.disabled = false;
+    if (r.error) return toast(r.error.message || 'Não foi possível guardar.', true);
+    frTk.value = '';
+    frEstado(true);
+    toast('Token guardado.');
+  };
   $app.querySelectorAll('[data-est]').forEach(
     (b) =>
       (b.onclick = async () => {
