@@ -379,8 +379,28 @@ function ljSacola() {
     <label class="lj-opc"><input type="radio" name="lj-ent" value="retirar" ${LJ.entrega === 'retirar' ? 'checked' : ''}><span><b>Marcar local com o treinador</b><small>Você combina pelo WhatsApp onde receber.</small></span><b>Grátis</b></label>
     <label class="lj-opc"><input type="radio" name="lj-ent" value="correios" ${LJ.entrega === 'correios' ? 'checked' : ''}><span><b>Receber em casa</b><small>Pelos Correios. O treinador passa o valor do frete pelo WhatsApp, e o frete é pago por quem recebe, também no presente.</small></span><b>A combinar</b></label>
     <input class="lj-cep" id="lj-cep" inputmode="numeric" autocomplete="postal-code" placeholder="Seu CEP" maxlength="9" value="${esc(LJ.cep)}" aria-label="CEP" ${LJ.entrega === 'correios' ? '' : 'hidden'}>
+    <p class="small muted" id="lj-frete-est" style="margin:8px 2px 0" ${LJ.entrega === 'correios' ? '' : 'hidden'}></p>
     <div class="lj-tot"><span>${g ? `${ljCam(g)} de presente${n - g ? ` e ${ljCam(n - g)} de compra` : ''}` : ljCam(n)}</span><b>${brl(total)}</b></div>
     <button class="lj-pill" id="lj-fim" ${cepOk() ? '' : 'disabled'}>${total > 0 ? 'Ir para o pagamento por Pix' : LJ.entrega === 'correios' ? 'Confirmar e ver o frete' : 'Confirmar pedido'}</button>`);
+  // estimativa do frete pelos Correios, só para o aluno ter ideia: o valor final é combinado com o treinador
+  let freteT = 0;
+  const estimar = () => {
+    clearTimeout(freteT);
+    const el = f.el.querySelector('#lj-frete-est'),
+      cep = LJ.cep.replace(/\D/g, '');
+    if (!el || LJ.entrega !== 'correios') return;
+    if (cep.length !== 8) return void (el.textContent = '');
+    el.textContent = 'Calculando o frete…';
+    freteT = setTimeout(async () => {
+      const r = await ljFrete(cep, n);
+      if (LJ.cep.replace(/\D/g, '') !== cep || !el.isConnected) return;
+      const co = ((r && r.opcoes) || []).filter((o) => o.empresa === 'Correios');
+      el.textContent = co.length
+        ? `Frete estimado pelos Correios: ${co.map((o) => `${o.nome} ${brl(o.preco)}${ljPrazo(o)}`).join(' · ')}. O valor final é combinado com o treinador.`
+        : '';
+    }, 500);
+  };
+  estimar();
   f.el.addEventListener('change', (e) => {
     if (e.target.name === 'lj-ent') {
       LJ.entrega = e.target.value;
@@ -393,6 +413,7 @@ function ljSacola() {
     e.target.value = v.length > 5 ? `${v.slice(0, 5)}-${v.slice(5)}` : v;
     LJ.cep = e.target.value;
     f.el.querySelector('#lj-fim').disabled = !cepOk();
+    estimar();
   });
   f.el.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
@@ -503,6 +524,24 @@ function ljRecebido(p) {
     <button class="lj-pill sec" data-fechar>Voltar à loja</button>`);
 }
 
+/* ---------- cotação de frete (Melhor Envio, pela função nx-loja-frete) ---------- */
+const LJ_FRETE = {};
+/** opções de frete para um CEP e uma quantidade de camisetas; null quando não deu para cotar */
+async function ljFrete(cep, qtd) {
+  const c = String(cep || '').replace(/\D/g, '');
+  if (c.length !== 8) return null;
+  const k = `${c}|${qtd}`;
+  if (LJ_FRETE[k]) return LJ_FRETE[k];
+  try {
+    const { data } = await sb.functions.invoke('nx-loja-frete', { body: { org: S.org.id, cep: c, qtd } });
+    if (!data || !data.ok) return data && data.motivo ? { motivo: data.motivo, opcoes: [] } : null;
+    return (LJ_FRETE[k] = data);
+  } catch {
+    return null;
+  }
+}
+const ljPrazo = (o) => (o.prazo ? `, ${o.prazo} ${o.prazo === 1 ? 'dia útil' : 'dias úteis'}` : '');
+
 /* ---------- Administração da loja (só equipe) ---------- */
 async function viewLojaAdm(dadosProntos) {
   if (!S.staff) return trocarRota(location.pathname + '#/loja');
@@ -527,7 +566,7 @@ async function viewLojaAdm(dadosProntos) {
       p.presentes && !['entregue', 'cancelado'].includes(p.status)
         ? `<div class="small ${p.pagas >= 2 ? 'muted' : ''}" ${p.pagas >= 2 ? '' : 'style="color:var(--warn)"'}>${ljCam(p.presentes)} de presente (${COMPROMISSO_NOME[p.compromisso] || 'plano'}): ${p.pagas >= 2 ? 'já pagou o segundo mês, pode entregar' : `${p.pagas} mensalidade${p.pagas === 1 ? '' : 's'} paga${p.pagas === 1 ? '' : 's'}, entrega só depois da segunda`}</div>`
         : ''
-    }</div><b style="white-space:nowrap">${+p.valor ? brl(p.valor) : 'Presente'}</b></div>${ac || tel || p.comprovante_path ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">${ac || ''}${p.comprovante_path ? `<button class="btn ghost sm" data-comp="${p.id}">Ver comprovante</button>` : ''}${tel ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/${tel}">WhatsApp</a>` : ''}</div>` : ''}</div>`;
+    }</div><b style="white-space:nowrap">${+p.valor ? brl(p.valor) : 'Presente'}</b></div>${ac || tel || p.comprovante_path || p.entrega === 'correios' ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">${ac || ''}${p.comprovante_path ? `<button class="btn ghost sm" data-comp="${p.id}">Ver comprovante</button>` : ''}${p.entrega === 'correios' && p.cep && !['entregue', 'cancelado'].includes(p.status) ? `<button class="btn ghost sm" data-frete="${esc(p.cep)}|${Math.min(10, p.qtd || 1)}">Calcular frete</button>` : ''}${tel ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/${tel}">WhatsApp</a>` : ''}</div>` : ''}</div>`;
   };
   /** presente do plano de um aluno: o que falta escolher, o que falta entregar e o que já foi entregue */
   const presente = (a) => {
@@ -609,6 +648,10 @@ async function viewLojaAdm(dadosProntos) {
     <p class="tiny dim" style="margin-top:10px">Use os botões quando sair ou chegar camiseta fora da loja. Os pedidos da loja descontam sozinhos, e pedido sem pagamento em 48 horas é cancelado e volta ao estoque.</p></div>
     <p class="sec-lbl">Cálculo de frete</p>
     <div class="card" id="lj-frete"><b>Melhor Envio</b><p class="small muted" id="lj-frete-st" style="margin:4px 0 10px">Conferindo…</p>
+    <div class="row" style="gap:8px;align-items:flex-end"><label class="field grow"><span>CEP de destino</span><input class="input" id="lj-fr-cep" inputmode="numeric" maxlength="9" placeholder="00000-000"></label><label class="field" style="width:92px"><span>Camisetas</span><select class="input" id="lj-fr-qtd">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((q) => `<option>${q}</option>`).join('')}</select></label></div>
+    <button class="btn block" id="lj-fr-calc" style="margin-top:10px">Calcular frete</button>
+    <div id="lj-fr-res" class="small" style="margin-top:10px"></div>
+    <p class="tiny dim" style="margin:10px 0 14px">Saindo do CEP ${esc(((d.frete || {}).cep || '').replace(/^(\d{5})(\d{3})$/, '$1-$2') || 'não definido')}, com ${(d.frete || {}).peso_g || 200} g por camiseta. É o preço da etiqueta comprada no Melhor Envio; no balcão dos Correios o valor pode ser outro.</p>
     <label class="field"><span>Token de acesso</span><input class="input" id="lj-frete-tk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole o token aqui"></label>
     <button class="btn block" id="lj-frete-ok" style="margin-top:10px">Guardar o token</button>
     <p class="tiny dim" style="margin-top:10px">Gere no Melhor Envio, em Integrações, Permissões de Acesso, marcando só "shipping-calculate". O token fica guardado no servidor e não aparece mais em nenhuma tela.</p></div>
@@ -720,6 +763,41 @@ async function viewLojaAdm(dadosProntos) {
   sb.rpc('nx_loja_frete_ok', { p_org: S.org.id }).then(
     (r) => frEstado(!r.error && r.data === true),
     () => frEstado(false),
+  );
+  const frCep = $app.querySelector('#lj-fr-cep'),
+    frQtd = $app.querySelector('#lj-fr-qtd'),
+    frRes = $app.querySelector('#lj-fr-res'),
+    frCalc = $app.querySelector('#lj-fr-calc');
+  frCep.oninput = () => {
+    const v = frCep.value.replace(/\D/g, '').slice(0, 8);
+    frCep.value = v.length > 5 ? `${v.slice(0, 5)}-${v.slice(5)}` : v;
+  };
+  frCalc.onclick = async () => {
+    if (frCep.value.replace(/\D/g, '').length !== 8) return toast('Informe o CEP com 8 números.', true);
+    frCalc.disabled = true;
+    frRes.textContent = 'Calculando…';
+    const r = await ljFrete(frCep.value, +frQtd.value);
+    frCalc.disabled = false;
+    const ops = (r && r.opcoes) || [];
+    frRes.innerHTML = ops.length
+      ? `<table class="lj-est"><tbody>${ops.map((o) => `<tr><td>${esc(o.empresa)} ${esc(o.nome)}<div class="tiny dim">${o.prazo ? `${o.prazo} dia${o.prazo === 1 ? '' : 's'} ${o.prazo === 1 ? 'útil' : 'úteis'}` : 'prazo não informado'}</div></td><td style="text-align:right;white-space:nowrap"><b>${brl(o.preco)}</b></td></tr>`).join('')}</tbody></table>`
+      : r && r.motivo === 'sem_config'
+        ? 'Guarde o token abaixo para calcular.'
+        : r && r.motivo === 'token_invalido'
+          ? 'O Melhor Envio recusou o token. Gere outro e guarde de novo.'
+          : 'Não foi possível calcular agora. Confira o CEP e tente de novo.';
+  };
+  // pedido pelos Correios: um toque leva o CEP e a quantidade para a calculadora
+  $app.querySelectorAll('[data-frete]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const [cep, q] = b.dataset.frete.split('|');
+        frCep.value = cep;
+        frCep.oninput();
+        frQtd.value = q;
+        $app.querySelector('#lj-frete').scrollIntoView({ block: 'center' });
+        frCalc.onclick();
+      }),
   );
   frOk.onclick = async () => {
     const t = frTk.value.trim();
