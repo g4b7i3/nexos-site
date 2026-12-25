@@ -201,11 +201,11 @@ function ljPedidosHTML() {
   return `<div class="lj-peds"><h2>Seus pedidos</h2>${l
     .map((p) => {
       const [tx, cls] = LJ_STATUS[p.status] || ['', ''];
-      return `<div class="lj-ped"><div><b>${ljNum(p)}</b> <span class="lj-chip ${cls}">${p.status === 'entregue' && p.entrega === 'correios' ? 'Postado' : tx}</span><small>${esc(p.itens.map((i) => `${ljNome(i)} ${i.tam}`).join(', '))}</small><small>${p.entrega === 'retirar' ? 'Marcar local com o treinador' : 'Correios, frete a combinar'}${p.presentes ? ` · ${ljCam(p.presentes)} de presente` : ''}</small></div><b class="lj-ped-v">${+p.valor ? brl(p.valor) : 'Presente'}</b>${
+      return `<div class="lj-ped"><div><b>${ljNum(p)}</b> <span class="lj-chip ${cls}">${p.status === 'entregue' && p.entrega === 'correios' ? 'Postado' : tx}</span><small>${esc(p.itens.map((i) => `${ljNome(i)} ${i.tam}`).join(', '))}</small><small>${p.entrega === 'retirar' ? 'Marcar local com o treinador' : +p.frete ? `${esc(p.frete_servico || 'Correios')}, frete de ${brl(p.frete)} no valor` : 'Correios, frete a combinar'}${p.presentes ? ` · ${ljCam(p.presentes)} de presente` : ''}</small></div><b class="lj-ped-v">${+p.valor ? brl(p.valor) : 'Presente'}</b>${
         p.status === 'aguarda'
           ? `<div class="lj-ped-ac"><button class="lj-pill" data-pagar="${p.id}">Pagar com Pix</button><button class="lj-pill sec" data-desistir="${p.id}">Cancelar pedido</button></div>`
           : ['separar', 'separado'].includes(p.status)
-            ? `<div class="lj-ped-ac"><a class="lj-pill wa" target="_blank" rel="noopener" href="${ljWa(ljMsgCombinar(p))}">${LJ_WA_IC}${p.entrega === 'retirar' ? 'Marcar local com o treinador' : 'Ver o frete com o treinador'}</a></div>`
+            ? `<div class="lj-ped-ac"><a class="lj-pill wa" target="_blank" rel="noopener" href="${ljWa(ljMsgCombinar(p))}">${LJ_WA_IC}${p.entrega === 'retirar' ? 'Marcar local com o treinador' : +p.frete ? 'Falar com o treinador' : 'Ver o frete com o treinador'}</a></div>`
             : ''
       }</div>`;
     })
@@ -214,10 +214,10 @@ function ljPedidosHTML() {
 
 const ljItensTxt = (p) => p.itens.map((i) => `${ljNome(i)} ${i.tam}`).join(', ');
 const ljMsgCombinar = (p) =>
-  `Olá, Gabriel Vinícius! Sou ${firstName(S.me.nome)}. Meu pedido ${ljNum(p)} na loja da Nexos: ${ljItensTxt(p)}. ${p.entrega === 'retirar' ? 'Quero combinar o local para receber.' : `Quero receber em casa, no CEP ${p.cep}. Qual o valor do frete?`}`;
+  `Olá, Gabriel Vinícius! Sou ${firstName(S.me.nome)}. Meu pedido ${ljNum(p)} na loja da Nexos: ${ljItensTxt(p)}. ${p.entrega === 'retirar' ? 'Quero combinar o local para receber.' : +p.frete ? `Vou receber em casa, no CEP ${p.cep}, por ${p.frete_servico || 'Correios'}. O frete de ${brl(p.frete)} já está no pedido.` : `Quero receber em casa, no CEP ${p.cep}. Qual o valor do frete?`}`;
 
 const ljMsgPaguei = (p) =>
-  `Olá, Gabriel Vinícius! Sou ${firstName(S.me.nome)}. Fiz o pedido ${ljNum(p)} na loja da Nexos (${ljItensTxt(p)}), já paguei ${brl(p.valor)} por Pix e enviei o comprovante pelo app. ${p.entrega === 'retirar' ? 'Quero combinar o local para receber.' : `Quero receber em casa, no CEP ${p.cep}. Qual o valor do frete?`}`;
+  `Olá, Gabriel Vinícius! Sou ${firstName(S.me.nome)}. Fiz o pedido ${ljNum(p)} na loja da Nexos (${ljItensTxt(p)}), já paguei ${brl(p.valor)} por Pix${+p.frete ? `, com o frete de ${brl(p.frete)} (${p.frete_servico || 'Correios'}) incluído,` : ''} e enviei o comprovante pelo app. ${p.entrega === 'retirar' ? 'Quero combinar o local para receber.' : +p.frete ? `Vou receber em casa, no CEP ${p.cep}.` : `Quero receber em casa, no CEP ${p.cep}. Qual o valor do frete?`}`;
 
 function ljPintar() {
   const d = LJ.dados;
@@ -376,35 +376,69 @@ function ljSacola() {
       .join('')}
     ${livres > n ? `<div class="lj-falta">Você ainda tem ${ljCam(livres - n)} de presente para escolher.<button data-fechar>Escolher agora</button></div>` : ''}
     <p class="lj-rot" style="margin-top:18px">Entrega</p>
-    <label class="lj-opc"><input type="radio" name="lj-ent" value="retirar" ${LJ.entrega === 'retirar' ? 'checked' : ''}><span><b>Marcar local com o treinador</b><small>Você combina pelo WhatsApp onde receber.</small></span><b>Grátis</b></label>
-    <label class="lj-opc"><input type="radio" name="lj-ent" value="correios" ${LJ.entrega === 'correios' ? 'checked' : ''}><span><b>Receber em casa</b><small>Pelos Correios. O treinador passa o valor do frete pelo WhatsApp, e o frete é pago por quem recebe, também no presente.</small></span><b>A combinar</b></label>
+    <label class="lj-opc"><input type="radio" name="lj-ent" value="retirar" ${LJ.entrega === 'retirar' ? 'checked' : ''}><span><b>Marcar local com o treinador</b><small>Para quem mora em São Luís e região. Você combina a entrega pelo WhatsApp.</small></span><b>Grátis</b></label>
+    <label class="lj-opc"><input type="radio" name="lj-ent" value="correios" ${LJ.entrega === 'correios' ? 'checked' : ''}><span><b>Receber em casa</b><small>Pelos Correios, para outras cidades e estados. Digite o CEP para calcular o frete, que é pago junto no Pix, também no presente.</small></span><b>Frete</b></label>
     <input class="lj-cep" id="lj-cep" inputmode="numeric" autocomplete="postal-code" placeholder="Seu CEP" maxlength="9" value="${esc(LJ.cep)}" aria-label="CEP" ${LJ.entrega === 'correios' ? '' : 'hidden'}>
-    <p class="small muted" id="lj-frete-est" style="margin:8px 2px 0" ${LJ.entrega === 'correios' ? '' : 'hidden'}></p>
-    <div class="lj-tot"><span>${g ? `${ljCam(g)} de presente${n - g ? ` e ${ljCam(n - g)} de compra` : ''}` : ljCam(n)}</span><b>${brl(total)}</b></div>
-    <button class="lj-pill" id="lj-fim" ${cepOk() ? '' : 'disabled'}>${total > 0 ? 'Ir para o pagamento por Pix' : LJ.entrega === 'correios' ? 'Confirmar e ver o frete' : 'Confirmar pedido'}</button>`);
-  // estimativa do frete pelos Correios, só para o aluno ter ideia: o valor final é combinado com o treinador
+    <div id="lj-frete-ops" ${LJ.entrega === 'correios' ? '' : 'hidden'}></div>
+    <div class="lj-tot"><span id="lj-tot-tx">${g ? `${ljCam(g)} de presente${n - g ? ` e ${ljCam(n - g)} de compra` : ''}` : ljCam(n)}</span><b id="lj-tot-v">${brl(total)}</b></div>
+    <button class="lj-pill" id="lj-fim" disabled>Confirmar pedido</button>`);
+  // frete pelos Correios: calculado pelo CEP, escolhido pelo aluno e somado ao Pix
+  // fr.est: '' (sem CEP), 'calc', 'ok' (com opções), 'local' (São Luís e região) ou 'falha' (frete a combinar)
+  const fr = { est: '', ops: [], sel: null, cotacao: null };
   let freteT = 0;
-  const estimar = () => {
+  const elOps = f.el.querySelector('#lj-frete-ops'),
+    elFim = f.el.querySelector('#lj-fim'),
+    baseTx = f.el.querySelector('#lj-tot-tx').textContent;
+  const freteV = () => (LJ.entrega === 'correios' && fr.est === 'ok' && fr.sel ? fr.sel.preco : 0);
+  const pode = () => LJ.entrega === 'retirar' || (cepOk() && ((fr.est === 'ok' && !!fr.sel) || fr.est === 'falha'));
+  const pintarFrete = () => {
+    const tot = total + freteV();
+    elOps.innerHTML =
+      LJ.entrega !== 'correios' || !fr.est
+        ? ''
+        : fr.est === 'calc'
+          ? '<p class="small muted" style="margin:8px 2px 0">Calculando o frete…</p>'
+          : fr.est === 'local'
+            ? '<p class="small" style="margin:8px 2px 0">Esse CEP é de São Luís e região. A entrega é combinada com o treinador, sem Correios: escolha <b>Marcar local com o treinador</b>.</p>'
+            : fr.est === 'falha'
+              ? '<p class="small muted" style="margin:8px 2px 0">Não foi possível calcular o frete agora. Você pode confirmar o pedido, e o treinador passa o valor do frete pelo WhatsApp.</p>'
+              : `<p class="lj-rot" style="margin-top:14px">Frete pelos Correios</p>${fr.ops.map((o) => `<label class="lj-opc"><input type="radio" name="lj-frete" value="${o.id}" ${fr.sel && fr.sel.id === o.id ? 'checked' : ''}><span><b>${esc(o.nome)}</b><small>${o.prazo ? `Chega em até ${o.prazo} ${o.prazo === 1 ? 'dia útil' : 'dias úteis'} depois da postagem.` : 'Prazo informado na postagem.'}</small></span><b>${brl(o.preco)}</b></label>`).join('')}`;
+    f.el.querySelector('#lj-tot-tx').textContent = freteV() ? `${baseTx} e frete` : baseTx;
+    f.el.querySelector('#lj-tot-v').textContent = brl(tot);
+    elFim.disabled = !pode();
+    elFim.textContent =
+      tot > 0
+        ? 'Ir para o pagamento por Pix'
+        : LJ.entrega === 'correios' && fr.est === 'falha'
+          ? 'Confirmar e ver o frete'
+          : 'Confirmar pedido';
+  };
+  const calcular = () => {
     clearTimeout(freteT);
-    const el = f.el.querySelector('#lj-frete-est'),
-      cep = LJ.cep.replace(/\D/g, '');
-    if (!el || LJ.entrega !== 'correios') return;
-    if (cep.length !== 8) return void (el.textContent = '');
-    el.textContent = 'Calculando o frete…';
+    const cep = LJ.cep.replace(/\D/g, '');
+    Object.assign(fr, { est: '', ops: [], sel: null, cotacao: null });
+    if (LJ.entrega !== 'correios' || cep.length !== 8) return pintarFrete();
+    fr.est = 'calc';
+    pintarFrete();
     freteT = setTimeout(async () => {
       const r = await ljFrete(cep, n);
-      if (LJ.cep.replace(/\D/g, '') !== cep || !el.isConnected) return;
+      if (LJ.cep.replace(/\D/g, '') !== cep || LJ.entrega !== 'correios' || !elOps.isConnected) return;
       const co = ((r && r.opcoes) || []).filter((o) => o.empresa === 'Correios');
-      el.textContent = co.length
-        ? `Frete estimado pelos Correios: ${co.map((o) => `${o.nome} ${brl(o.preco)}${ljPrazo(o)}`).join(' · ')}. O valor final é combinado com o treinador.`
-        : '';
+      if (r && r.local) fr.est = 'local';
+      else if (co.length && r.cotacao) Object.assign(fr, { est: 'ok', ops: co, sel: co[0], cotacao: r.cotacao });
+      else fr.est = 'falha';
+      pintarFrete();
     }, 500);
   };
-  estimar();
+  calcular();
   f.el.addEventListener('change', (e) => {
     if (e.target.name === 'lj-ent') {
       LJ.entrega = e.target.value;
       ljSacola();
+    }
+    if (e.target.name === 'lj-frete') {
+      fr.sel = fr.ops.find((o) => String(o.id) === e.target.value) || fr.sel;
+      pintarFrete();
     }
   });
   f.el.addEventListener('input', (e) => {
@@ -412,8 +446,7 @@ function ljSacola() {
     const v = e.target.value.replace(/\D/g, '').slice(0, 8);
     e.target.value = v.length > 5 ? `${v.slice(0, 5)}-${v.slice(5)}` : v;
     LJ.cep = e.target.value;
-    f.el.querySelector('#lj-fim').disabled = !cepOk();
-    estimar();
+    calcular();
   });
   f.el.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
@@ -431,6 +464,8 @@ function ljSacola() {
       p_itens: LJ.sacola.map((i) => ({ modelo: i.mod, cor: i.cor, tam: i.tam })),
       p_entrega: LJ.entrega,
       p_cep: LJ.entrega === 'correios' ? LJ.cep : null,
+      p_cotacao: freteV() ? fr.cotacao : null,
+      p_servico: freteV() ? fr.sel.id : null,
     });
     if (error) {
       toast((error.message || 'Não foi possível fazer o pedido.').replace(/^.*?:\s*(?=[A-ZÁÉ])/, ''), true);
@@ -458,7 +493,8 @@ async function ljPagar(p) {
   if (!p) return;
   const px = LJ.dados.pix;
   const payload = px ? pixCopiaECola({ ...px, valor: p.valor, txid: `LJ${p.numero}` }) : '';
-  const f = ljFolha(`<h2>Pague com Pix</h2><p class="lj-mute">Pedido ${ljNum(p)}. ${esc(ljItensTxt(p))}.</p>
+  const f =
+    ljFolha(`<h2>Pague com Pix</h2><p class="lj-mute">Pedido ${ljNum(p)}. ${esc(ljItensTxt(p))}.${+p.frete ? ` O valor já inclui o frete de ${brl(p.frete)} (${esc(p.frete_servico || 'Correios')}).` : ''}</p>
     <div class="lj-pix"><small>Valor</small><span class="lj-vl">${brl(p.valor)}</span>
       ${payload ? `<div class="lj-qr" id="lj-qr"></div><small>Pix copia e cola</small><code>${esc(payload)}</code><button id="lj-copiar">Copiar código Pix</button>` : '<p class="lj-mute">A chave Pix não está disponível agora. Fale com o treinador pelo WhatsApp.</p>'}</div>
     <p class="lj-rot" style="margin-top:4px">Depois de pagar</p>
@@ -520,7 +556,7 @@ async function ljPagar(p) {
 function ljRecebido(p) {
   ljFolha(`<h2>Pedido recebido</h2><p class="lj-mute">Pedido ${ljNum(p)}. ${esc(ljItensTxt(p))}.</p>
     <ol class="lj-pass"><li class="f">Presente reservado no estoque</li><li>Liberação após o segundo pagamento do plano</li><li>${p.entrega === 'retirar' ? 'Vocês combinam o local da entrega' : 'O treinador passa o frete e posta nos Correios'}</li></ol>
-    <a class="lj-pill wa" target="_blank" rel="noopener" href="${ljWa(ljMsgCombinar(p))}" data-fechar>${LJ_WA_IC}${p.entrega === 'retirar' ? 'Marcar local com o treinador' : 'Ver o frete com o treinador'}</a>
+    <a class="lj-pill wa" target="_blank" rel="noopener" href="${ljWa(ljMsgCombinar(p))}" data-fechar>${LJ_WA_IC}${p.entrega === 'retirar' ? 'Marcar local com o treinador' : +p.frete ? 'Falar com o treinador' : 'Ver o frete com o treinador'}</a>
     <button class="lj-pill sec" data-fechar>Voltar à loja</button>`);
 }
 
@@ -535,12 +571,13 @@ async function ljFrete(cep, qtd) {
   try {
     const { data } = await sb.functions.invoke('nx-loja-frete', { body: { org: S.org.id, cep: c, qtd } });
     if (!data || !data.ok) return data && data.motivo ? { motivo: data.motivo, opcoes: [] } : null;
+    // a cotação é usada no pedido e vence: só guarda por alguns minutos
+    setTimeout(() => delete LJ_FRETE[k], 20 * 60000);
     return (LJ_FRETE[k] = data);
   } catch {
     return null;
   }
 }
-const ljPrazo = (o) => (o.prazo ? `, ${o.prazo} ${o.prazo === 1 ? 'dia útil' : 'dias úteis'}` : '');
 
 /* ---------- Administração da loja (só equipe) ---------- */
 async function viewLojaAdm(dadosProntos) {
@@ -562,7 +599,7 @@ async function viewLojaAdm(dadosProntos) {
   const card = (p, ac) => {
     const [tx, cls] = p.status === 'avisou' ? ['Disse que pagou', 'warn'] : LJ_STATUS[p.status] || ['', ''];
     const tel = p.telefone ? telWa(p.telefone) : '';
-    return `<div class="card lj-adm-ped"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><b>${esc(p.nome || 'Aluno')}</b> <span class="tag ${cls}">${p.status === 'entregue' && p.entrega === 'correios' ? 'Postado' : tx}</span><div class="small muted">${ljNum(p)} · ${esc(ljItensTxt(p))}</div><div class="small muted">${p.entrega === 'retirar' ? 'Marcar local' : `Correios, frete a combinar · CEP ${esc(p.cep || '')}`} · ${fmtData(p.criado_em)}</div>${
+    return `<div class="card lj-adm-ped"><div class="row between" style="gap:10px;align-items:flex-start"><div class="grow"><b>${esc(p.nome || 'Aluno')}</b> <span class="tag ${cls}">${p.status === 'entregue' && p.entrega === 'correios' ? 'Postado' : tx}</span><div class="small muted">${ljNum(p)} · ${esc(ljItensTxt(p))}</div><div class="small muted">${p.entrega === 'retirar' ? 'Marcar local' : `${+p.frete ? `${esc(p.frete_servico || 'Correios')}, frete de ${brl(p.frete)} no valor` : 'Correios, frete a combinar'} · CEP ${esc(p.cep || '')}`} · ${fmtData(p.criado_em)}</div>${
       p.presentes && !['entregue', 'cancelado'].includes(p.status)
         ? `<div class="small ${p.pagas >= 2 ? 'muted' : ''}" ${p.pagas >= 2 ? '' : 'style="color:var(--warn)"'}>${ljCam(p.presentes)} de presente (${COMPROMISSO_NOME[p.compromisso] || 'plano'}): ${p.pagas >= 2 ? 'já pagou o segundo mês, pode entregar' : `${p.pagas} mensalidade${p.pagas === 1 ? '' : 's'} paga${p.pagas === 1 ? '' : 's'}, entrega só depois da segunda`}</div>`
         : ''
