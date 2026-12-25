@@ -80,7 +80,8 @@ function lojaAdmLinhaHTML() {
 
 /* ---------- cartão de abertura: uma vez por pessoa ---------- */
 function lojaPopupTalvez() {
-  if (store.get('nx-loja-visto') || (typeof DEMO_ON !== 'undefined' && DEMO_ON)) return;
+  if (typeof DEMO_ON !== 'undefined' && DEMO_ON) return;
+  if (store.get('nx-loja-visto')) return void lojaPresenteTalvez();
   setTimeout(async () => {
     if (!['', '#', '#/'].includes(location.hash) || document.querySelector('.lj-pop')) return;
     let d;
@@ -102,6 +103,46 @@ function lojaPopupTalvez() {
     el.addEventListener('click', (e) => {
       if (e.target === el || e.target.closest('[data-f]')) {
         store.set('nx-loja-visto', 1);
+        el.remove();
+      }
+    });
+    document.body.appendChild(el);
+  }, 1400);
+}
+
+/* ---------- lembrete do presente do plano: o aviso "loja-presente" do sininho abre também em cartão, uma vez ---------- */
+function lojaPresenteTalvez() {
+  if (S.staff) return;
+  setTimeout(async () => {
+    if (!['', '#', '#/'].includes(location.hash) || document.querySelector('.lj-pop') || !$sheet.hidden) return;
+    let aviso, d;
+    try {
+      const r = await sb
+        .from('nx_notificacoes')
+        .select('id,titulo,corpo')
+        .eq('user_id', S.user.id)
+        .eq('tag', 'loja-presente')
+        .order('criado_em', { ascending: false })
+        .limit(1);
+      aviso = (r.data || [])[0];
+      if (!aviso || store.get('nx-loja-presente-visto') === aviso.id) return;
+      d = await ljCarregar();
+    } catch {
+      return;
+    }
+    const livres = ljLivres();
+    if (!d.ativa || !livres || !['', '#', '#/'].includes(location.hash) || document.querySelector('.lj-pop')) return;
+    const el = document.createElement('div');
+    el.className = 'lj-pop';
+    el.innerHTML = `<div class="lj-popc" role="dialog" aria-modal="true" aria-label="Presente do seu plano">
+      <button class="lj-x" data-f aria-label="Fechar">✕</button>
+      <div class="lj-pop-ft"><img src="${ljImg('trad', 'marinho', 'frente')}" alt=""><img src="${ljImg('trad', 'branca', 'frente')}" alt=""></div>
+      <div class="lj-pop-tx"><h3>${esc(aviso.titulo)}</h3>
+      <p>${esc(aviso.corpo)}</p>
+      <a class="lj-pill" href="#/loja" data-f>Visitar a loja</a><button class="lj-nao" data-f>Agora não</button></div></div>`;
+    el.addEventListener('click', (e) => {
+      if (e.target === el || e.target.closest('[data-f]')) {
+        store.set('nx-loja-presente-visto', aviso.id);
         el.remove();
       }
     });
