@@ -1,5 +1,5 @@
 /* Nexos App · Apresentação Nexos 2027: um card grande na abertura do app convida para o vídeo (origem do nome e tema
-   novo). O vídeo toca deitado, em tela cheia, sem botões: um toque mostra só quanto falta. Quando termina, a tela volta
+   novo). O vídeo toca deitado, em tela cheia, sem botão de sair: um toque mostra quanto falta, pausar e voltar 10 s. Quando termina, a tela volta
    a ficar em pé, entra a abertura nova e o app abre no tema novo. Por enquanto só nas contas de teste. */
 const APRES_VIDEO = 'video/nexos-2027.mp4';
 const APRES_VISTO = 'nx-apres-2027';
@@ -45,7 +45,7 @@ function apresTocar() {
   const t = document.createElement('div');
   t.className = 'ap-tela';
   t.innerHTML = `<div class="ap-palco"><video src="${APRES_VIDEO}" playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback"></video>
-    <div class="ap-falta" aria-live="polite"></div><button type="button" class="ap-tocar" hidden>Tocar para começar</button><div class="ap-carga" hidden>Carregando o vídeo</div></div>`;
+    <div class="ap-falta" aria-live="polite"></div><div class="ap-ctl" hidden><button type="button" data-ctl="voltar" aria-label="Voltar 10 segundos"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.600-5.900"/><path d="M4 4v5h5"/></svg><small>10 s</small></button><button type="button" class="ap-pp" data-ctl="pausa" aria-label="Pausar"></button></div><button type="button" class="ap-tocar" hidden>Tocar para começar</button><div class="ap-carga" hidden>Carregando o vídeo</div></div>`;
   document.body.appendChild(t);
   document.documentElement.classList.add('trava-scroll');
   const v = t.querySelector('video'),
@@ -74,7 +74,7 @@ function apresTocar() {
   history.pushState(null, '', location.href);
   window.addEventListener('popstate', segura);
   const voltou = () => {
-    if (fim || document.hidden) return;
+    if (fim || document.hidden || pausado) return;
     v.play().catch(() => {});
     if (navigator.wakeLock)
       navigator.wakeLock.request('screen').then(
@@ -102,14 +102,43 @@ function apresTocar() {
     store.set(APRES_VISTO, 1);
     apresAbertura();
   };
-  t.addEventListener('click', () => {
-    if (!tocar.hidden) return;
+  // um toque mostra quanto falta, o botão de pausar e o de voltar 10 s; somem sozinhos enquanto o vídeo toca
+  const ctl = t.querySelector('.ap-ctl'),
+    pp = ctl.querySelector('.ap-pp');
+  const IC_PAUSA =
+      '<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
+    IC_TOCA =
+      '<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  let pausado = false;
+  const pinta = () => {
     const r = (v.duration || 0) - v.currentTime;
-    if (!(r > 0)) return;
-    falta.textContent = r < 60 ? `Faltam ${Math.ceil(r)} s` : `Faltam ${apresTempo(r)}`;
+    falta.textContent = r > 0 ? (r < 60 ? `Faltam ${Math.ceil(r)} s` : `Faltam ${apresTempo(r)}`) : '';
+    pp.innerHTML = pausado ? IC_TOCA : IC_PAUSA;
+    pp.setAttribute('aria-label', pausado ? 'Continuar' : 'Pausar');
+  };
+  const some = () => {
+    if (pausado) return;
+    falta.classList.remove('on');
+    ctl.hidden = true;
+  };
+  const mostra = () => {
+    pinta();
     falta.classList.add('on');
+    ctl.hidden = false;
     clearTimeout(tFalta);
-    tFalta = setTimeout(() => falta.classList.remove('on'), 2600);
+    tFalta = setTimeout(some, 3200);
+  };
+  t.addEventListener('click', (e) => {
+    if (!tocar.hidden) return;
+    const b = e.target.closest('[data-ctl]');
+    if (!b) return ctl.hidden ? mostra() : some();
+    if (b.dataset.ctl === 'voltar') v.currentTime = Math.max(0, v.currentTime - 10);
+    else {
+      pausado = !pausado;
+      if (pausado) v.pause();
+      else v.play().catch(() => {});
+    }
+    mostra();
   });
   tocar.addEventListener('click', (e) => {
     e.stopPropagation();
