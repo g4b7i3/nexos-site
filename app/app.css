@@ -43460,6 +43460,7 @@ html[data-estilo='n2026'] .nx-mini {
 .hoje-main > .cd-capa,
 #app > .cd-capa {
   margin-top: 14px;
+  margin-bottom: 14px;
 }
 .cd-vis {
   position: relative;
@@ -43473,7 +43474,7 @@ html[data-estilo='n2026'] .nx-mini {
   padding: 64px 14px 14px;
 }
 .cd-vis.com-foto {
-  background: #0b1834 var(--cd-foto) center 18% / cover no-repeat;
+  background: #0b1834 var(--cd-foto) var(--cd-fx, 50%) var(--cd-fy, 18%) / cover no-repeat;
 }
 .cd-vis::before {
   content: '';
@@ -45089,4 +45090,105 @@ div.cd.cd-solto {
   .an-c {
     animation: none;
   }
+}
+
+/* ajuste da foto do visor do caderno: a prévia tem a proporção da capa e arrasta nos dois sentidos */
+.cd-fprev {
+  height: auto;
+  aspect-ratio: 330 / 200;
+  background-color: #0b1834;
+  cursor: grab;
+}
+
+/* ===== Ajuste da foto de perfil antes de enviar (24-perfil-equipe.js) ===== */
+.fa-tela {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  display: grid;
+  place-items: center;
+  padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
+  background: rgba(3, 8, 22, 0.94);
+  color: #fff;
+}
+.fa-c {
+  width: 100%;
+  max-width: 360px;
+  text-align: center;
+}
+.fa-c h2 {
+  font: 800 1.25rem/1.2 var(--f-h);
+  color: #fff;
+}
+.fa-c p {
+  margin-top: 6px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.9rem;
+}
+.fa-palco {
+  position: relative;
+  width: min(300px, 100%);
+  aspect-ratio: 1;
+  margin: 16px auto 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0b1834;
+  touch-action: none;
+  cursor: grab;
+}
+.fa-palco img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+/* o círculo mostra como a foto aparece na conversa e nas listas */
+.fa-palco::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 999px rgba(3, 8, 22, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+}
+.fa-zoom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px auto 0;
+  width: min(300px, 100%);
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+.fa-zoom input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--p1);
+  height: 32px;
+}
+.fa-bts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 18px auto 0;
+  width: min(300px, 100%);
+}
+.fa-bts button {
+  min-height: 48px;
+  border-radius: 999px;
+  border: 0;
+  font: 700 0.95rem var(--f-h);
+}
+.fa-bts .fa-nao {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.fa-bts .fa-sim {
+  background: #fff;
+  color: #06122e;
 }

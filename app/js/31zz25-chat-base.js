@@ -1801,7 +1801,7 @@ const CN_BASE = [
     c: 'app',
     q: ['Caderno do atleta'],
     k: 'Tarefas, hábitos, diário e foco em um lugar só.',
-    x: 'No tema Nexos 2027, o caderno aparece na tela Hoje. Nos outros temas, toque em Mais › Caderno do atleta. Escolha o dia na faixa de cima. Em Tarefas, anote o que precisa fazer no dia e marque quando concluir. A estrela transforma a tarefa em prioridade, com três no máximo por dia. Em Hábitos, crie os hábitos que quer manter, com a meta e os dias da semana, e marque quando cumprir. Em Diário, escreva sobre o treino ou o dia. Em Foco, ligue um bloco de tempo para fazer uma tarefa só, sem interrupção. Em Resumo, veja os últimos 7 dias de tarefas, hábitos, diário e foco. O caderno fica salvo na sua conta e abre igual em qualquer aparelho. O caderno entra junto com o tema Nexos 2027.',
+    x: 'No tema Nexos 2027, o caderno aparece na tela Hoje. Nos outros temas, toque em Mais › Caderno do atleta. Escolha o dia na faixa de cima. Em Tarefas, anote o que precisa fazer no dia e marque quando concluir. A estrela transforma a tarefa em prioridade, com três no máximo por dia. Em Hábitos, crie os hábitos que quer manter, com a meta e os dias da semana, e marque quando cumprir. Em Diário, escreva sobre o treino ou o dia. Em Foco, ligue um bloco de tempo para fazer uma tarefa só, sem interrupção. Em Resumo, veja os últimos 7 dias de tarefas, hábitos, diário e foco. O caderno fica salvo na sua conta e abre igual em qualquer aparelho. Para pôr uma foto na capa do caderno, toque em Pôr foto, e',
     r: 'Tarefas, hábitos, diário e foco em um lugar só. No tema Nexos 2027, o caderno aparece na tela Hoje. Nos outros temas, toque em Mais › Caderno do atleta. Escolha o dia na faixa de cima.',
     f: '',
     aj: 'a-caderno',

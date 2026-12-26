@@ -57,22 +57,127 @@ document.addEventListener(
   },
   true,
 );
+// Foto de perfil: antes de enviar, a pessoa arrasta e aproxima a foto dentro do quadro (o círculo mostra como ela
+// aparece no app). Devolve o JPEG quadrado já cortado; se a pessoa cancelar, rejeita com a mensagem 'cancelado'.
 function reduzirImagem(file, lado = 512) {
   return new Promise((res, rej) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
-    img.onload = () => {
-      const s = Math.min(img.width, img.height);
-      const c = document.createElement('canvas');
-      c.width = c.height = lado;
-      const ctx = c.getContext('2d');
-      ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, lado, lado);
+    const erro = (m) => {
       URL.revokeObjectURL(url);
-      c.toBlob((b) => (b ? res(b) : rej(new Error('img'))), 'image/jpeg', 0.86);
+      rej(new Error(m));
     };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      rej(new Error('img'));
+    img.onerror = () => erro('img');
+    img.onload = () => {
+      const el = document.createElement('div');
+      el.className = 'fa-tela';
+      el.innerHTML = `<div class="fa-c" role="dialog" aria-modal="true" aria-label="Ajustar a foto"><h2>Ajuste a sua foto</h2>
+        <p>Arraste para posicionar e use a barra para aproximar.</p>
+        <div class="fa-palco"></div>
+        <label class="fa-zoom"><span>Aproximar</span><input type="range" min="100" max="300" value="100" step="1" aria-label="Aproximar a foto"></label>
+        <div class="fa-bts"><button type="button" class="fa-nao">Cancelar</button><button type="button" class="fa-sim">Usar foto</button></div></div>`;
+      document.body.appendChild(el);
+      const palco = el.querySelector('.fa-palco'),
+        barra = el.querySelector('input');
+      palco.appendChild(img);
+      const P = palco.clientWidth || 300,
+        base = P / Math.min(img.naturalWidth, img.naturalHeight);
+      // k = aproximação (1 = a foto cobre o quadro inteiro); x e y = canto da foto dentro do quadro
+      let k = 1,
+        x = (P - img.naturalWidth * base) / 2,
+        y = (P - img.naturalHeight * base) / 2;
+      const por = () => {
+        const s = base * k;
+        x = Math.min(0, Math.max(P - img.naturalWidth * s, x));
+        y = Math.min(0, Math.max(P - img.naturalHeight * s, y));
+        img.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+      };
+      const aproximar = (nk, cx = P / 2, cy = P / 2) => {
+        nk = Math.max(1, Math.min(3, nk));
+        // mantém parado o ponto que está debaixo do dedo (ou o centro do quadro)
+        x = cx - ((cx - x) * nk) / k;
+        y = cy - ((cy - y) * nk) / k;
+        k = nk;
+        barra.value = Math.round(k * 100);
+        por();
+      };
+      por();
+      barra.addEventListener('input', () => aproximar(barra.value / 100));
+      const dedos = new Map();
+      let dist0 = 0,
+        k0 = 1;
+      const meio = () => {
+        const [a, b] = [...dedos.values()],
+          r = palco.getBoundingClientRect();
+        return { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2 - r.left, cy: (a.y + b.y) / 2 - r.top };
+      };
+      palco.addEventListener('pointerdown', (e) => {
+        dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        palco.setPointerCapture(e.pointerId);
+        if (dedos.size === 2) {
+          dist0 = meio().d;
+          k0 = k;
+        }
+      });
+      palco.addEventListener('pointermove', (e) => {
+        const d = dedos.get(e.pointerId);
+        if (!d) return;
+        if (dedos.size === 1) {
+          x += e.clientX - d.x;
+          y += e.clientY - d.y;
+          por();
+        }
+        d.x = e.clientX;
+        d.y = e.clientY;
+        if (dedos.size === 2 && dist0) {
+          const m = meio();
+          aproximar((k0 * m.d) / dist0, m.cx, m.cy);
+        }
+      });
+      const solta = (e) => {
+        dedos.delete(e.pointerId);
+        dist0 = 0;
+      };
+      palco.addEventListener('pointerup', solta);
+      palco.addEventListener('pointercancel', solta);
+      palco.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          const r = palco.getBoundingClientRect();
+          aproximar(k * (e.deltaY < 0 ? 1.08 : 0.92), e.clientX - r.left, e.clientY - r.top);
+        },
+        { passive: false },
+      );
+      const fechar = () => {
+        document.removeEventListener('keydown', tecla);
+        el.remove();
+      };
+      const tecla = (e) => {
+        if (e.key !== 'Escape') return;
+        fechar();
+        erro('cancelado');
+      };
+      document.addEventListener('keydown', tecla);
+      el.querySelector('.fa-nao').onclick = () => {
+        fechar();
+        erro('cancelado');
+      };
+      el.querySelector('.fa-sim').onclick = () => {
+        const s = base * k,
+          c = document.createElement('canvas');
+        c.width = c.height = lado;
+        c.getContext('2d').drawImage(img, -x / s, -y / s, P / s, P / s, 0, 0, lado, lado);
+        fechar();
+        c.toBlob(
+          (b) => {
+            URL.revokeObjectURL(url);
+            b ? res(b) : rej(new Error('img'));
+          },
+          'image/jpeg',
+          0.86,
+        );
+      };
     };
     img.src = url;
   });
@@ -85,13 +190,14 @@ async function trocarFoto(depois) {
     const f = inp.files && inp.files[0];
     if (!f) return;
     try {
-      toast('Enviando foto…');
       let blob;
       try {
         blob = await reduzirImagem(f);
-      } catch {
+      } catch (er) {
+        if (er && er.message === 'cancelado') return;
         return toast('Não consegui ler essa imagem. Tente outra foto (JPG ou PNG).', true);
       }
+      toast('Enviando foto…');
       const caminho = `${S.user.id}/foto-${Date.now()}.jpg`;
       const { error } = await sb.storage
         .from('nx-avatares')

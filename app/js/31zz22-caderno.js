@@ -264,7 +264,7 @@ async function cadCarregar(forcar) {
       .order('dia', { ascending: false }),
     sb.from('nx_cad_diario').select('*').eq('user_id', u).order('dia', { ascending: false }).limit(1000),
     sb.from('nx_cad_foco').select('*').eq('user_id', u).gte('dia', cadSoma(hj, -30)),
-    sb.from('nx_cad_config').select('foto_url').eq('user_id', u).maybeSingle(),
+    sb.from('nx_cad_config').select('foto_url,foto_x,foto_y').eq('user_id', u).maybeSingle(),
   ]);
   const er = r.find((x) => x.error);
   if (er) throw er.error;
@@ -275,6 +275,8 @@ async function cadCarregar(forcar) {
   CAD.di = r[3].data || [];
   CAD.foco = r[4].data || [];
   CAD.foto = (r[5].data && r[5].data.foto_url) || null;
+  CAD.fx = r[5].data && r[5].data.foto_x != null ? r[5].data.foto_x : 50;
+  CAD.fy = r[5].data && r[5].data.foto_y != null ? r[5].data.foto_y : 18;
   CAD.uid = u;
   CAD.ok = true;
 }
@@ -359,7 +361,7 @@ function cadVisorHTML(naHoje) {
   }
   const C = 2 * Math.PI * 24,
     pc = Math.round(p * 100);
-  return `<div class="cd-vis${CAD.foto ? ' com-foto' : ''}"${CAD.foto ? ` style="--cd-foto:url('${esc(CAD.foto)}')"` : ''}><i class="cd-cn a"></i><i class="cd-cn b"></i>
+  return `<div class="cd-vis${CAD.foto ? ' com-foto' : ''}"${CAD.foto ? ` style="--cd-foto:url('${esc(CAD.foto)}');--cd-fx:${CAD.fx != null ? CAD.fx : 50}%;--cd-fy:${CAD.fy != null ? CAD.fy : 18}%"` : ''}><i class="cd-cn a"></i><i class="cd-cn b"></i>
     <svg class="cd-simb" viewBox="${ORBITA_SIMB_VB}" aria-hidden="true"><path class="cd-sf" d="${ORBITA_SIMB_D}"/><path class="cd-st" pathLength="1" d="${ORBITA_SIMB_D}"/></svg>
     <button type="button" class="cd-tf" data-cad-foto>${CAD.foto ? 'Trocar foto' : 'Pôr foto'}</button>
     <svg class="cd-anel" viewBox="0 0 58 58" role="img" aria-label="${pc} por cento do dia feito"><circle cx="29" cy="29" r="24" fill="rgba(5,11,28,.55)" stroke="rgba(255,255,255,.25)" stroke-width="5"/><circle cx="29" cy="29" r="24" fill="none" stroke="#46d6ff" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 29 29)"/><text x="29" y="34" text-anchor="middle" fill="#fff" font-weight="800" font-size="14">${pc}%</text></svg>
@@ -391,46 +393,99 @@ document.addEventListener('click', (e) => {
 // foto do visor: vai para o bucket nx-avatares, na pasta do próprio aluno, reduzida como a foto de capa
 function cadFoto() {
   if (S.staff) return;
+  let arquivo = null,
+    previa = CAD.foto || null,
+    px = CAD.fx != null ? CAD.fx : 50,
+    py = CAD.fy != null ? CAD.fy : 18;
   openSheet(
     `<p class="eyebrow">Caderno do atleta</p><div class="h2" style="margin-top:4px">Foto do visor</div>
-    <p class="small muted" style="margin-top:6px">A foto fica ao fundo da capa do caderno. Rosto e tronco na parte de cima da foto aparecem melhor.</p>
-    <div class="grid2" style="margin-top:14px"><button type="button" class="btn" id="cad-f-esc">${CAD.foto ? 'Trocar a foto' : 'Escolher foto'}</button>${CAD.foto ? '<button type="button" class="btn ghost" id="cad-f-tirar">Tirar a foto</button>' : ''}</div>`,
+    <p class="small muted" style="margin-top:6px">A foto fica ao fundo da capa do caderno. Depois de escolher, arraste a foto para acertar a parte que aparece.</p>
+    <div class="capa-prev cd-fprev${previa ? '' : ' vazia'}" id="cad-f-prev"><span>${I.cam} Nenhuma foto escolhida</span></div>
+    <p class="tiny dim" id="cad-f-dica" style="margin-top:6px"${previa ? '' : ' hidden'}>Arraste a foto para ajustar.</p>
+    <div class="grid2" style="margin-top:14px"><button type="button" class="btn ghost" id="cad-f-esc">${previa ? 'Trocar' : 'Escolher'}</button><button type="button" class="btn" id="cad-f-salvar"${previa ? '' : ' disabled'}>Salvar</button></div>
+    ${CAD.foto ? '<button type="button" class="link-btn small" id="cad-f-tirar" style="margin-top:12px;color:var(--err)">Tirar a foto</button>' : ''}`,
     (r) => {
+      const pv = r.querySelector('#cad-f-prev');
       const fim = (url) => {
         CAD.foto = url;
+        if (previa && previa.startsWith('blob:')) URL.revokeObjectURL(previa);
         closeSheet();
         document.querySelectorAll('.cd-capa').forEach((c) => (c.innerHTML = cadVisorHTML(!c.closest('#cd-raiz'))));
       };
-      r.querySelector('#cad-f-esc').onclick = (ev) => {
-        const b = ev.currentTarget,
-          inp = document.createElement('input');
+      const desenhar = () => {
+        pv.classList.toggle('vazia', !previa);
+        pv.style.backgroundImage = previa ? `url('${previa}')` : '';
+        pv.style.backgroundPosition = `${px}% ${py}%`;
+        r.querySelector('#cad-f-dica').hidden = !previa;
+      };
+      desenhar();
+      // arrastar muda a parte da foto que aparece, para os lados e para cima ou para baixo
+      let ini = null;
+      pv.addEventListener('pointerdown', (e) => {
+        if (!previa) return;
+        ini = { x: e.clientX, y: e.clientY, px, py };
+        pv.setPointerCapture(e.pointerId);
+      });
+      pv.addEventListener('pointermove', (e) => {
+        if (!ini) return;
+        const lim = (v) => Math.max(0, Math.min(100, Math.round(v)));
+        px = lim(ini.px - ((e.clientX - ini.x) / pv.offsetWidth) * 100);
+        py = lim(ini.py - ((e.clientY - ini.y) / pv.offsetHeight) * 100);
+        pv.style.backgroundPosition = `${px}% ${py}%`;
+      });
+      const solta = () => (ini = null);
+      pv.addEventListener('pointerup', solta);
+      pv.addEventListener('pointercancel', solta);
+      r.querySelector('#cad-f-esc').onclick = () => {
+        const inp = document.createElement('input');
         inp.type = 'file';
         inp.accept = 'image/*';
         inp.onchange = async () => {
           const f = inp.files && inp.files[0];
           if (!f) return;
-          b.disabled = true;
-          b.textContent = 'Salvando…';
           try {
             const red = await capaReduzir(f);
-            const caminho = `${S.user.id}/caderno-${Date.now()}.jpg`;
-            const { error } = await sb.storage
-              .from('nx-avatares')
-              .upload(caminho, red.blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
-            if (error) throw error;
-            const url = sb.storage.from('nx-avatares').getPublicUrl(caminho).data.publicUrl;
-            const { error: e2 } = await sb.from('nx_cad_config').upsert({ ...cadBase(), foto_url: url });
-            if (e2) throw e2;
-            fim(url);
-            toast('Foto do visor salva!');
-          } catch (er) {
-            console.error(er);
-            b.disabled = false;
-            b.textContent = 'Escolher foto';
-            toast('Não foi possível salvar a foto. Verifique a internet e tente de novo.', true);
+            arquivo = red.blob;
+            if (previa && previa.startsWith('blob:')) URL.revokeObjectURL(previa);
+            previa = URL.createObjectURL(arquivo);
+            px = 50;
+            py = 18;
+            r.querySelector('#cad-f-salvar').disabled = false;
+            desenhar();
+          } catch {
+            toast('Não consegui ler essa imagem. Tente outra foto (JPG ou PNG).', true);
           }
         };
         inp.click();
+      };
+      r.querySelector('#cad-f-salvar').onclick = async (ev) => {
+        const b = ev.currentTarget;
+        b.disabled = true;
+        b.textContent = 'Salvando…';
+        try {
+          let url = CAD.foto;
+          if (arquivo) {
+            const caminho = `${S.user.id}/caderno-${Date.now()}.jpg`;
+            const { error } = await sb.storage
+              .from('nx-avatares')
+              .upload(caminho, arquivo, { contentType: 'image/jpeg', cacheControl: '31536000' });
+            if (error) throw error;
+            url = sb.storage.from('nx-avatares').getPublicUrl(caminho).data.publicUrl;
+          }
+          const { error: e2 } = await sb
+            .from('nx_cad_config')
+            .upsert({ ...cadBase(), foto_url: url, foto_x: px, foto_y: py });
+          if (e2) throw e2;
+          CAD.fx = px;
+          CAD.fy = py;
+          fim(url);
+          toast('Foto do visor salva!');
+        } catch (er) {
+          console.error(er);
+          b.disabled = false;
+          b.textContent = 'Salvar';
+          toast('Não foi possível salvar a foto. Verifique a internet e tente de novo.', true);
+        }
       };
       const tirar = r.querySelector('#cad-f-tirar');
       if (tirar)

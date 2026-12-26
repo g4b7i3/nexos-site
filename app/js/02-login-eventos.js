@@ -191,8 +191,8 @@ async function viewSemAcesso() {
         const fl = inp.files && inp.files[0];
         if (!fl) return;
         try {
-          toast('Enviando foto…');
           const blob = await reduzirImagem(fl);
+          toast('Enviando foto…');
           const caminho = `${S.user.id}/foto-${Date.now()}.jpg`;
           const { error } = await sb.storage
             .from('nx-avatares')
@@ -205,6 +205,7 @@ async function viewSemAcesso() {
           toast('Foto enviada!');
           pinta();
         } catch (er) {
+          if (er && er.message === 'cancelado') return;
           console.error(er);
           toast('Não foi possível enviar a foto. Tente outra imagem.', true);
         }

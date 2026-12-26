@@ -141,13 +141,14 @@ function pfEnviarImagem(m, tipo, depois) {
     const f = inp.files && inp.files[0];
     if (!f) return;
     try {
-      toast(tipo === 'foto' ? 'Enviando a foto…' : 'Enviando a capa…');
       let blob;
       try {
         blob = tipo === 'foto' ? await reduzirImagem(f, 640) : await pfReduzir(f, 1800);
-      } catch {
+      } catch (er) {
+        if (er && er.message === 'cancelado') return;
         return toast('Não consegui ler essa imagem. Tente outra (JPG ou PNG).', true);
       }
+      toast(tipo === 'foto' ? 'Enviando a foto…' : 'Enviando a capa…');
       // a pasta do envio é a de quem está logado (regra do armazenamento); o endereço fica público como o das outras fotos
       const caminho = `${S.user.id}/aluno-${m.user_id}-${tipo}-${Date.now()}.jpg`;
       const { error } = await sb.storage
