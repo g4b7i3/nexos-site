@@ -1584,7 +1584,7 @@ async function chatEnviar(texto) {
   chatSugerir(ult.mais && ult.mais.length ? ult.mais : [...CHAT_SUG].sort(() => Math.random() - 0.5).slice(0, 4));
   chatRolar();
 }
-// cada pergunta vai para o Dossiê do chat da equipe (o aluno é avisado na tela). Se falhar, a conversa segue igual.
+// cada pergunta vai para o Dossiê do chat da equipe. Se falhar, a conversa segue igual.
 function chatRegistrar(texto, r) {
   if (!chatOn() || !r) return;
   const id = String(r.id || '');
@@ -1639,7 +1639,6 @@ async function viewChat() {
   $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a>
     <div class="ch" id="ch-raiz"><div class="ch-topo"><span class="ch-simb"><img src="icons/simbolo.svg" alt=""></span><div class="grow"><b>Chat da Nexos</b><small>o app conversando com você</small></div></div>
     <div class="ch-ops"><button type="button" id="ch-limpar">Limpar conversa</button><button type="button" id="ch-bal-bt" aria-pressed="${chatBalaoLigado()}">${chatBalaoLigado() ? 'Balão ligado' : 'Balão desligado'}</button></div>
-    <p class="ch-aviso">A equipe da Nexos vê as perguntas feitas aqui, para acompanhar você e melhorar as respostas.</p>
     <div class="ch-conv" id="ch-conv" aria-live="polite">${CHAT.msgs.map(chatMsgHTML).join('')}</div>
     <div class="ch-pe"><div class="ch-sug" id="ch-sug"></div>
     <form id="ch-f" autocomplete="off"><input id="ch-t" type="text" placeholder="Pergunte o que quiser" aria-label="Sua pergunta" maxlength="300" enterkeyhint="send"><button type="submit" aria-label="Enviar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form></div></div>`;
