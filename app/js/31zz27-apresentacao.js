@@ -1,5 +1,6 @@
 /* Nexos App · Apresentação Nexos 2027: um card grande na abertura do app convida para o vídeo (origem do nome e tema
-   novo). O vídeo toca deitado, em tela cheia, sem botão de sair: um toque mostra quanto falta, pausar e voltar 10 s. Quando termina, a tela volta
+   novo). O vídeo toca deitado, em tela cheia, com os controles escondidos: um toque mostra voltar, pausar, 10 s para trás e para frente e a barra do tempo.
+   O tema novo só entra para quem assiste até o fim sem pular. Quando termina, a tela volta
    a ficar em pé, entra a abertura nova e o app abre no tema novo. Por enquanto só nas contas de teste. */
 const APRES_VIDEO = 'video/nexos-2027.mp4';
 const APRES_VISTO = 'nx-apres-2027';
@@ -22,7 +23,8 @@ function apresPopupTalvez() {
     <button type="button" class="ap-x" data-ap="depois" aria-label="Fechar">✕</button>
     <span class="ap-orb" aria-hidden="true"><i></i><img src="icons/simbolo.svg" alt=""></span>
     <p class="ap-eye">Novidade</p><h2>Apresentação<br>Nexos 2027</h2>
-    <p class="ap-tx">A origem do nosso nome e o novo visual do seu aplicativo. São 3 min 55 s, com som.</p>
+    <p class="ap-tx">A origem do nosso nome e as novidades do seu aplicativo. São 3 min 55 s, com som.</p>
+    <p class="ap-dica">Assista ao vídeo todo para descobrir o novo tema Nexos 2027.</p>
     <button type="button" class="ap-ver" data-ap="ver">Ver a apresentação</button>
     <button type="button" class="ap-nao" data-ap="depois">Agora não</button></div>`;
   el.addEventListener('click', (e) => {
@@ -45,11 +47,12 @@ function apresTocar() {
   const t = document.createElement('div');
   t.className = 'ap-tela';
   t.innerHTML = `<div class="ap-palco"><video src="${APRES_VIDEO}" playsinline webkit-playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback"></video>
-    <div class="ap-falta" aria-live="polite"></div><div class="ap-ctl" hidden><button type="button" data-ctl="voltar" aria-label="Voltar 10 segundos"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.600-5.900"/><path d="M4 4v5h5"/></svg><small>10 s</small></button><button type="button" class="ap-pp" data-ctl="pausa" aria-label="Pausar"></button></div><button type="button" class="ap-tocar" hidden>Tocar para começar</button><div class="ap-carga" hidden>Carregando o vídeo</div></div>`;
+    <div class="ap-ctl" hidden><button type="button" class="ap-sair" data-ctl="sair">‹ Voltar</button>
+      <div class="ap-meio"><button type="button" data-ctl="tras" aria-label="Voltar 10 segundos"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.600-5.900"/><path d="M4 4v5h5"/></svg><small>10 s</small></button><button type="button" class="ap-pp" data-ctl="pausa" aria-label="Pausar"></button><button type="button" data-ctl="frente" aria-label="Avançar 10 segundos"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.600-5.900"/><path d="M20 4v5h-5"/></svg><small>10 s</small></button></div>
+      <div class="ap-linha"><span class="ap-t1">0:00</span><input type="range" class="ap-barra" min="0" max="1000" value="0" step="1" aria-label="Posição do vídeo"><span class="ap-t2">0:00</span></div></div><button type="button" class="ap-tocar" hidden>Tocar para começar</button><div class="ap-carga" hidden>Carregando o vídeo</div></div>`;
   document.body.appendChild(t);
   document.documentElement.classList.add('trava-scroll');
   const v = t.querySelector('video'),
-    falta = t.querySelector('.ap-falta'),
     tocar = t.querySelector('.ap-tocar'),
     carga = t.querySelector('.ap-carga');
   let trava = null,
@@ -69,8 +72,8 @@ function apresTocar() {
       if (navigator.wakeLock) trava = await navigator.wakeLock.request('screen');
     } catch {}
   })();
-  // o botão de voltar do aparelho não tira do vídeo: só fechando o app
-  const segura = () => !fim && history.pushState(null, '', location.href);
+  // o botão de voltar do aparelho fecha o vídeo, igual ao Voltar da tela
+  const segura = () => sair(false, 'saiu');
   history.pushState(null, '', location.href);
   window.addEventListener('popstate', segura);
   const voltou = () => {
@@ -83,7 +86,15 @@ function apresTocar() {
       );
   };
   document.addEventListener('visibilitychange', voltou);
-  const sair = (viu) => {
+  // só conta como assistido o que tocou de verdade: avançar pela barra não libera o tema
+  let visto = 0,
+    ultimo = 0;
+  v.addEventListener('timeupdate', () => {
+    const d = v.currentTime - ultimo;
+    if (d > 0 && d < 1.5 * (v.playbackRate || 1) && !v.paused) visto += d;
+    ultimo = v.currentTime;
+  });
+  const sair = (viu, motivo) => {
     if (fim) return;
     fim = true;
     window.removeEventListener('resize', girar);
@@ -98,41 +109,67 @@ function apresTocar() {
     t.remove();
     document.documentElement.classList.remove('trava-scroll');
     apresAberta = false;
-    if (!viu) return toast('Não foi possível carregar o vídeo. Verifique a internet e tente de novo.', true);
-    store.set(APRES_VISTO, 1);
-    apresAbertura();
+    if (viu) {
+      store.set(APRES_VISTO, 1);
+      return apresAbertura();
+    }
+    try {
+      sessionStorage.setItem('nx-apres-depois', '1');
+    } catch {}
+    if (motivo === 'erro') toast('Não foi possível carregar o vídeo. Verifique a internet e tente de novo.', true);
+    else if (motivo === 'pulou')
+      toast('Assista ao vídeo todo, sem pular, para descobrir o tema Nexos 2027. Ele continua em Mais.');
   };
-  // um toque mostra quanto falta, o botão de pausar e o de voltar 10 s; somem sozinhos enquanto o vídeo toca
+  // um toque mostra os controles: voltar, 10 s para trás e para frente, pausar e a barra do tempo
   const ctl = t.querySelector('.ap-ctl'),
-    pp = ctl.querySelector('.ap-pp');
+    pp = ctl.querySelector('.ap-pp'),
+    barra = ctl.querySelector('.ap-barra'),
+    t1 = ctl.querySelector('.ap-t1'),
+    t2 = ctl.querySelector('.ap-t2');
   const IC_PAUSA =
       '<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
     IC_TOCA =
       '<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
-  let pausado = false;
+  let pausado = false,
+    arrastando = false;
   const pinta = () => {
-    const r = (v.duration || 0) - v.currentTime;
-    falta.textContent = r > 0 ? (r < 60 ? `Faltam ${Math.ceil(r)} s` : `Faltam ${apresTempo(r)}`) : '';
+    const d = v.duration || 0;
+    t1.textContent = apresTempo(v.currentTime);
+    t2.textContent = apresTempo(d);
+    if (!arrastando && d) barra.value = Math.round((v.currentTime / d) * 1000);
     pp.innerHTML = pausado ? IC_TOCA : IC_PAUSA;
     pp.setAttribute('aria-label', pausado ? 'Continuar' : 'Pausar');
   };
+  v.addEventListener('timeupdate', () => !ctl.hidden && pinta());
   const some = () => {
-    if (pausado) return;
-    falta.classList.remove('on');
+    if (pausado || arrastando) return;
     ctl.hidden = true;
   };
   const mostra = () => {
     pinta();
-    falta.classList.add('on');
     ctl.hidden = false;
     clearTimeout(tFalta);
-    tFalta = setTimeout(some, 3200);
+    tFalta = setTimeout(some, 3600);
   };
+  barra.addEventListener('input', () => {
+    arrastando = true;
+    if (v.duration) t1.textContent = apresTempo((barra.value / 1000) * v.duration);
+    clearTimeout(tFalta);
+  });
+  barra.addEventListener('change', () => {
+    if (v.duration) v.currentTime = (barra.value / 1000) * v.duration;
+    arrastando = false;
+    mostra();
+  });
   t.addEventListener('click', (e) => {
     if (!tocar.hidden) return;
+    if (e.target.closest('.ap-linha')) return;
     const b = e.target.closest('[data-ctl]');
     if (!b) return ctl.hidden ? mostra() : some();
-    if (b.dataset.ctl === 'voltar') v.currentTime = Math.max(0, v.currentTime - 10);
+    const c = b.dataset.ctl;
+    if (c === 'sair') return sair(false, 'saiu');
+    if (c === 'tras') v.currentTime = Math.max(0, v.currentTime - 10);
+    else if (c === 'frente') v.currentTime = Math.min((v.duration || 0) - 0.5, v.currentTime + 10);
     else {
       pausado = !pausado;
       if (pausado) v.pause();
@@ -143,12 +180,12 @@ function apresTocar() {
   tocar.addEventListener('click', (e) => {
     e.stopPropagation();
     tocar.hidden = true;
-    v.play().catch(() => sair(false));
+    v.play().catch(() => sair(false, 'erro'));
   });
   v.addEventListener('waiting', () => (carga.hidden = false));
   v.addEventListener('playing', () => (carga.hidden = true));
-  v.addEventListener('ended', () => sair(true));
-  v.addEventListener('error', () => sair(false));
+  v.addEventListener('ended', () => (visto >= (v.duration || 0) * 0.9 ? sair(true) : sair(false, 'pulou')));
+  v.addEventListener('error', () => sair(false, 'erro'));
   v.play().catch(() => (tocar.hidden = false));
 }
 /** quando o vídeo acaba, todo mundo passa para o tema novo: sai o tema e o layout que a pessoa tinha escolhido

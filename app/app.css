@@ -44915,3 +44915,46 @@ div.cd.cd-solto {
   height: 220px;
   background: inherit;
 }
+
+.ap-dica {
+  margin-top: 12px;
+  max-width: 30ch;
+  color: #7fd4ff;
+  font: 700 0.86rem/1.4 var(--f-b);
+}
+.ap-ctl {
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 0;
+  padding: 14px 18px 16px;
+}
+.ap-ctl .ap-sair {
+  align-self: flex-start;
+  width: auto;
+  height: 44px;
+  border-radius: 99px;
+  padding: 0 16px;
+  font: 800 0.9rem var(--f-b);
+  display: inline-flex;
+  align-items: center;
+}
+.ap-meio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+}
+.ap-linha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  font: 700 0.8rem var(--f-m);
+}
+.ap-barra {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  accent-color: #7fd4ff;
+}
