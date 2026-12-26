@@ -160,11 +160,38 @@ function orbitaHoje(x) {
       .filter(Boolean)
       .join(' · ');
     const feito = p && x.corrSem.find((c) => c.plano_id === p.id);
-    return `<a href="#/planilha" class="ob-dg${i === 0 ? ' hoje' : ''}" style="width:${100 - i * 5}%"><span class="ob-dd">${i === 0 ? 'hoje' : DS[new Date(d + 'T12:00:00').getDay()]}</span><span class="ob-dt"><b>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span>${feito ? '<span class="ob-ds">feito</span>' : ''}</a>`;
-  }).join('');
+    return `<a href="#/planilha" class="ob-dg c${i + 1}${i === 0 ? ' hoje' : ''}"><span class="ob-dd">${i === 0 ? 'hoje' : DS[new Date(d + 'T12:00:00').getDay()]}</span><span class="ob-dt"><b>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span>${feito ? '<span class="ob-ds">feito</span>' : ''}</a>`;
+  });
   const rec = document.getElementById('rec-box');
-  if (rec)
-    rec.insertAdjacentHTML('beforebegin', `<p class="sec-lbl">Próximos dias</p><div class="ob-deg">${deg}</div>`);
+  if (!rec) return;
+  // hoje fica fixo; os outros seis dias passam um a um na faixa de baixo (o primeiro repete no fim, para a volta ser contínua)
+  rec.insertAdjacentHTML(
+    'beforebegin',
+    `<p class="sec-lbl">Próximos dias</p><div class="ob-deg">${deg[0]}<div class="ob-rol"><div class="ob-rol-t">${deg.slice(1).join('')}${deg[1]}</div></div><div class="ob-rol-p" aria-hidden="true">${'<i></i>'.repeat(6)}</div></div>`,
+  );
+  const caixa = rec.previousElementSibling,
+    trilho = caixa.querySelector('.ob-rol-t'),
+    pts = [...caixa.querySelectorAll('.ob-rol-p i')];
+  let k = 0,
+    visto = true;
+  const marca = () => pts.forEach((p, i) => p.classList.toggle('on', i === k % 6));
+  marca();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return caixa.classList.add('ob-parado');
+  if (window.IntersectionObserver) new IntersectionObserver((v) => (visto = v[0].isIntersecting)).observe(caixa);
+  trilho.addEventListener('transitionend', () => {
+    if (k < 6) return;
+    k = 0;
+    trilho.style.transition = 'none';
+    trilho.style.transform = 'translateY(0)';
+  });
+  const tic = setInterval(() => {
+    if (!document.body.contains(trilho)) return clearInterval(tic);
+    if (!visto || document.hidden) return;
+    k++;
+    trilho.style.transition = '';
+    trilho.style.transform = `translateY(${-k * 58}px)`;
+    marca();
+  }, 2600);
 }
 // Mais: os setores em arco ao redor do símbolo; cada toque mostra os cards daquele setor
 function orbitaMais() {
