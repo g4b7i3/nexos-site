@@ -118,8 +118,7 @@ function orbitaHoje(x) {
   card.innerHTML = `<div class="ob-pal"><div class="ob-halo"></div><div class="ob-luzes"><div class="ob-luz"></div><div class="ob-luz b"></div><div class="ob-ponto"></div><div class="ob-ponto p2"></div></div>
       <button type="button" class="ob-disco" id="ob-disco"><svg viewBox="0 0 152 152" aria-hidden="true">${seg}</svg>
         <span class="ob-c">${simb}<b${tit.length > 12 ? ' class="lg"' : ''}>${esc(tit)}</b><small>${esc(sub)}</small>${acao ? `<i>${acao}</i>` : ''}</span></button></div>
-    <div class="ob-ata">${atalhos}</div>
-    <div class="ob-sem"><span>${dias} de 7 dias ativos nesta semana</span><span class="ob-pts" aria-hidden="true">${Array.from({ length: 7 }, (_, i) => `<i${i < dias ? ' class="on"' : ''}></i>`).join('')}</span></div>`;
+    <div class="ob-ata">${atalhos}</div>`;
   // fica depois da Leitura do tempo, e o treino detalhado vem colado logo abaixo
   const ancora = document.getElementById('calor-hoje') || document.getElementById('atend-hoje') || hero;
   ancora.after(card);
@@ -261,14 +260,13 @@ function orbitaAbertura(titulo) {
   document.querySelectorAll('.ob-ab').forEach((e) => e.remove());
   const el = document.createElement('div');
   el.className = 'ob-ab';
-  el.setAttribute('aria-hidden', 'true');
   el.innerHTML = `<i class="ob-ab-c c1"></i><i class="ob-ab-c c2"></i>
     <div class="ob-ab-m"><svg viewBox="${ORBITA_SIMB_VB}"><path class="ob-ab-f" d="${ORBITA_SIMB_D}"/><path class="ob-ab-t" pathLength="1" d="${ORBITA_SIMB_D}"/></svg>
       <small>sua evolução</small>
       <b>${titulo
         .split(' ')
         .map((w, i) => `<span style="animation-delay:${(1.15 + i * 0.13).toFixed(2)}s">${esc(w)}</span>`)
-        .join(' ')}</b><u></u></div>`;
+        .join(' ')}</b><u></u></div><button type="button" class="ob-ab-pular">Pular</button>`;
   document.body.appendChild(el);
   const fim = () => {
     orbitaAbT.forEach(clearTimeout);
