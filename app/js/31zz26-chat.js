@@ -1014,8 +1014,10 @@ async function chatDados() {
       )
     ).forEach((c) => (kmT[c.tenis_id] = (kmT[c.tenis_id] || 0) + (+c.distancia_m || 0) / 1000));
   tenis.forEach((t) => (t.km = (+t.km_inicial || 0) + (kmT[t.id] || 0)));
+  const equipe = await (typeof carregarEquipe === 'function' ? carregarEquipe() : Promise.resolve([])).catch(() => []);
   CHAT.dados = {
     hoje,
+    equipe: equipe || [],
     plano,
     corr,
     corridas,
@@ -1052,7 +1054,195 @@ const CHAT_PESSOAL =
   /\b(meu|minha|meus|minhas|eu|estou|to|tenho|fiz|corri|bebi|dormi|ultimo|ultima|hoje|amanha|quanto|quantos|quanta|quando|como (esta|foi|estou|vai))\b/;
 // perguntas sobre os dados do aluno. Tom: começa pelo que está bom, mostra o número real e aponta o próximo passo
 // do jeito que o treinador pediu. Nunca contradiz a planilha.
+// treinadores do aluno, com a área de cada um (mesma regra da tela Treinador)
+function chatTreinadores(equipe) {
+  const porId = Object.fromEntries((equipe || []).map((p) => [p.user_id, p]));
+  const l = [...new Set([S.me.treinador_corrida_id, S.me.treinador_forca_id, S.me.treinador_id])]
+    .filter((id) => id && porId[id])
+    .map((id) => ({
+      nome: porId[id].nome,
+      area:
+        id === S.me.treinador_forca_id
+          ? 'força'
+          : id === S.me.treinador_corrida_id
+            ? 'corrida'
+            : faz('corrida') && !S.me.treinador_corrida_id
+              ? 'corrida'
+              : faz('musculacao') && !S.me.treinador_forca_id
+                ? 'força'
+                : '',
+    }));
+  // corrida primeiro, depois força
+  return l.sort((x, y) => (x.area === 'corrida' ? 0 : 1) - (y.area === 'corrida' ? 0 : 1));
+}
+const chatDataBR = (iso) => {
+  const d = new Date(String(iso).length <= 10 ? iso + 'T12:00:00' : iso);
+  return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+};
 const CHAT_DADOS = [
+  // perguntas básicas sobre a conta: treinador, nome, matrícula, entrada, objetivo, modalidades, contato e idade
+  {
+    re: /quem (e|sao|eh|seria) (o |a |os )?(meu|meus|minha|nosso|nossos)s? (treinador|treinadores|treinadora|professor|professora|professores|prof|profe|coach|personal)|(nome|nomes) d(o|os|e|a) (meu |meus |minha )?(treinador|treinadores|treinadora|professor|professora|professores|prof|profe|coach|personal)|(treinador|treinadores|treinadora|professor|professora|professores|prof|profe|coach|personal) .*(nome dele|nome dela|como (ele |ela )?(se )?chama)|(meu|meus|minha) (treinador|treinadores|treinadora|professor|professora|professores|prof|profe|coach|personal) (e quem|sao quem|se chama|chama)|como (se )?chama (o |a )?(meu |minha )?(treinador|treinadores|treinadora|professor|professora|professores|prof|profe|coach|personal)|quem (e que )?me (treina|acompanha|orienta)|quem (monta|faz|passa|prescreve|cuida d[oa]) (o |a |os |as )?(meu|meus|minha|minhas) (treino|treinos|planilha|corrida|forca|musculacao)|(meu |minha )?(treinador|treinadores|treinadora|professor|professora|professores|prof|profe|coach|personal) de (corrida|forca|musculacao)/,
+    solto: true,
+    fn: (d) => {
+      const t = chatTreinadores(d.equipe),
+        ac = [['Falar com o treinador', '#/conversa']];
+      if (!t.length)
+        return {
+          p: ['O seu treinador aparece na aba Treinador, com a conversa de vocês e os horários de atendimento.'],
+          ac,
+        };
+      if (t.length === 1)
+        return {
+          p: [`Quem cuida do seu treino é ${t[0].nome}. Para falar com ${firstName(t[0].nome)}, use a aba Treinador.`],
+          ac,
+        };
+      return {
+        p: [
+          t
+            .map((x) =>
+              x.area ? `Na ${x.area}, quem cuida do seu treino é ${x.nome}.` : `${x.nome} também acompanha você.`,
+            )
+            .join(' '),
+          'Cada um tem a sua conversa com você na aba Treinador.',
+        ],
+        ac,
+      };
+    },
+  },
+  {
+    re: /(e|sao|eh) (bom|boa|bons|competente|competentes|confiavel|confiaveis|qualificado|qualificados|de confianca)\b.*\?*$|posso confiar n[oa]s? (meu |meus |minha )?(treinador|treinadores|professor|professores|planilha|treino)/,
+    solto: true,
+    fn: () =>
+      /treinador|professor|\bprof|coach|gabriel|orlando|nexos|(minha|a|essa) planilha|^(o |esse |este |meu )?treino( de hoje| da planilha)? (e|eh) bom/.test(
+        CHAT.agora || '',
+      )
+        ? {
+            p: [
+              'Pode confiar. O seu treino é montado e acompanhado pelos professores da Nexos, que olham os seus registros no app e ajustam a planilha conforme o seu corpo responde.',
+            ],
+            ac: [['Falar com o treinador', '#/conversa']],
+          }
+        : null,
+  },
+  {
+    re: /(trocar|mudar|troca|mudanca) de (treinador|professor|prof|coach)|(quero|queria|posso ter) (outro|outra) (treinador|professor|treinadora|professora)/,
+    solto: true,
+    fn: () => ({
+      p: ['Esse assunto é direto com a equipe da Nexos. Escreva na aba Treinador, que eles combinam com você.'],
+      ac: [['Falar com o treinador', '#/conversa']],
+    }),
+  },
+  {
+    re: /qual (e )?(o )?(seu|teu) nome|como (voce|vc|tu|vcs) (se )?chama|quem (e|eh) (voce|vc|tu)\b|voce (e|eh) (quem|o que|uma ia|um robo|uma pessoa|humano)/,
+    solto: true,
+    fn: () => {
+      const i = chatIdx((b) => /^Eu sou o chat da Nexos/.test(b.r));
+      return i >= 0 ? { p: [CN_BASE[i].r] } : null;
+    },
+  },
+  {
+    re: /qual (e )?(o )?meu nome|como (e que )?(eu )?me chamo|sabe (o )?meu nome|quem sou eu|como voce me chama/,
+    solto: true,
+    fn: () => ({
+      p: [
+        `Você é ${S.me.nome}${S.me.apelido ? `, e aqui no app aparece como ${S.me.apelido}` : ''}. Para mudar o nome ou o apelido, abra o seu perfil.`,
+      ],
+      ac: [['Abrir o perfil', '#/perfil']],
+    }),
+  },
+  {
+    re: /matricula|numero de aluno|meu numero na nexos/,
+    fn: () =>
+      S.me.matricula
+        ? { p: [`A sua matrícula na Nexos é a de número ${S.me.matricula}.`], ac: [['Abrir o perfil', '#/perfil']] }
+        : {
+            p: ['A sua matrícula ainda não aparece no app. O seu treinador pode confirmar o número para você.'],
+            ac: [['Falar com o treinador', '#/conversa']],
+          },
+  },
+  {
+    re: /(desde quando|ha quanto tempo|quanto tempo|quando) .*(sou aluno|sou aluna|estou na nexos|to na nexos|entrei|comecei na nexos|treino com voces|treino na nexos|faco parte)|quando (eu )?(entrei|comecei) na nexos|tempo de nexos/,
+    solto: true,
+    fn: (d) => {
+      if (!S.me.criado_em) return null;
+      const dias = Math.max(0, Math.round((new Date(d.hoje) - new Date(isoDia(new Date(S.me.criado_em)))) / 864e5)),
+        meses = Math.floor(dias / 30.44),
+        ha =
+          dias < 1
+            ? 'hoje'
+            : dias < 60
+              ? `há ${dias} ${dias === 1 ? 'dia' : 'dias'}`
+              : meses < 24
+                ? `há ${meses} meses`
+                : `há ${Math.floor(meses / 12)} anos`;
+      return {
+        p: [
+          `Você entrou no app da Nexos em ${chatDataBR(S.me.criado_em)}, ${ha}. Cada semana cumprida desde então conta.`,
+        ],
+      };
+    },
+  },
+  {
+    re: /qual (e )?(o )?meu objetivo|meu objetivo (e|qual)|objetivo (que )?(eu )?(cadastrei|coloquei|informei|tenho)|qual objetivo/,
+    fn: () =>
+      S.me.objetivo
+        ? {
+            p: [
+              `O objetivo que está no seu cadastro é: ${String(S.me.objetivo).slice(0, 200)}`,
+              'A sua planilha é montada em cima dele. Se o objetivo mudou, avise o seu treinador.',
+            ],
+            ac: [['Falar com o treinador', '#/conversa']],
+          }
+        : {
+            p: [
+              'Você ainda não informou um objetivo. Conte ao seu treinador o que você quer alcançar, e a planilha passa a mirar nisso.',
+            ],
+            ac: [['Falar com o treinador', '#/conversa']],
+          },
+  },
+  {
+    re: /(quais|qual|que) .*(minhas modalidades|minha modalidade|modalidades? (eu )?(faco|tenho|treino))|o que eu (treino|faco) na nexos|(faco|treino) (corrida|musculacao|forca) (ou|e) (corrida|musculacao|forca)\b.*\?/,
+    fn: () => {
+      const m = [faz('corrida') && 'corrida', faz('musculacao') && 'musculação'].filter(Boolean);
+      return {
+        p: [
+          m.length
+            ? `Na Nexos você treina ${m.join(' e ')}. Os treinos ficam na sua planilha.`
+            : 'Os seus treinos ficam na planilha.',
+        ],
+        ac: [['Abrir a planilha', '#/planilha']],
+      };
+    },
+  },
+  {
+    re: /(qual|que) .*(meu )?(e-?mail|telefone|celular|whatsapp|zap) .*(cadastr|esta|tenho|registr)|(meu|qual meu|qual o meu|qual e o meu) (e-?mail|telefone|celular|whatsapp)( cadastrado)?$/,
+    fn: () => ({
+      p: [
+        [S.me.email && `O e-mail do seu cadastro é ${S.me.email}.`, S.me.telefone && `O telefone é ${S.me.telefone}.`]
+          .filter(Boolean)
+          .join(' ') || 'O seu contato ainda não está preenchido no cadastro.',
+        'Para corrigir, abra o seu perfil.',
+      ],
+      ac: [['Abrir o perfil', '#/perfil']],
+    }),
+  },
+  {
+    re: /(qual|quantos) .*(minha idade|anos (eu )?tenho)|quando (e|eh) (o )?meu aniversario|meu aniversario|minha data de nascimento|quando (eu )?nasci/,
+    fn: (d) => {
+      if (!S.me.nascimento)
+        return {
+          p: ['A sua data de nascimento ainda não está no cadastro. Você pode preencher no seu perfil.'],
+          ac: [['Abrir o perfil', '#/perfil']],
+        };
+      const n = String(S.me.nascimento).slice(0, 10),
+        idade = +d.hoje.slice(0, 4) - +n.slice(0, 4) - (d.hoje.slice(5) < n.slice(5) ? 1 : 0);
+      return {
+        p: [`No seu cadastro, você nasceu em ${chatDataBR(n)} e tem ${idade} anos.`],
+        ac: [['Abrir o perfil', '#/perfil']],
+      };
+    },
+  },
   {
     re: /treino (de |do dia de )?hoje|o que (eu )?(faco|tenho|vou fazer) hoje|qual (e )?(o )?(meu )?treino\b/,
     fn: (d) => {
@@ -1417,6 +1607,7 @@ async function chatResponder1(n) {
       if (d.re.test(n) && (d.solto || CHAT_PESSOAL.test(n) || !top || top.nota < 6)) {
         let r = null;
         try {
+          CHAT.agora = n;
           r = d.fn(await chatDados());
         } catch (e) {
           console.error(e);
