@@ -119,15 +119,15 @@ function orbitaHoje(x) {
       <button type="button" class="ob-disco" id="ob-disco"><svg viewBox="0 0 152 152" aria-hidden="true">${seg}</svg>
         <span class="ob-c">${simb}<b${tit.length > 12 ? ' class="lg"' : ''}>${esc(tit)}</b><small>${esc(sub)}</small>${acao ? `<i>${acao}</i>` : ''}</span></button></div>
     <div class="ob-ata">${atalhos}</div>`;
-  // fica depois da Leitura do tempo, e o treino detalhado vem colado logo abaixo
+  // depois da Leitura do tempo vem o treino de hoje detalhado e, logo abaixo dele, o card do disco
   const ancora = document.getElementById('calor-hoje') || document.getElementById('atend-hoje') || hero;
-  ancora.after(card);
   const lbl = document.getElementById('hoje-treino-lbl'),
     pilha = lbl && lbl.nextElementSibling;
   if (lbl && pilha) {
-    card.after(lbl);
+    ancora.after(lbl);
     lbl.after(pilha);
-  }
+    pilha.after(card);
+  } else ancora.after(card);
   // fora da tela as luzes param, para não gastar bateria
   if (window.IntersectionObserver)
     new IntersectionObserver((v) => card.classList.toggle('ob-pausa', !v[0].isIntersecting)).observe(card);
