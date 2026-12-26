@@ -1051,7 +1051,7 @@ const chatSemDado = (oQue, rota, rotulo) => ({
   ac: rota ? [[rotulo, rota]] : null,
 });
 const CHAT_PESSOAL =
-  /\b(meu|minha|meus|minhas|eu|estou|to|tenho|fiz|corri|bebi|dormi|ultimo|ultima|hoje|amanha|quanto|quantos|quanta|quando|como (esta|foi|estou|vai))\b/;
+  /\b(meu|minha|meus|minhas|eu|mim|comigo|sou|estou|to|tenho|fiz|corri|bebi|dormi|ultimo|ultima|hoje|amanha|quanto|quantos|quanta|quando|como (esta|foi|estou|vai))\b/;
 // perguntas sobre os dados do aluno. Tom: começa pelo que está bom, mostra o número real e aponta o próximo passo
 // do jeito que o treinador pediu. Nunca contradiz a planilha.
 // treinadores do aluno, com a área de cada um (mesma regra da tela Treinador)
@@ -1139,6 +1139,72 @@ const CHAT_DADOS = [
     fn: () => {
       const i = chatIdx((b) => /^Eu sou o chat da Nexos/.test(b.r));
       return i >= 0 ? { p: [CN_BASE[i].r] } : null;
+    },
+  },
+  // "detalhe todo o meu perfil": junta o cadastro e os números de corredor numa resposta só
+  {
+    re: /\b(meu|o meu|todo (o )?meu) perfil\b|perfil (de|como) (corredor|corredora|atleta|aluno|aluna)|(me descreva|me descreve|descreva (eu|a mim)|fale (de|sobre) mim|fala (de|sobre) mim|me conta sobre mim|resumo (sobre|de) mim|meu resumo|me resuma)|sabe\w* (sobre|de) mim|^(de|sobre) mim$|\b(conta|conte|diga|diz|escreva|descreva) .*(sobre|de) mim\b|me (escreva|descreva) como (atleta|corredor|corredora|aluno|aluna)|quem sou eu como (atleta|corredor|corredora)|(meus|todos os meus) (dados|numeros)$|como (eu )?sou como (atleta|corredor|corredora)/,
+    solto: true,
+    fn: (d) => {
+      // "onde edito meu perfil" continua indo para a tela
+      if (
+        /\b(onde|editar|edito|mudar|mudo|trocar|troco|alterar|altero|foto|cor|cores|tema|senha|sair)\b/.test(
+          CHAT.agora || '',
+        )
+      )
+        return {
+          p: ['Os seus dados, a foto e as cores do app ficam no seu perfil. Lá você confere e edita tudo.'],
+          ac: [['Abrir o perfil', '#/perfil']],
+        };
+      const r = d.res,
+        nome = chatNome(),
+        seq = chatSemanas(d.corr.map((c) => c.data).concat(d.sess.map((s) => s.iniciado_em)), d.hoje),
+        tr = chatTreinadores(d.equipe),
+        mods = [faz('corrida') && 'corrida', faz('musculacao') && 'musculação'].filter(Boolean),
+        longa = d.corridas.reduce((m, c) => Math.max(m, (+c.distancia_m || 0) / 1000), 0),
+        pf = faz('corrida') ? perfilCorrida(S.me) : null,
+        tp = d.tenis.find((t) => t.principal) || d.tenis[0],
+        p = [],
+        tiles = [];
+      let quem = `Você é ${S.me.nome}`;
+      if (S.me.criado_em) quem += `, na Nexos desde ${chatDataBR(S.me.criado_em)}`;
+      if (mods.length) quem += `, e treina ${mods.join(' e ')}`;
+      p.push(quem + '.');
+      if (tr.length)
+        p.push(
+          tr.length === 1
+            ? `Quem cuida do seu treino é ${tr[0].nome}.`
+            : tr.map((x) => (x.area ? `Na ${x.area}, ${x.nome}` : x.nome)).join('. ') + '.',
+        );
+      if (S.me.objetivo) p.push(`Seu objetivo: ${String(S.me.objetivo).slice(0, 160)}`);
+      const fatos = [];
+      if (seq > 1) fatos.push(`${seq} semanas seguidas de treino`);
+      if (r.n4) fatos.push(`${r.n4} ${r.n4 === 1 ? 'corrida' : 'corridas'} e ${chatKm(r.km4)} nas últimas 4 semanas`);
+      if (r.pace4) fatos.push(`ritmo médio de ${fmtPace(r.pace4)}`);
+      if (longa >= 1) fatos.push(`maior corrida dos últimos 6 meses com ${chatKm(longa)}`);
+      if (d.sess.length)
+        fatos.push(`${d.sess.length} ${d.sess.length === 1 ? 'treino' : 'treinos'} de força no último mês`);
+      if (fatos.length) p.push('Como atleta, hoje: ' + fatos.join(', ') + '.');
+      else p.push('Os seus números de treino aparecem aqui assim que você registrar os primeiros treinos.');
+      if (pf && pf.paces && pf.paces.leve)
+        p.push(
+          `Seu ritmo leve, pelo teste, fica em ${faixaPace(pf.paces.leve)}${pf.paces.limiar ? ` e o de limiar em ${faixaPace(pf.paces.limiar)}` : ''}.`,
+        );
+      const extra = [];
+      if (d.prova) extra.push(`próxima prova: ${d.prova.titulo}, em ${chatDataBR(d.prova.data)}`);
+      if (tp) extra.push(`tênis ${tp.nome} com ${Math.round(tp.km)} km`);
+      if (extra.length) p.push(extra.join('; ').replace(/^./, (c) => c.toUpperCase()) + '.');
+      if (seq) tiles.push([seq + ' sem', 'em sequência']);
+      if (r.km4) tiles.push([chatKm(r.km4), 'em 4 semanas']);
+      if (r.pace4) tiles.push([fmtPace(r.pace4), 'ritmo médio']);
+      return {
+        p: [`Aqui está o seu perfil, ${nome}.`].concat(p),
+        tiles,
+        ac: [
+          ['Ver a Evolução', '#/historico'],
+          ['Abrir o perfil', '#/perfil'],
+        ],
+      };
     },
   },
   {
