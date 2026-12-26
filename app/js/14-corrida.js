@@ -882,6 +882,7 @@ const CARD_STATS = [
   ['rota', 'Percurso'],
   ['data', 'Data'],
   ['logo', 'Logo Nexos'],
+  ['slogan', 'Slogan'],
 ];
 // modelos do card (inspirados nos stickers de corrida, com a cara da Nexos)
 const CARD_LAYOUTS = [
@@ -2966,6 +2967,9 @@ async function desenharCard(cv, c, o) {
         .join('  ·  ');
     txt(linhaS, W / 2, yb + 100, `800 36px ${FB}`, tx, 'center', 4);
     logo(W / 2, yb + 170, 180);
+  } else if (L.startsWith('hx_')) {
+    // card de Hyrox (31zz24-hyrox-card.js)
+    hxCardDesenhar({ ctx, W, H, post, o, c, V, txt, larg, tx, AC, branco, FB, FH, logoTexto, dataTxt, yTopo, cabe });
   } else if (L === 'atividade') {
     // força, funcional, pedal e outros treinos do relógio: painel de vidro (a foto aparece borrada atrás), números
     // grandes e separados, o corpo inteiro com os músculos trabalhados e um rodapé com a marca e a data
@@ -3828,6 +3832,9 @@ async function abrirCardCorrida(c, plano) {
   c._serie = serieDe(c, plano);
   c._prova = ehProvaC(c, plano);
   c._distProva = plano && plano.tipo === 'prova' ? +plano.distancia_km || 0 : 0;
+  // Hyrox: qualquer treino pode sair como Hyrox; abre assim quando virou simulado ou tem Hyrox no nome
+  if (!('_hx' in c)) c._hx = c._forca ? null : await hxCardSimulado(c.id);
+  c._hxm = hxCardModo(c);
   try {
     await Promise.all(
       ["800 100px 'Unbounded'", "400 100px 'Unbounded'", "700 40px 'Manrope'", "500 40px 'Manrope'"].map((f) =>
@@ -3908,6 +3915,7 @@ async function abrirCardCorrida(c, plano) {
       }
     } catch {}
   }
+  if (c._hxm) hxCardPreparar(c, o, V);
   try {
     o.local = localStorage.getItem('nx-card-loc-' + c.id) || '';
     o.locEstilo = localStorage.getItem('nx-card-loc-estilo') === 'placa' ? 'placa' : 'rota';
@@ -3917,7 +3925,7 @@ async function abrirCardCorrida(c, plano) {
   }
   // dados de outras atividades para os modelos de recorde, mesmo percurso, semana e constância (no máximo 5 s de espera)
   c._x =
-    c._forca || c._ativ || c._bike
+    c._forca || c._ativ || c._bike || c._hxm
       ? {}
       : await Promise.race([cardContexto(c).catch(() => ({})), new Promise((res) => setTimeout(() => res({}), 5000))]);
   // corrida com recorde abre direto no card do recorde
@@ -3925,68 +3933,73 @@ async function abrirCardCorrida(c, plano) {
   const temParc = (c.parciais || []).length >= 2;
   const temTiros = tirosDe(c).length >= (c._serie.qual ? 1 : 2),
     temClima = !!((c.rota && c.rota.length) || (c.analise && c.analise.extras && c.analise.extras.temp_med != null));
-  const modelos = c._ativ
-    ? [['atividade', 'Treino']]
-    : c._forca
-      ? [
-          ['atividade', 'Músculos trabalhados'],
-          ['forca', 'Exercícios e cargas'],
-        ]
-      : CARD_LAYOUTS.map(([k, l]) => [k, k === 'tiros' ? c._serie.titulo : k === 'nome' ? c._serie.nome : l]).filter(
-          ([k]) =>
-            ((k !== 'parciais' && k !== 'parciais_total') || temParc) &&
-            (k !== 'tiros' || temTiros) &&
-            (!ehBikeIndoor(c) || !['gigante', 'altimetria'].includes(k)) &&
-            (!c._bike ||
-              ![
-                'recorde',
-                'mesmo',
-                'semana',
-                'constancia',
-                'pace_km',
-                'vo2',
-                'tiros',
-                'nome',
-                'parciais',
-                'parciais_total',
-                'velocidade',
-              ].includes(k)) &&
-            (k !== 'nome' || !!c._serie.nome) &&
-            (!k.startsWith('clima') || temClima) &&
-            (!['mapa', 'sobre', 'ficha_mapa', 'lado', 'percurso', 'mesmo'].includes(k) ||
-              (c.rota && c.rota.length > 1)) &&
-            (k !== 'recorde' || !!c._x.recorde) &&
-            (k !== 'mesmo' || !!c._x.igual) &&
-            (k !== 'semana' || !!c._x.semana) &&
-            (k !== 'constancia' || !!c._x.const) &&
-            (k !== 'pace_km' || parcKm(c).length >= 3) &&
-            (k !== 'altimetria' || !!altDe(c)) &&
-            (k !== 'zonas_fc' || !!cardZonasFC(c)) &&
-            (k !== 'zonas_pot' || !!cardZonasPot(c)) &&
-            (k !== 'efeito' || !!cardTE(c)) &&
-            (k !== 'vo2' || !!c._x.vo2) &&
-            (k !== 'velocidade' || !!cardVel(c)) &&
-            (k !== 'gigante' || !!V.dist),
-        );
-  if (!c._x.recorde && temTiros && c._serie.rep) o.layout = 'tiros';
+  const modelos = c._hxm
+    ? hxCardModelos(c)
+    : c._ativ
+      ? [['atividade', 'Treino']]
+      : c._forca
+        ? [
+            ['atividade', 'Músculos trabalhados'],
+            ['forca', 'Exercícios e cargas'],
+          ]
+        : CARD_LAYOUTS.map(([k, l]) => [k, k === 'tiros' ? c._serie.titulo : k === 'nome' ? c._serie.nome : l]).filter(
+            ([k]) =>
+              ((k !== 'parciais' && k !== 'parciais_total') || temParc) &&
+              (k !== 'tiros' || temTiros) &&
+              (!ehBikeIndoor(c) || !['gigante', 'altimetria'].includes(k)) &&
+              (!c._bike ||
+                ![
+                  'recorde',
+                  'mesmo',
+                  'semana',
+                  'constancia',
+                  'pace_km',
+                  'vo2',
+                  'tiros',
+                  'nome',
+                  'parciais',
+                  'parciais_total',
+                  'velocidade',
+                ].includes(k)) &&
+              (k !== 'nome' || !!c._serie.nome) &&
+              (!k.startsWith('clima') || temClima) &&
+              (!['mapa', 'sobre', 'ficha_mapa', 'lado', 'percurso', 'mesmo'].includes(k) ||
+                (c.rota && c.rota.length > 1)) &&
+              (k !== 'recorde' || !!c._x.recorde) &&
+              (k !== 'mesmo' || !!c._x.igual) &&
+              (k !== 'semana' || !!c._x.semana) &&
+              (k !== 'constancia' || !!c._x.const) &&
+              (k !== 'pace_km' || parcKm(c).length >= 3) &&
+              (k !== 'altimetria' || !!altDe(c)) &&
+              (k !== 'zonas_fc' || !!cardZonasFC(c)) &&
+              (k !== 'zonas_pot' || !!cardZonasPot(c)) &&
+              (k !== 'efeito' || !!cardTE(c)) &&
+              (k !== 'vo2' || !!c._x.vo2) &&
+              (k !== 'velocidade' || !!cardVel(c)) &&
+              (k !== 'gigante' || !!V.dist),
+          );
+  if (!c._hxm && !c._x.recorde && temTiros && c._serie.rep) o.layout = 'tiros';
   if (!modelos.some(([k]) => k === o.layout))
     o.layout = modelos.some(([k]) => k === 'classico') ? 'classico' : modelos[0][0];
   const seg = (k, ops, val) =>
     `<div class="seg card-seg" data-o="${k}">${ops.map(([v, l]) => `<button type="button" data-v="${v}" class="${val === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const disponivel0 = (k) =>
-    c._ativ
-      ? ['dist', 'tempo', 'fc', 'kcal', 'data', 'logo'].includes(k) && (k === 'data' || k === 'logo' || !!V[k])
-      : c._forca
-        ? k === 'logo' || k === 'data' || (k === 'tempo' && !!V.tempo)
-        : k === 'rota'
-          ? c.rota && c.rota.length > 1
-          : k === 'data' || k === 'logo'
-            ? true
-            : !!V[k];
+    c._hxm
+      ? hxCardDisp(k, V)
+      : c._ativ
+        ? ['dist', 'tempo', 'fc', 'kcal', 'data', 'logo'].includes(k) && (k === 'data' || k === 'logo' || !!V[k])
+        : c._forca
+          ? k === 'logo' || k === 'data' || (k === 'tempo' && !!V.tempo)
+          : k === 'rota'
+            ? c.rota && c.rota.length > 1
+            : k === 'data' || k === 'logo'
+              ? true
+              : !!V[k];
   openSheet(
     `<p class="eyebrow">Compartilhar</p><div class="h2" style="margin-top:4px">${c._forca || c._ativ ? 'Card do treino' : c._bike ? (ehBikeIndoor(c) ? 'Card da bike indoor' : 'Card do pedal') : 'Card da corrida'}</div>
     <div class="card-prev ${o.fundo === 'transparente' ? 'xadrez' : ''}" id="cd-prev"><canvas id="cd-cv"></canvas></div>
     <div class="cd-zoom"><button type="button" class="icon-btn sm" data-z="-1" aria-label="Diminuir">−</button><span class="tiny dim">Pince com 2 dedos para aumentar ou diminuir e arraste para mover</span><button type="button" class="icon-btn sm" data-z="1" aria-label="Aumentar">+</button><button type="button" class="link-btn tiny" id="cd-reset">Centralizar</button></div>
+    ${hxCardComoHTML(c)}
     <div class="field"><span>Fundo</span>${seg(
       'fundo',
       [
@@ -4003,7 +4016,8 @@ async function abrirCardCorrida(c, plano) {
     <div class="field"${c._forca ? ' hidden' : ''}><span>Nome no card</span><div class="chips wrap" id="cd-nome">${NOMES_CARD_ATIV.map((n) => `<button type="button" class="chip${n === o.nomeAtiv ? ' on' : ''}" data-n="${n}">${n}</button>`).join('')}</div></div>`
         : ''
     }
-    <div class="field"${c._ativ ? ' hidden' : ''}><span>Modelo</span><div class="card-gal" id="cd-gal">${modelos.map(([k, l]) => `<button type="button" class="cg-it ${k === o.layout ? 'on' : ''}" data-lay="${k}"><span class="cg-cv"><canvas></canvas></span><small>${l}</small></button>`).join('')}</div></div>
+    <div class="field"${c._ativ && !c._hxm ? ' hidden' : ''}><span>Modelo</span><div class="card-gal" id="cd-gal">${modelos.map(([k, l]) => `<button type="button" class="cg-it ${k === o.layout ? 'on' : ''}" data-lay="${k}"><span class="cg-cv"><canvas></canvas></span><small>${l}</small></button>`).join('')}</div></div>
+    ${c._hxm ? hxCardEstHTML(o) : ''}
     <div class="grid2"><div class="field"><span>Formato</span>${seg(
       'formato',
       [
@@ -4037,6 +4051,7 @@ async function abrirCardCorrida(c, plano) {
         inp = r.querySelector('#cd-foto'),
         dica = r.querySelector('#cd-dica');
       const salvar = () => {
+        if (c._hxm) return hxCardSalvar(c, o);
         try {
           localStorage.setItem(
             'nx-card',
@@ -4087,6 +4102,10 @@ async function abrirCardCorrida(c, plano) {
           }
         }, 60);
       };
+      hxCardMontar(r, c, o, plano, () => {
+        salvar();
+        pinta();
+      });
       r.querySelector('#cd-gal').onclick = (e) => {
         const b = e.target.closest('[data-lay]');
         if (!b) return;
