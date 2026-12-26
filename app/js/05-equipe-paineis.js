@@ -949,6 +949,7 @@ function alunoMais() {
   document.getElementById('mais-tour').onclick = () => iniciarTour();
   secaoNotificacoes(document.getElementById('mais-notif')).catch(() => {});
   hxaFaixas($app).catch(() => {});
+  orbitaMais();
   // marca quantas dicas foram publicadas desde a última visita
   const vistoD = store.get('nx-dicas-visto') || '1970-01-01';
   sb.from('nx_dicas')

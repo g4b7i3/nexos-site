@@ -1349,6 +1349,7 @@ async function alunoHoje() {
     )}</div>
     </div></div>
     <button class="fab-reg mini" id="fab-reg" aria-label="Registrar">${I.plus}</button>`;
+  orbitaHoje({ planoSem, corrSem, corrDoDia, prox, descanso, sessoes });
   ligarRelogio();
   cartaoChamadaAtiva();
   cartaoAgenda().catch(() => {});

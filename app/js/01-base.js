@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261225220951';
+const NX_BUILD = 'v20261226004540';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -62,7 +62,8 @@ const MODO_DO_ESTILO = {
 function sazonalAplicar() {
   const de = document.documentElement,
     d = new Date();
-  const natal = d.getMonth() === 11 && d.getDate() <= 27;
+  // o layout Órbita (em teste) vale só no visual padrão, sem a época do ano
+  const natal = de.dataset.layout !== 'orbita' && d.getMonth() === 11 && d.getDate() <= 27;
   if (natal) de.dataset.sazonal = 'natal';
   else delete de.dataset.sazonal;
   if (natal && d.getDate() === 25) de.dataset.dia25 = '';
@@ -891,6 +892,7 @@ function setDock(items) {
     eu;
   $dock.classList.toggle('d7', items.filter((it) => !/so-desk|so-tab/.test(it.cls || '')).length > 6);
   $dock.hidden = false;
+  orbitaDock();
 }
 const MODS = [
   ['musculacao', 'Musculação'],
