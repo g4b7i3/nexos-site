@@ -711,3 +711,89 @@ a('treino', ['posso caminhar no meio da corrida', 'correr e caminhar funciona', 
 a('treino', ['esteira ou rua qual é melhor', 'treinar só na esteira'],
   'O esforço e a mecânica são parecidos na esteira e na rua em ritmos leves e moderados. A rua prepara melhor para vento, piso e curvas da prova. Dá para usar as duas; avise no registro quando for esteira.',
   'esteira rua melhor diferenca so esteira', 'Van Hooren et al. 2020')
+
+# ---------------- PERGUNTAS SOBRE A VIDA E SOBRE SI (tom: acolhe, não promete o que não sabe, liga ao treino) ----------------
+a('mente', ['qual o sentido da vida', 'a vida tem sentido', 'para que a gente vive', 'por que eu existo', 'qual o sentido de tudo isso'],
+  'Essa pergunta acompanha a humanidade desde sempre, e cada pessoa encontra a própria resposta. Muita gente encontra sentido em cuidar de quem ama, em fazer bem o seu trabalho e em se tornar um pouco melhor a cada dia. O treino ajuda nisso, porque mostra na prática que o esforço de hoje aparece amanhã.',
+  'sentido vida existir existencia viver proposito por que existo')
+a('mente', ['qual é o meu propósito', 'não sei o que quero da vida', 'estou perdido na vida', 'não sei o que fazer da vida'],
+  'Propósito costuma aparecer aos poucos, no que você faz com cuidado e no que faz falta quando você não faz. Enquanto a resposta grande não chega, vale cuidar do que está ao alcance: dormir bem, treinar, conversar com quem você gosta. Passos pequenos clareiam o caminho.',
+  'proposito perdido rumo caminho futuro vida quero')
+a('mente', ['por que eu corro', 'por que as pessoas correm', 'qual o sentido de correr', 'para que correr'],
+  'Cada um tem o seu motivo: saúde, cabeça mais leve, uma prova, um tempo só seu. Correr também ensina coisas que servem fora da pista, como paciência e constância. O seu motivo pode mudar com os anos, e tudo bem.',
+  'por que correr sentido motivo razao corrida')
+a('mente', ['vale a pena treinar', 'vale a pena todo esse esforço', 'por que treinar', 'para que treinar tanto'],
+  'Vale. Quem treina com regularidade ganha fôlego, força, sono melhor e mais disposição para o dia, e isso aparece na escada do prédio e no fim da tarde. O esforço de cada treino volta para a sua vida.',
+  'vale pena esforco treinar compensa adianta')
+a('mente', ['será que eu vou conseguir', 'vou conseguir', 'e se eu não conseguir', 'e se eu falhar', 'tenho medo de fracassar'],
+  'Você vai chegando um treino de cada vez. Ninguém precisa resolver a meta inteira hoje, só o treino de hoje. Se um dia sair ruim, ele ensina alguma coisa e o próximo vem. O seu treinador ajusta o caminho com você.',
+  'conseguir falhar fracassar medo sera capaz dar conta')
+a('mente', ['estou velho demais para começar', 'comecei tarde demais', 'sou velho para correr', 'ainda dá tempo de começar'],
+  'Dá tempo. O corpo responde ao treino em qualquer idade: força, fôlego e equilíbrio melhoram em quem começa aos 40, aos 60 e depois. A sua planilha respeita o seu ponto de partida, e o que conta é a regularidade.',
+  'velho idade tarde comecar tempo velha idoso')
+a('mente', ['sou um fracasso', 'eu só erro', 'nada dá certo para mim', 'sou um inútil', 'eu não presto'],
+  'Um dia ruim ou uma fase difícil não definem quem você é. Você está aqui, cuidando de si, e isso já diz muito. Escolha uma coisa pequena para fazer bem hoje. Se esse peso estiver grande, converse com alguém de confiança ou com o seu treinador.',
+  'fracasso inutil erro nada certo presto lixo')
+a('mente', ['eu sou suficiente', 'eu sou bom o bastante', 'será que sou capaz', 'eu mereço'],
+  'Você é suficiente do jeito que está hoje, e pode continuar crescendo a partir daí. O treino serve para você ficar melhor para a sua vida, no seu tempo.',
+  'suficiente bastante capaz mereco merecer valor')
+a('mente', ['o que é felicidade', 'como ser feliz', 'como ser mais feliz'],
+  'Felicidade costuma estar mais na rotina do que nos grandes momentos: sono em dia, corpo em movimento, gente querida por perto e alguma coisa que dê orgulho de fazer. O exercício regular melhora o humor, então você já está cuidando de uma parte importante.',
+  'felicidade feliz alegria bem estar')
+a('mente', ['o que é sucesso', 'como ter sucesso na vida', 'como vencer na vida'],
+  'Sucesso é chegar perto do que importa para você, e isso muda de pessoa para pessoa. No treino ele aparece como constância: semanas cumpridas pesam mais do que um dia brilhante. Na vida costuma funcionar igual.',
+  'sucesso vencer vitoria vida conquistar')
+a('mente', ['por que é tão difícil', 'por que a vida é difícil', 'por que tudo é tão difícil', 'a vida é injusta'],
+  'As coisas que valem costumam pedir esforço, e sentir o peso disso é humano. Dividir em partes pequenas ajuda: o treino de hoje, a tarefa de agora. Descansar também faz parte do caminho. Se estiver pesado, divida com alguém de confiança.',
+  'dificil dificuldade injusta injustica pesado duro')
+a('mente', ['estou me sentindo sozinho', 'me sinto sozinha', 'solidão', 'não tenho amigos'],
+  'Sentir-se só dói, e muita gente passa por isso. No treino você tem companhia: os seus treinadores acompanham você, e a turma da Nexos está no Mural e nos eventos. Mandar uma mensagem para alguém hoje já é um bom começo.',
+  'sozinho sozinha solidao amigos isolado')
+a('mente', ['tenho medo da morte', 'tenho medo de envelhecer', 'penso muito na morte'],
+  'Esse medo é dos mais humanos que existem. Pensar na finitude pode lembrar a gente de cuidar do que importa agora: a saúde, as pessoas, o que dá gosto de fazer. Se ele estiver tirando o seu sono, vale conversar com um psicólogo.',
+  'medo morte envelhecer finitude morrer velhice')
+a('mente', ['deus existe', 'você acredita em deus', 'qual a religião certa'],
+  'Essa é uma questão de fé, e cada pessoa tem a sua resposta. Eu respeito todas. Se a sua fé dá força a você, ela também ajuda no treino.',
+  'deus religiao fe acredita igreja espiritual')
+a('mente', ['o que acontece depois da morte', 'existe vida após a morte'],
+  'Ninguém sabe com certeza, e as tradições religiosas e filosóficas respondem de jeitos diferentes. O que está ao nosso alcance é viver bem o tempo que temos, com saúde e perto de quem a gente gosta.',
+  'depois morte vida apos alem')
+a('cotidiano', ['você tem sentimentos', 'você sente alguma coisa', 'você fica triste', 'você é feliz'],
+  'Eu sou o chat do app, um programa, e não sinto como você sente. Fui feito para acompanhar os seus treinos e apoiar você, e é isso que eu faço em cada resposta.',
+  'sentimentos sente sentir emocao feliz triste voce')
+a('cotidiano', ['você gosta de mim', 'você me ama', 'você é meu amigo', 'posso ser seu amigo'],
+  'Estou aqui para ajudar você sempre que precisar. Sou um programa, então amizade de verdade fica com as pessoas da sua vida, e eu sigo do seu lado no treino.',
+  'gosta ama amigo amizade voce')
+a('cotidiano', ['você pensa', 'você é inteligente', 'você é de verdade', 'você existe', 'você tem consciência'],
+  'Eu existo como parte do app: leio os seus dados e procuro a melhor resposta numa base montada pela equipe da Nexos. Pensar como uma pessoa eu não penso. O que eu sei fazer bem é explicar o seu treino.',
+  'pensa inteligente verdade existe consciencia robo voce')
+a('mente', ['estou com medo', 'tenho medo', 'estou assustado'],
+  'Medo aparece quando alguma coisa importa para a gente. Diga do que é o medo, se quiser, que eu tento ajudar. Se for do treino ou da prova, o seu treinador também orienta.',
+  'medo assustado receio')
+a('mente', ['motivação ou disciplina', 'o que é disciplina', 'como não depender de motivação'],
+  'Motivação vem e vai. Disciplina é fazer o combinado mesmo no dia sem vontade, e ela fica mais fácil com horário fixo, roupa separada na véspera e meta pequena. Cada treino cumprido reforça o hábito.',
+  'disciplina motivacao vontade habito depender')
+a('treino', ['correr todo dia é bom', 'posso correr todos os dias', 'preciso correr todo dia', 'treinar todo dia faz mal'],
+  'Quem define os seus dias de corrida é a planilha. Ela alterna os treinos e o descanso na dose certa para você, e o descanso é parte do treino. Se quiser correr mais dias, combine com o seu treinador.',
+  'todo dia todos dias diariamente correr treinar sempre descanso')
+a('mente', ['estou com preguiça de treinar', 'tenho preguiça', 'que preguiça', 'bateu a preguiça'],
+  'Acontece com todo mundo, inclusive com atleta experiente. Combine com você só os primeiros 10 minutos: na maioria das vezes o corpo aquece e o treino sai. Depois, o registro no app fica como prova de que você foi.',
+  'preguica preguicoso vontade moleza')
+a('mente', ['eu odeio correr', 'não gosto de correr', 'correr é chato', 'não gosto de treinar'],
+  'Tem dia que correr não é gostoso mesmo, e isso passa. O que costuma mudar a relação com a corrida é o ritmo leve, em que dá para conversar, e a sensação de dever cumprido depois. Conte ao seu treinador o que mais incomoda, que ele ajusta.',
+  'odeio gosto chato detesto correr treinar')
+a('mente', ['quero desistir do treino', 'vou desistir', 'penso em parar de treinar', 'vou parar de correr'],
+  'Antes de parar, fale com o seu treinador: muitas vezes um ajuste na planilha resolve o que está pesando. Você já construiu uma base com os treinos que fez, e ela continua sua. Um passo menor hoje ainda é um passo.',
+  'desistir parar largar abandonar treino correr')
+a('mente', ['o que é ser atleta', 'o que faz um bom atleta', 'como ser um bom atleta', 'como ser um bom corredor'],
+  'Atleta é quem treina com constância, respeita o descanso e aprende com cada treino. Tempo e pódio são consequência. Quem cumpre a planilha semana após semana já é atleta.',
+  'atleta bom corredor ser definicao')
+a('mente', ['tenho orgulho de mim', 'estou orgulhoso', 'estou feliz', 'hoje estou muito feliz', 'estou me sentindo bem'],
+  'Que bom ler isso. Guarde esse momento, porque ele é resultado do que você vem fazendo. Se quiser, registre no Diário do caderno para lembrar depois.',
+  'orgulho orgulhoso feliz alegre bem contente')
+a('mente', ['estou com raiva', 'estou irritado', 'estou com ódio', 'estou estressado com tudo'],
+  'Raiva é energia, e dá para usar a favor. Respire fundo por um minuto, beba uma água e, se for dia de treino, vá no ritmo da planilha, que o movimento ajuda a acalmar. Depois, com calma, olhe de novo para o que irritou.',
+  'raiva irritado odio bravo nervoso')
+a('mente', ['você acha que eu vou bater minha meta', 'vou bater meu recorde', 'vou conseguir correr a prova', 'vou conseguir terminar a prova'],
+  'Você está no caminho para isso. Meta se constrói treino a treino, e a sua planilha foi montada mirando nela. Cumpra os treinos no ritmo que o seu treinador passou e acompanhe os números em Evolução.',
+  'meta recorde prova conseguir bater terminar completar')

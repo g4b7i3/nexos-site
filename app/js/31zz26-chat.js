@@ -1294,6 +1294,46 @@ const CHAT_DADOS = [
       };
     },
   },
+  // "eu sou bom atleta?": começa pelo sim e mostra os números reais do aluno
+  {
+    re: /\b(sou|seria|to sendo|estou sendo|me acho|me considero) (um |uma |muito |mt |tao )*(bom|boa|otimo|otima|ruim|pessimo|pessima|mau|ma|fraco|fraca|lento|lenta|devagar|mediano|mediana)( (atleta|corredor|corredora|aluno|aluna|nisso|na corrida|no treino|na musculacao))?\b|\b(sou|ja sou|me considero|posso me considerar|da para me chamar de) (um |uma )?(atleta|corredor|corredora)\b|(levo|leve|levar) jeito|jeito (pra|para|de|com|pro) (correr|a corrida|corrida|isso|treinar|a coisa|atleta)|tenho (talento|futuro|potencial|jeito)|sirvo (pra|para) (correr|corrida|isso|treinar)|nasci (pra|para) (correr|isso)/,
+    solto: true,
+    fn: (d) => {
+      // "sou bom em matemática?" é outro assunto: só vale para treino, corrida e força
+      if (/\b(em|de) (?!corrida|treino|treinar|correr|musculacao|forca|tudo|nada)[a-z]{3,}/.test(CHAT.agora || ''))
+        return null;
+      const r = d.res,
+        seq = chatSemanas(d.corr.map((c) => c.data).concat(d.sess.map((s) => s.iniciado_em)), d.hoje),
+        nome = chatNome(),
+        fim = 'Continue cumprindo a planilha no ritmo que o seu treinador passou, que os resultados acompanham.',
+        tiles = [];
+      if (seq) tiles.push([seq + ' sem', 'em sequência']);
+      if (r.km4) tiles.push([chatKm(r.km4), 'em 4 semanas']);
+      if (d.sess.length) tiles.push([String(d.sess.length), 'treinos de força']);
+      if (!r.n4 && !d.sess.length && !seq)
+        return {
+          p: [
+            `Você é atleta desde o primeiro treino, ${nome}. Atleta é quem treina com constância, e você já começou. Siga a planilha desta semana e os seus números aparecem aqui.`,
+          ],
+          ac: [['Abrir a planilha', '#/planilha']],
+        };
+      const fatos = [
+        seq > 1 && `${seq} semanas seguidas de treino`,
+        r.n4 && `${r.n4} ${r.n4 === 1 ? 'corrida' : 'corridas'} nas últimas 4 semanas, somando ${chatKm(r.km4)}`,
+        !r.n4 &&
+          d.sess.length &&
+          `${d.sess.length} ${d.sess.length === 1 ? 'treino' : 'treinos'} de força registrados no último mês`,
+      ].filter(Boolean);
+      return {
+        p: [
+          `Você é atleta, ${nome}, e está no caminho certo. Atleta é quem treina com constância, e os seus números mostram isso${fatos.length ? ': ' + fatos.join(' e ') : ''}.`,
+          fim,
+        ],
+        tiles,
+        ac: [['Ver a Evolução', '#/historico']],
+      };
+    },
+  },
   {
     re: /evolu|(ritmo|tempo) (esta |ta )?(caindo|baixando|melhor|melhorando)|melhor(ei|ando|ar)|progred|estou indo bem|to indo bem|estou bem no treino|estagn|parado no mesmo|nao (estou|to) (evoluindo|melhorando)/,
     solto: true,
