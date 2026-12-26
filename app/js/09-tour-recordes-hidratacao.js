@@ -378,6 +378,7 @@ async function iniciarTour() {
     box.innerHTML = '<p class="small muted">Carregando…</p>';
     luz.style.opacity = '0';
     alvo = await esperarEl(p.sel);
+    orbitaRevelar(alvo);
     if (!alvo) {
       if (i < passos.length - 1) return vai(i + 1);
     }
@@ -1349,7 +1350,21 @@ async function alunoHoje() {
     )}</div>
     </div></div>
     <button class="fab-reg mini" id="fab-reg" aria-label="Registrar">${I.plus}</button>`;
-  orbitaHoje({ planoSem, corrSem, corrDoDia, prox, descanso, sessoes });
+  orbitaHoje({
+    planoSem,
+    corrSem,
+    corrDoDia,
+    prox,
+    descanso,
+    sessoes,
+    // musculação marcada para um dia (desta semana com as trocas de dia; das próximas, pelos dias fixos)
+    forcaDia: (d) => {
+      if (!fM || !forcaLib || (dispDe(S.me).off_forca || []).includes(dsemIdx(d))) return null;
+      const sem = isoDia(inicioSemana(dia(d))),
+        esta = sem === isoDia(inicioSemana());
+      return ativos.find((t) => treinoNoDia(t, dsemIdx(d), esta ? movHj : [], sem, esta ? avulHj : [])) || null;
+    },
+  });
   ligarRelogio();
   cartaoChamadaAtiva();
   cartaoAgenda().catch(() => {});

@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261226012617';
+const NX_BUILD = 'v20261226015243';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -90,6 +90,8 @@ function aplicarTema(t) {
       t === 'escuro'
         ? getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#050c1c'
         : '#f3f6fb';
+  // trocar de tema ou de paleta liga ou desliga o layout Órbita (na carga, o arquivo dele ainda não existe)
+  if (typeof orbitaAplicar === 'function' && typeof S !== 'undefined') orbitaAplicar();
 }
 // paletas de cor: mudam os destaques e os cards escuros; o fundo (claro ou escuro) continua sendo escolhido à parte
 const PALETAS = [
@@ -873,6 +875,7 @@ function staffSistema() {
 function setDock(items) {
   if (!items) {
     $dock.hidden = true;
+    orbitaAplicar();
     return;
   }
   const cur = location.hash || '#/';

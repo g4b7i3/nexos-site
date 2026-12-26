@@ -22,24 +22,33 @@ const orbitaSvg = (d) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const orbitaPolar = (cx, cy, r, g) => [cx + r * Math.cos((g * Math.PI) / 180), cy + r * Math.sin((g * Math.PI) / 180)];
 
+// vale só no tema padrão da Nexos (claro ou escuro): quem escolhe outra paleta ou outro tema continua com o visual dele
 function orbitaOn() {
-  return !!(S.user && !S.staff && !S.espiar && ORBITA_IDS.includes(S.user.id));
+  const d = document.documentElement.dataset;
+  return !!(
+    S.user &&
+    !S.staff &&
+    !S.espiar &&
+    ORBITA_IDS.includes(S.user.id) &&
+    !d.estilo &&
+    (d.paleta || 'nexos') === 'nexos'
+  );
 }
-// liga ou desliga a camada; o layout novo vale no visual padrão da Nexos (claro ou escuro, sem época do ano)
+// liga ou desliga a camada (e, com ela, a época do ano: o layout novo não tem tema de Natal)
 function orbitaAplicar() {
   const de = document.documentElement,
     on = orbitaOn();
-  if (on) {
-    const mudou = de.dataset.layout !== 'orbita';
-    de.dataset.layout = 'orbita';
-    delete de.dataset.paleta;
-    delete de.dataset.estilo;
-    if (mudou) sazonalAplicar();
-  } else if (de.dataset.layout) {
-    delete de.dataset.layout;
-    sazonalAplicar();
-  }
+  if (on === (de.dataset.layout === 'orbita')) return on;
+  if (on) de.dataset.layout = 'orbita';
+  else delete de.dataset.layout;
+  sazonalAplicar();
   return on;
+}
+// no tour, o item pode estar num setor fechado do Mais: abre o setor dele
+function orbitaRevelar(el) {
+  const g = el && el.closest('.ob-grupo');
+  const b = g && g.hidden && document.querySelector(`.ob-pla[data-g="${g.dataset.g}"]`);
+  if (b) b.click();
 }
 // barra de baixo: uma bolha desliza até a aba aberta e abre um recorte na barra
 function orbitaDock() {
@@ -120,6 +129,9 @@ function orbitaHoje(x) {
     card.after(lbl);
     lbl.after(pilha);
   }
+  // fora da tela as luzes param, para não gastar bateria
+  if (window.IntersectionObserver)
+    new IntersectionObserver((v) => card.classList.toggle('ob-pausa', !v[0].isIntersecting)).observe(card);
   document.getElementById('ob-disco').onclick = () => {
     if (!corr && x.prox) return void (location.hash = '#/treino/' + x.prox.id);
     const el = alvo && $app.querySelector(alvo);
@@ -133,8 +145,21 @@ function orbitaHoje(x) {
     const d = isoDia(Date.now() + i * 864e5),
       ps = x.planoSem.filter((p) => p.data === d),
       p = ps.find((q) => !semCorrida(q)) || ps[0];
-    const t = p ? (p.tipo === 'folga' ? 'Descanso' : p.titulo || nomeTipo(p.tipo)) : 'Sem treino marcado';
-    const s = p && p.distancia_km ? `${f1(+p.distancia_km)} km` : p && p.duracao_min ? `${p.duracao_min} min` : '';
+    const fo = x.forcaDia(d),
+      corrida = p && p.tipo !== 'folga';
+    const t = corrida
+      ? p.titulo || nomeTipo(p.tipo)
+      : fo
+        ? fo.titulo || 'Musculação'
+        : p
+          ? 'Descanso'
+          : 'Sem treino marcado';
+    const s = [
+      corrida && p.distancia_km ? `${f1(+p.distancia_km)} km` : corrida && p.duracao_min ? `${p.duracao_min} min` : '',
+      fo ? (corrida ? 'e musculação' : 'musculação') : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
     const feito = p && x.corrSem.find((c) => c.plano_id === p.id);
     return `<a href="#/planilha" class="ob-dg${i === 0 ? ' hoje' : ''}" style="width:${100 - i * 5}%"><span class="ob-dd">${i === 0 ? 'hoje' : DS[new Date(d + 'T12:00:00').getDay()]}</span><span class="ob-dt"><b>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span>${feito ? '<span class="ob-ds">feito</span>' : ''}</a>`;
   }).join('');
@@ -162,6 +187,14 @@ function orbitaMais() {
     if (!ancora) ancora = el;
     grupos[grupos.length - 1].nos.push(el);
   });
+  // o Yoga é alongamento: sai dos destaques e vai para o setor dele
+  const yoga = grupos[0].nos.find((n) => n.matches('.yg-banner')),
+    gAl = grupos.find((g) => g.ic === 'mob');
+  if (yoga && gAl) {
+    grupos[0].nos.splice(grupos[0].nos.indexOf(yoga), 1);
+    gAl.nos.unshift(yoga);
+    if (ancora === yoga) ancora = grupos[0].nos[0] || gAl.nos[1] || yoga;
+  }
   const vivos = grupos.filter((g) => g.nos.some((n) => n.tagName === 'A' || n.querySelector('a, button')));
   if (vivos.length < 2 || !ancora) return;
   let sel = 0;
@@ -249,7 +282,9 @@ function orbitaAbertura(titulo) {
     setTimeout(() => $app.classList.remove('ob-entra'), 4400),
   ];
 }
-window.addEventListener('hashchange', () => {
-  const m = /^#\/historico\/([a-z]+)/.exec(location.hash);
-  if (m && ORBITA_TOPICOS[m[1]] && orbitaOn()) orbitaAbertura(ORBITA_TOPICOS[m[1]]);
+window.addEventListener('hashchange', (e) => {
+  const m = /^#\/historico\/([a-z]+)$/.exec(location.hash);
+  // só ao entrar no tópico a partir da tela Evolução (ao voltar de uma tela de dentro, não repete)
+  if (m && ORBITA_TOPICOS[m[1]] && /#\/historico$/.test(e.oldURL || '') && orbitaOn())
+    orbitaAbertura(ORBITA_TOPICOS[m[1]]);
 });

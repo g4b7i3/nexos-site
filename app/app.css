@@ -42981,6 +42981,38 @@ html[data-layout='orbita'] .btn {
 .ob-grupo .stack > #mais-notif {
   grid-column: 1 / -1;
 }
+.ob-grupo .stack {
+  align-items: stretch;
+}
+.ob-grupo .stack > * {
+  margin: 0 !important;
+}
+/* sobrou um card sozinho na última linha: ele ocupa a linha inteira */
+.ob-grupo .stack > a.list-item:last-of-type:nth-of-type(odd) {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  min-height: 0;
+}
+.ob-grupo .stack .list-item {
+  height: 100%;
+}
+/* o bloco das notificações ocupa a linha inteira: vai para o fim, para não abrir buraco na grade */
+.ob-grupo .stack > #mais-notif {
+  order: 9;
+}
+.ob-grupo .stack > #mais-notif .list-item {
+  flex-direction: row;
+  align-items: center;
+  min-height: 0;
+}
+.ob-pausa *,
+.ob-pausa *::after {
+  animation-play-state: paused !important;
+}
+html:not([data-layout='orbita']) .ob-bol {
+  display: none;
+}
 .ob-grupo .stack > .list-item:only-child {
   flex-direction: row;
   align-items: center;
