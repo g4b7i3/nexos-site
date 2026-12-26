@@ -162,7 +162,8 @@ function orbitaHoje(x) {
     const feito = p && x.corrSem.find((c) => c.plano_id === p.id);
     return `<a href="#/planilha" class="ob-dg c${i + 1}${i === 0 ? ' hoje' : ''}"><span class="ob-dd">${i === 0 ? 'hoje' : DS[new Date(d + 'T12:00:00').getDay()]}</span><span class="ob-dt"><b>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span>${feito ? '<span class="ob-ds">feito</span>' : ''}</a>`;
   });
-  const rec = document.getElementById('rec-box');
+  // fica lá embaixo, logo acima do card Sua semana
+  const rec = $app.querySelector('.semana-comp') || document.getElementById('rec-box');
   if (!rec) return;
   // hoje fica fixo; os outros seis dias passam um a um na faixa de baixo (o primeiro repete no fim, para a volta ser contínua)
   rec.insertAdjacentHTML(
