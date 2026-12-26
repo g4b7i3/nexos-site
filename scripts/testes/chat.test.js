@@ -29,7 +29,7 @@ const topo = (t) => {
 };
 
 // base íntegra
-ok(CN_BASE.length >= 250, 'base com menos de 250 respostas');
+ok(CN_BASE.length >= 300, 'base com menos de 300 respostas');
 ok(
   CN_BASE.every((b) => b.q && b.q.length && b.r && b.r.length > 20),
   'resposta vazia na base',

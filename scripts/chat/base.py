@@ -98,8 +98,8 @@ a('forca', ['treino de força ajuda na corrida', 'por que corredor faz musculaç
   'Ajuda muito. A força melhora a economia de corrida, que é gastar menos energia no mesmo ritmo, e reduz o risco de lesão por sobrecarga. Na Nexos, corrida e força andam juntas no mesmo plano.',
   'musculacao forca economia lesao', 'Blagrove et al. 2018; Lauersen et al. 2014')
 a('forca', ['quantas repetições devo deixar sobrando', 'preciso ir até a falha', 'o que é repetições sobrando'],
-  'Terminar a série com 1 a 3 repetições sobrando dá o mesmo ganho que ir até não aguentar mais, com menos cansaço. No app, anote quantas ainda conseguiria fazer: é isso que ajusta as suas próximas cargas.',
-  'falha rir reserva repeticoes', 'Refalo et al. 2023')
+  'Não precisa ir até não aguentar mais. Para ganhar força, parar com algumas repetições sobrando dá resultado parecido, com menos cansaço. Para ganhar massa muscular, terminar perto do limite ajuda um pouco mais. No app, anote quantas ainda conseguiria fazer: é isso que ajusta as suas próximas cargas.',
+  'falha rir reserva repeticoes ate a falha', 'Robinson et al. 2024; Refalo et al. 2023')
 a('forca', ['como ganhar massa muscular', 'como acontece a hipertrofia'],
   'O músculo cresce com treino de força bem feito e progressivo, proteína suficiente ao longo do dia e sono. O treino dá o estímulo; a comida e o descanso constroem.',
   'hipertrofia massa musculo crescer', 'Morton et al. 2018')
@@ -555,3 +555,159 @@ a('forca', ['o que é treino de força A e B', 'por que tenho treino A e treino 
 a('forca', ['o que é série e repetição', 'o que é descanso entre séries', 'o que significa 3x10'],
   'Repetição é cada vez que você faz o movimento. Série é um grupo de repetições seguidas. 3 × 10 são três séries de dez repetições, com um descanso entre elas. O descanso deixa você repetir a série com qualidade.',
   'serie repeticao 3x10 descanso intervalo series reps')
+
+
+# ================= FORÇA: o que a ciência mais recente mostra (a dose de cada aluno é a da planilha) =================
+PF = ' O número certo para você é o que está na sua planilha.'
+a('forca', ['quantas séries por semana para crescer', 'quantas séries devo fazer', 'volume de treino de força', 'fazer mais séries dá mais resultado'],
+  'Mais séries por semana para um músculo trazem mais ganho de massa, mas cada série a mais rende menos que a anterior. Para a força, esse retorno diminui ainda mais rápido: poucas séries bem feitas já dão boa parte do resultado.' + PF,
+  'series semana volume quantas dose hipertrofia forca', 'Pelland et al. 2025; Schoenfeld et al. 2017')
+a('forca', ['quantas vezes por semana treinar cada músculo', 'frequência do treino de força', 'treinar o mesmo músculo dois dias seguidos'],
+  'Para a massa muscular, o que mais conta é o total de séries na semana; dividir em 1, 2 ou 3 dias muda pouco. Para a força, repetir o movimento mais vezes na semana ajuda, porque força também é técnica.' + PF,
+  'frequencia vezes semana musculo dividir', 'Pelland et al. 2025; Schoenfeld et al. 2019')
+a('forca', ['é melhor muito peso e poucas repetições ou pouco peso e muitas', 'carga alta ou carga baixa', 'quantas repetições para hipertrofia', 'peso leve dá resultado'],
+  'Para ganhar massa, cargas leves e pesadas funcionam de forma parecida, desde que a série termine perto do limite. Para ganhar força máxima, cargas mais pesadas são melhores. Por isso a planilha combina as duas ao longo do ciclo.',
+  'carga alta baixa pesado leve repeticoes faixa hipertrofia forca maxima', 'Lopez et al. 2021; Schoenfeld et al. 2017')
+a('forca', ['quanto tempo descansar entre as séries', 'descanso curto ou longo', 'posso descansar menos para acabar rápido'],
+  'Descansos mais longos, de 1 a 3 minutos, deixam você repetir a série com a mesma qualidade, e isso tende a dar mais resultado do que descansar bem pouco. Em exercícios pesados e com vários músculos, vale descansar mais. O tempo de descanso do seu treino já aparece no app.',
+  'descanso intervalo entre series minutos tempo', 'Singer et al. 2024; Schoenfeld et al. 2016')
+a('forca', ['preciso fazer o movimento completo', 'o que é amplitude de movimento', 'meia repetição funciona'],
+  'Fazer o movimento com boa amplitude, principalmente na parte em que o músculo fica mais alongado, tende a dar mais ganho de massa do que repetições curtas. Vá até onde consegue controlar, sem dor.',
+  'amplitude movimento completo parcial alongado meia repeticao', 'Wolf et al. 2023')
+a('forca', ['devo fazer o movimento devagar', 'velocidade da repetição', 'descer devagar no exercício'],
+  'Não existe uma velocidade mágica. Repetições de 2 a 8 segundos no total dão resultado parecido. O que importa é controlar a descida, sem deixar o peso cair, e subir com intenção.',
+  'velocidade cadencia tempo repeticao devagar excentrica descida controlar', 'Schoenfeld et al. 2015')
+a('forca', ['máquina ou peso livre', 'aparelho é pior que barra', 'halter ou máquina'],
+  'Máquinas e pesos livres dão ganhos parecidos de massa muscular. A força melhora mais no tipo de exercício que você treina. O melhor é o que você executa bem e com segurança; a planilha escolhe pensando nisso.',
+  'maquina aparelho peso livre barra halter', 'Haugen et al. 2023')
+a('forca', ['como aumentar a carga', 'quando subir o peso', 'o que é sobrecarga progressiva', 'subo o peso ou as repetições'],
+  'O corpo evolui quando o treino fica um pouco mais difícil com o tempo. Dá para progredir aumentando o peso ou as repetições, e os dois caminhos funcionam. No app, registre o que fez e quantas repetições sobraram: a carga da próxima vez sai daí.',
+  'aumentar carga subir peso progressao sobrecarga progressiva', 'Plotkin et al. 2022')
+a('forca', ['qual a diferença entre força e hipertrofia', 'ficar forte é o mesmo que ficar grande'],
+  'Hipertrofia é o músculo aumentar de tamanho. Força é quanto peso você consegue mover, e depende também do sistema nervoso e da técnica. Dá para ficar mais forte sem crescer muito, principalmente no começo.',
+  'diferenca forca hipertrofia tamanho neural')
+a('forca', ['correr atrapalha o ganho de massa', 'cardio atrapalha a musculação', 'o que é treino concorrente', 'corrida queima músculo'],
+  'Fazer corrida e força juntas não atrapalha o ganho de massa nem de força máxima. O que pode cair um pouco é a potência, quando os dois treinos ficam colados na mesma sessão. Por isso a planilha organiza os dias e a ordem.',
+  'concorrente cardio atrapalha interferencia corrida musculacao juntos queima musculo', 'Schumann et al. 2022')
+a('forca', ['por que corredor precisa de força', 'musculação melhora a corrida', 'força pesada ou leve para corredor', 'corredor deve pegar peso'],
+  'Para quem corre, a força com cargas altas e os saltos melhoram a economia de corrida e o desempenho, sem aumentar o peso corporal de forma relevante. Muitas repetições com peso bem leve não trazem esse efeito. Por isso a força da Nexos tem carga de verdade.',
+  'corredor forca economia carga alta pesado pliometria desempenho', 'Llanos-Lagos et al. 2024; Blagrove et al. 2018')
+a('forca', ['força diminui o risco de lesão', 'musculação previne lesão'],
+  'Músculos, tendões e ossos mais fortes aguentam melhor a carga da corrida. Programas de força bem feitos reduzem lesões no esporte em geral. Na corrida a evidência é menos direta, mas aponta na mesma direção, e a constância na força é o que faz diferença.',
+  'lesao prevencao forca risco tendao osso', 'Lauersen et al. 2018')
+a('forca', ['quanto de força para manter', 'vou perder músculo se parar uma semana', 'treino mínimo para não perder'],
+  'Manter é bem mais fácil do que ganhar. Um treino por semana, com a mesma carga, costuma segurar a força e a massa por semanas. Uma semana parado não apaga o que você construiu.',
+  'manter manutencao minimo perder parar semana destreino', 'Spiering et al. 2021; Bickel et al. 2011')
+a('forca', ['o que é memória muscular', 'volto rápido depois de parar a musculação'],
+  'Quem já treinou recupera força e massa mais rápido do que levou para ganhar da primeira vez. Parte dessa adaptação fica guardada no músculo e no sistema nervoso. Recomece com menos carga e suba aos poucos.',
+  'memoria muscular voltar recuperar parado', 'Snijders et al. 2020')
+a('forca', ['se não ficar dolorido o treino não funcionou', 'dor muscular é sinal de resultado', 'não senti dor depois do treino'],
+  'Dor no dia seguinte não mede a qualidade do treino. Ela aparece mais com exercício novo ou com mais volume do que o costume, e diminui conforme o corpo se adapta. O que mostra resultado é a carga e as repetições subindo com o tempo.',
+  'dolorido dor muscular sinal resultado funcionou', 'Damas et al. 2018')
+a('forca', ['por que tem semana leve na força', 'o que é deload', 'preciso de semana de descanso na musculação'],
+  'A semana mais leve reduz o cansaço acumulado e deixa o corpo pronto para o bloco seguinte. Os estudos mostram que ela não atrapalha o ganho de massa, e pode ser bem leve sem precisar parar de treinar.',
+  'deload semana leve descanso reduzir', 'Coleman et al. 2024')
+a('forca', ['mulher fica musculosa demais', 'mulher responde igual ao treino de força', 'treino de força para mulher'],
+  'Mulheres ganham força e massa muscular na mesma proporção que homens, em relação ao ponto de partida. Ficar muito musculosa exige anos de treino voltado para isso. A força também protege os ossos, o que importa bastante para a mulher.',
+  'mulher feminino musculosa responde igual', 'Roberts et al. 2020')
+a('forca', ['idoso pode fazer musculação', 'força depois dos 60', 'musculação na terceira idade'],
+  'Pode e deve, com orientação. O treino de força aumenta a força e a massa muscular em qualquer idade, melhora o equilíbrio e reduz o risco de queda. A carga começa leve e sobe aos poucos.',
+  'idoso idade 60 terceira idade velho envelhecer sarcopenia', 'Fragala et al. 2019')
+a('forca', ['força ajuda os ossos', 'musculação e osteoporose', 'corrida fortalece o osso'],
+  'O osso responde a carga e impacto. Treino de força com carga e saltos estimula a densidade óssea mais do que atividades sem impacto. Quem tem osteoporose ou osteopenia precisa de liberação e orientação médica antes.',
+  'osso ossos densidade ossea osteoporose osteopenia', 'Watson et al. 2018')
+a('forca', ['posso perder gordura só da barriga', 'abdominal queima barriga', 'emagrecer uma parte do corpo'],
+  'Não dá para escolher de onde a gordura sai. Fazer abdominal fortalece o abdômen, mas a gordura diminui no corpo todo, com o tempo, por alimentação, treino e sono. Para o seu plano alimentar, procure um nutricionista.',
+  'gordura localizada barriga abdominal queimar emagrecer parte', 'Ramirez-Campillo et al. 2013')
+a('forca', ['ordem dos exercícios importa', 'qual exercício fazer primeiro'],
+  'O exercício feito primeiro é o que mais evolui em força, porque você está descansado. Por isso os movimentos principais costumam vir no começo do treino. Siga a ordem que está no app.',
+  'ordem exercicios primeiro sequencia', 'Nunes et al. 2021')
+a('forca', ['preciso aquecer antes da musculação', 'como aquecer para o treino de força'],
+  'Alguns minutos de movimento leve e uma ou duas séries com pouca carga do primeiro exercício já preparam o corpo. Não precisa de aquecimento longo.',
+  'aquecer aquecimento musculacao forca series leves')
+a('forca', ['exercício em uma perna só é melhor', 'por que faço exercício unilateral'],
+  'Exercícios em uma perna, como o afundo e o agachamento búlgaro, treinam força, equilíbrio e controle do quadril, e ajudam a diminuir diferenças entre os lados. Como a corrida acontece em uma perna de cada vez, eles fazem sentido para o corredor.',
+  'unilateral uma perna afundo bulgaro equilibrio')
+a('forca', ['para que serve fortalecer o core', 'o que é core', 'abdominal ajuda na corrida'],
+  'Core é o conjunto de músculos do tronco e do quadril. Ele estabiliza o corpo para as pernas e os braços fazerem força. Um core forte ajuda a manter a postura quando o cansaço chega.',
+  'core abdomen tronco prancha estabilidade')
+a('forca', ['por que fortalecer a panturrilha', 'panturrilha é importante para correr'],
+  'A panturrilha e o tendão de Aquiles são os que mais trabalham na corrida: absorvem e devolvem energia a cada passo. Panturrilhas fortes sustentam o ritmo e protegem o tendão.',
+  'panturrilha aquiles tendao soleo gemeos')
+a('forca', ['o que é treino isométrico', 'para que serve ficar parado segurando'],
+  'No isométrico o músculo faz força sem movimento, como na prancha ou segurando uma posição. Ele ganha força naquele ângulo e costuma ser bem tolerado por tendões sensíveis.',
+  'isometrico isometria parado segurar prancha', 'Rio et al. 2015')
+a('forca', ['posso treinar força no mesmo dia da corrida', 'força antes ou depois da corrida'],
+  'Pode. Quando os dois caem no mesmo dia, o ideal é dar algumas horas entre eles e fazer primeiro o treino mais importante do dia. A sua planilha já define os dias e a ordem.',
+  'mesmo dia forca corrida antes depois ordem', 'Schumann et al. 2022')
+a('forca', ['quanto tempo para ver resultado na musculação', 'em quanto tempo o músculo cresce'],
+  'A força sobe já nas primeiras semanas, porque o sistema nervoso aprende o movimento. O aumento do músculo aparece depois, em geral a partir de 6 a 10 semanas de treino constante.',
+  'tempo resultado musculacao crescer semanas', 'Damas et al. 2018')
+
+# ================= CORRIDA: o que a ciência mais recente mostra =================
+a('treino', ['quanto posso aumentar a corrida por vez', 'regra dos 10 por cento', 'posso fazer um longão bem maior que o anterior'],
+  'O maior risco de lesão por sobrecarga aparece quando um único treino passa muito do mais longo que você fez nos últimos 30 dias. Um estudo com mais de 5 mil corredores encontrou risco maior já acima de 10%. Por isso a planilha da Nexos aumenta o longão aos poucos.',
+  'aumentar 10 por cento regra longao salto distancia lesao sobrecarga', 'Frandsen et al. 2025')
+a('treino', ['o que é treino polarizado', 'o que é 80/20', 'polarizado ou piramidal'],
+  'São formas de distribuir a intensidade. Nas duas, a maior parte do treino é leve. No polarizado, o restante é quase todo forte; no piramidal, há mais treino moderado e de limiar e pouco treino muito forte. Os estudos mostram resultados próximos, e o que as duas têm em comum é a base leve.',
+  'polarizado piramidal 80 20 distribuicao intensidade', 'Rosenblat et al. 2025; Seiler 2010')
+a('treino', ['o que é o método norueguês', 'o que é duplo limiar', 'treino de limiar controlado por lactato'],
+  'É uma forma de treinar com muito volume leve e sessões de limiar bem controladas, em repetições com pausa curta, sem passar do ponto. O controle da intensidade permite somar mais tempo em ritmo forte com menos desgaste.',
+  'noruegues norueguesa duplo limiar lactato ingebrigtsen', 'Casado et al. 2023')
+a('treino', ['correr mais km melhora a maratona', 'volume ou intensidade o que importa mais', 'os melhores treinam mais devagar'],
+  'Em dados de treino de mais de 100 mil maratonistas, os mais rápidos corriam mais quilômetros por semana, e quase toda essa diferença vinha de volume leve. O treino forte era parecido entre os grupos.',
+  'volume km maratona rapidos leve intensidade importa', 'Muniz-Pumares et al. 2024')
+a('treino', ['o que é durabilidade', 'por que quebro no final da prova', 'resistência à fadiga'],
+  'Durabilidade é a capacidade de manter o rendimento depois de muito tempo correndo. Dois corredores com o mesmo teste descansados podem render diferente no fim de uma prova longa. Ela melhora com volume, longões e força.',
+  'durabilidade fadiga final quebrar resistencia', 'Jones 2024; Maunder et al. 2021')
+a('treino', ['o que é deriva cardíaca', 'por que o batimento sobe no mesmo ritmo', 'frequência subindo no longão'],
+  'Em treinos longos, o batimento sobe aos poucos mesmo no mesmo ritmo. Isso vem do calor, da perda de líquido e do cansaço. Quando essa subida diminui com as semanas, é sinal de que a sua base aeróbia melhorou.',
+  'deriva cardiaca batimento sobe mesmo ritmo desacoplamento', 'Coyle & González-Alonso 2001')
+a('treino', ['como o corpo se adapta ao calor', 'o que é aclimatação', 'quanto tempo para acostumar com o calor'],
+  'O corpo se acostuma ao calor em 1 a 2 semanas de treinos nele: você passa a suar mais cedo e mais, o batimento baixa e o esforço fica mais fácil. Nesse período, corra mais devagar e hidrate-se bem.',
+  'aclimatacao calor acostumar adaptar suor', 'Périard et al. 2015')
+a('treino', ['como é o polimento para a maratona', 'quanto reduzir antes da prova', 'o que é taper'],
+  'O polimento reduz o volume nas últimas 2 a 3 semanas, mantendo treinos em ritmo de prova. Em dados de maratonistas amadores, quem fez um polimento organizado de até 3 semanas terminou a prova mais rápido.',
+  'polimento taper reduzir antes prova maratona semanas', 'Smyth & Lawlor 2021; Bosquet et al. 2007')
+a('treino', ['qual a cadência ideal', 'qual a cadência certa', '180 passos por minuto é o certo', 'devo aumentar minha cadência'],
+  'Não existe um número certo para todo mundo, e os 180 passos por minuto não são regra. Aumentar a sua cadência em 5 a 10% reduz a carga no joelho e no quadril, o que pode ajudar quem tem dor nessas regiões. O Metrônomo do app ajuda a treinar isso.',
+  'cadencia 180 passos ideal aumentar', 'Heiderscheit et al. 2011')
+a('treino', ['devo pisar com a ponta do pé', 'pisar com o calcanhar é errado', 'qual a pisada certa para correr'],
+  'Não há um jeito de pisar que seja melhor para todo mundo. Pisar com o calcanhar ou com o meio do pé muda onde a carga cai, sem reduzir o total de lesões. Mudar a pisada de repente costuma trazer mais problema do que solução.',
+  'pisar ponta calcanhar antepe mediope pisada aterrissagem', 'Anderson et al. 2020')
+a('treino', ['alongar previne lesão', 'alongamento evita lesão na corrida'],
+  'Os estudos não mostram que alongar antes ou depois de correr reduza lesões por sobrecarga. Alongar pode fazer bem para a sensação do corpo e para a mobilidade. O que protege é carga bem dosada, força e descanso.',
+  'alongar alongamento previne lesao evita', 'Lauersen et al. 2014')
+a('treino', ['banho de gelo ajuda', 'imersão em água gelada depois do treino', 'gelo atrapalha o ganho'],
+  'A água gelada alivia a sensação de dor e cansaço depois de treinos e provas duras. Usada sempre depois do treino de força, pode reduzir um pouco o ganho de massa muscular. Vale mais em semanas de prova ou de muito volume.',
+  'gelo banho imersao agua gelada crioterapia recuperacao', 'Piñero et al. 2024; Roberts et al. 2015')
+a('treino', ['massagem e rolo ajudam na recuperação', 'liberação miofascial funciona', 'pistola de massagem'],
+  'Massagem e rolo reduzem a sensação de dor muscular por algumas horas e melhoram a mobilidade na hora. Não aceleram a recuperação do músculo em si. Se você se sente melhor, pode usar.',
+  'massagem rolo liberacao miofascial pistola foam roller', 'Wiewelhove et al. 2019')
+a('treino', ['dormir mais melhora o rendimento', 'sono e desempenho'],
+  'Dormir bem é a forma de recuperação com mais evidência. Estudos com atletas que passaram a dormir mais mostraram melhora de velocidade, precisão e disposição. Dormir pouco aumenta a sensação de esforço no mesmo ritmo.',
+  'sono dormir mais rendimento desempenho recuperacao', 'Walsh et al. 2021')
+a('treino', ['devo tomar carboidrato durante o longão', 'gel na corrida', 'quando usar gel'],
+  'Em treinos e provas de mais de 60 a 90 minutos, repor carboidrato durante o esforço ajuda a manter o ritmo. A quantidade e o tipo dependem de você e precisam ser testados no treino. Quem define isso é o nutricionista.',
+  'gel carboidrato durante longao prova repor', 'Burke et al. 2011')
+a('treino', ['treinar em jejum é melhor', 'correr em jejum queima mais gordura'],
+  'Correr em jejum faz o corpo usar mais gordura naquele treino, mas isso não significa perder mais gordura ao longo das semanas. Em treino forte ou longo, o rendimento cai. Para decidir no seu caso, fale com o nutricionista e com o seu treinador.',
+  'jejum queimar gordura treino sem comer', 'Vieira et al. 2016')
+a('treino', ['correr faz mal para o joelho', 'corrida desgasta a articulação', 'correr dá artrose'],
+  'Corredores recreativos têm menos artrose de joelho e quadril do que pessoas sedentárias. A cartilagem se adapta à carga bem dosada. O risco aparece com aumento brusco de treino, e é isso que a planilha evita.',
+  'joelho artrose desgaste articulacao cartilagem faz mal', 'Alentorn-Geli et al. 2017')
+a('treino', ['quanto tempo dura a adaptação de um treino', 'em quanto tempo perco o condicionamento', 'o que é destreino'],
+  'Com 2 a 4 semanas sem treinar, o fôlego começa a cair, mais rápido no começo. A boa notícia é que pouco treino já segura bastante: manter a intensidade com menos volume preserva a forma por semanas.',
+  'destreino perder condicionamento parar semanas manter', 'Mujika & Padilla 2000; Spiering et al. 2021')
+a('treino', ['treino curto e forte vale a pena', 'o que é HIIT', 'HIIT ou treino contínuo'],
+  'O treino intervalado de alta intensidade melhora o VO2máx em pouco tempo, e o contínuo leve constrói a base com pouco desgaste. Os dois se somam; trocar um pelo outro não funciona tão bem. A planilha usa cada um na dose certa.',
+  'hiit alta intensidade curto continuo intervalado', 'Milanović et al. 2015')
+a('treino', ['corredor mais velho deve treinar diferente', 'correr depois dos 50', 'treino para master'],
+  'Com a idade, a recuperação pede mais tempo e a força e a potência caem mais rápido que o fôlego. Por isso, para o corredor master, a força e os dias leves ganham ainda mais importância. O princípio do treino é o mesmo.',
+  'master idade 50 60 mais velho envelhecer veterano', 'Willy & Paquette 2019')
+a('treino', ['posso caminhar no meio da corrida', 'correr e caminhar funciona', 'intercalar caminhada'],
+  'Pode. Alternar corrida e caminhada é um jeito válido de construir resistência, principalmente no começo ou na volta de uma pausa. Em maratonas, quem usou essa estratégia terminou com tempos parecidos e menos desgaste muscular.',
+  'caminhar caminhada intercalar correr andar', 'Hottenrott et al. 2016')
+a('treino', ['esteira ou rua qual é melhor', 'treinar só na esteira'],
+  'O esforço e a mecânica são parecidos na esteira e na rua em ritmos leves e moderados. A rua prepara melhor para vento, piso e curvas da prova. Dá para usar as duas; avise no registro quando for esteira.',
+  'esteira rua melhor diferenca so esteira', 'Van Hooren et al. 2020')
