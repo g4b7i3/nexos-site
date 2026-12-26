@@ -9,13 +9,14 @@ function apresOn() {
 }
 let apresAberta = false;
 /** card grande na tela Hoje, até a pessoa assistir ou o tema ser liberado */
-function apresPopupTalvez() {
-  if (!apresOn() || n27Liberado()) return;
+function apresPopupTalvez(forcar) {
+  // forcar: a pessoa chegou pelo aviso do sininho (#/apresentacao); o card abre mesmo para quem adiou ou já tem o tema
+  if (!apresOn() || (!forcar && n27Liberado())) return;
   let adiado = false;
   try {
     adiado = sessionStorage.getItem('nx-apres-depois') === '1';
   } catch {}
-  if (adiado || document.querySelector('.ap-pop')) return;
+  if ((adiado && !forcar) || document.querySelector('.ap-pop')) return;
   const el = document.createElement('div');
   el.className = 'ap-pop';
   // a marca rn-pop segura os outros avisos da Hoje enquanto este está na tela
@@ -24,7 +25,7 @@ function apresPopupTalvez() {
     <span class="ap-orb" aria-hidden="true"><i></i><img src="icons/simbolo.svg" alt=""></span>
     <p class="ap-eye">Novidade</p><h2>Apresentação<br>Nexos 2027</h2>
     <p class="ap-tx">A origem do nosso nome e as novidades do seu aplicativo. São 3 min 55 s, com som.</p>
-    <p class="ap-dica">Assista ao vídeo todo para descobrir o novo tema Nexos 2027.</p>
+    ${n27Liberado() ? '' : '<p class="ap-dica">Assista ao vídeo todo para descobrir o novo tema Nexos 2027.</p>'}
     <button type="button" class="ap-ver" data-ap="ver">Ver a apresentação</button>
     <button type="button" class="ap-nao" data-ap="depois">Agora não</button></div>`;
   el.addEventListener('click', (e) => {
