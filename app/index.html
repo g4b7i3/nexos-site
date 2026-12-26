@@ -26,7 +26,9 @@
 <script>/* abertura: aparece uma vez por sessão (ao abrir o app) e sai assim que a primeira tela estiver pronta */
 (function(){var sp=document.getElementById('nx-splash');var vindo=0,visto=0;try{vindo=+sessionStorage.getItem('nx-splash')||0;sessionStorage.removeItem('nx-splash');visto=sessionStorage.getItem('nx-splash-ok');sessionStorage.setItem('nx-splash-ok','1')}catch(e){}
 if(Date.now()-vindo<8000||visto){sp.remove();return}
-if(document.documentElement.dataset.sazonal==='natal'){var li=sp.querySelector('.splash-logo img'),sh=sp.querySelector('.splash-shine');if(li)li.src='/img/nexos-logo-natal.png';if(sh){sh.style.webkitMaskImage=sh.style.maskImage='url(/img/nexos-logo-natal.png)'}}
+var n27=0;try{n27=localStorage.getItem('nx-apres-2027')}catch(e){}
+if(n27){sp.classList.add('a27');var l7=sp.querySelector('.splash-logo img');if(l7)l7.src='icons/simbolo.svg';var s7=sp.querySelector('.splash-shine');if(s7)s7.remove();var t7=sp.querySelector('.splash-t');if(t7)t7.insertAdjacentHTML('beforebegin','<b class="a27-nome">NEXOS</b>')}
+else if(document.documentElement.dataset.sazonal==='natal'){var li=sp.querySelector('.splash-logo img'),sh=sp.querySelector('.splash-shine');if(li)li.src='/img/nexos-logo-natal.png';if(sh){sh.style.webkitMaskImage=sh.style.maskImage='url(/img/nexos-logo-natal.png)'}}
 var feito=false;function sair(){if(feito)return;feito=true;sp.classList.add('saindo');setTimeout(function(){sp.remove()},420)}
 var t=setInterval(function(){var a=document.getElementById('app');if(a&&a.firstElementChild&&!a.querySelector('.boot')){clearInterval(t);sair()}},100);setTimeout(function(){clearInterval(t);sair()},8000)})();</script>
 <div id="rolar">
@@ -138,6 +140,7 @@ var t=setInterval(function(){var a=document.getElementById('app');if(a&&a.firstE
 <script src="js/31zz24-hyrox-card.js"></script>
 <script src="js/31zz25-chat-base.js"></script>
 <script src="js/31zz26-chat.js"></script>
+<script src="js/31zz27-apresentacao.js"></script>
 <script src="js/32-erros-inicio.js"></script>
 </body>
 </html>

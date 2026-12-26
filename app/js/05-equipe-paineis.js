@@ -900,7 +900,7 @@ function alunoMais() {
     ${buscaCampoHTML()}
     ${lojaBannerHTML()}
     ${ygBannerHTML()}
-    <div class="stack" style="margin-top:14px">${chatLinhaHTML()}${retroLinhaHTML()}</div>
+    <div class="stack" style="margin-top:14px">${chatLinhaHTML()}${apresLinhaHTML()}${retroLinhaHTML()}</div>
     <p class="sec-lbl" style="margin-top:20px">Treino e desempenho</p><div class="stack" id="mais-treino">
       ${it('#/nexos', MURAL_IC, 'Mural da Nexos', 'Recados da equipe, WhatsApp e Instagram')}
       ${it('#/agenda', AG_IC, 'Agenda', 'Videochamadas, avaliações, treinos presenciais e eventos')}
@@ -947,6 +947,7 @@ function alunoMais() {
       <button class="list-item" id="mais-tour" style="width:100%;text-align:left;color:inherit"><span class="ativ-ic">${I.play}</span><div class="grow"><b>Tour pelo app</b><div class="small muted">Um passeio rápido por tudo o que o app faz</div></div>${I.chev}</button>
     </div>`;
   document.getElementById('mais-tour').onclick = () => iniciarTour();
+  if (document.getElementById('mais-apres')) document.getElementById('mais-apres').onclick = () => apresTocar();
   secaoNotificacoes(document.getElementById('mais-notif')).catch(() => {});
   hxaFaixas($app).catch(() => {});
   orbitaMais();
