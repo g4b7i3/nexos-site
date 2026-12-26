@@ -9,6 +9,8 @@
 // [chave, nome, descrição, fundo, cartão, destaque, cor do texto, fonte do título]
 const ESTILOS = [
   ['', 'Nexos', 'O visual de sempre', '#050c1c', '#10224a', '#46d6ff', '#eef3ff', 'Unbounded'],
+  // o visual de antes do tema 2027, sem a decoração de Natal: só aparece para quem já tem o tema novo
+  ['n2026', 'Nexos 2026', 'O visual de antes', '#050c1c', '#10224a', '#46d6ff', '#eef3ff', 'Unbounded'],
   ['placar', 'Placar', 'Preto, letra de placar e luz', '#000', '#16191f', '#3d8bff', '#fff', 'Barlow Condensed'],
   ['nativo', 'Nativo', 'Limpo, cara de iPhone', '#05080f', '#111827', '#4d8dff', '#f5f7fb', 'Inter'],
   ['pista', 'Pista', 'Grafite e laranja de pista', '#121314', '#1d2023', '#ff5a1f', '#f4f1ec', 'Barlow Condensed'],
@@ -66,13 +68,22 @@ function estiloDaConta(m) {
 }
 
 /* ---------- Perfil › Aparência ---------- */
+// quem já recebeu o tema novo (por enquanto as contas de teste) escolhe entre Nexos 2027 e Nexos 2026
+const tema2027On = () => !!(S.user && !S.staff && typeof ORBITA_IDS !== 'undefined' && ORBITA_IDS.includes(S.user.id));
 function estilosHTML() {
   const d = document.documentElement.dataset;
   return `<p class="small muted" style="margin-top:16px">Temas</p>
-    <div class="ap-estilos" id="estilos">${ESTILOS.map(
-      ([k, n, desc, bg, cartao, acc, ink, fonte]) =>
-        `<button type="button" data-estilo-k="${k}" class="${(d.estilo || '') === k ? 'on' : ''}"><span class="ape-prev" style="background:${bg};color:${ink}"><i style="background:${cartao}"></i><b style="font-family:'${fonte}',system-ui;color:${ink}">Aa</b><em style="background:${acc}"></em></span><strong>${n}</strong><small>${desc}</small></button>`,
-    ).join('')}</div>
+    <div class="ap-estilos" id="estilos">${ESTILOS.filter((x) => x[0] !== 'n2026' || tema2027On())
+      .map((x) =>
+        x[0] === '' && tema2027On()
+          ? ['', 'Nexos 2027', 'O visual novo, em órbita', '#071230', '#17337a', '#7fd4ff', '#ffffff', 'Unbounded']
+          : x,
+      )
+      .map(
+        ([k, n, desc, bg, cartao, acc, ink, fonte]) =>
+          `<button type="button" data-estilo-k="${k}" class="${(d.estilo || '') === k ? 'on' : ''}"><span class="ape-prev" style="background:${bg};color:${ink}"><i style="background:${cartao}"></i><b style="font-family:'${fonte}',system-ui;color:${ink}">Aa</b><em style="background:${acc}"></em></span><strong>${n}</strong><small>${desc}</small></button>`,
+      )
+      .join('')}</div>
     <p class="tiny dim" style="margin-top:8px">O tema muda a letra, os cartões e as cores do app inteiro. Com um tema escolhido, as cores dele valem no lugar da paleta.</p>
     <p class="small muted" style="margin-top:16px">Layout da tela Hoje</p>
     <div class="ap-layouts" id="layouts">${LAYOUTS.map(
@@ -84,6 +95,9 @@ document.addEventListener('click', (e) => {
   const es = e.target.closest('[data-estilo-k]');
   if (es) {
     aplicarEstilo(es.dataset.estiloK, true);
+    // Nexos 2027 liga o visual em órbita; qualquer outro tema (o Nexos 2026 também) volta ao visual de antes
+    orbitaAplicar();
+    sazonalAplicar();
     document.querySelectorAll('[data-estilo-k]').forEach((x) => x.classList.toggle('on', x === es));
     return;
   }
