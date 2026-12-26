@@ -9,7 +9,13 @@ const dir = path.join(__dirname, '../../app/js/');
 const s = fs.readFileSync(dir + '31zz26-chat.js', 'utf8');
 const m = s.match(/\/\* chat:puro:inicio[^]*?\*\/([^]*?)\/\* chat:puro:fim \*\//);
 if (!m) throw new Error('Bloco chat:puro não encontrado em 31zz26-chat.js.');
-if (/\(\?<[=!]/.test(s)) throw new Error('Chat: lookbehind em regex quebra o app em iPhone antigo.');
+// nenhum arquivo do app pode ter lookbehind em regex: no iPhone com iOS anterior ao 16.4 o arquivo inteiro deixa de carregar
+fs.readdirSync(dir)
+  .filter((f) => f.endsWith('.js'))
+  .forEach((f) => {
+    if (/\(\?<[=!]/.test(fs.readFileSync(dir + f, 'utf8')))
+      throw new Error('Lookbehind em regex em ' + f + ': quebra o app em iPhone antigo.');
+  });
 const ctx = {};
 vm.runInNewContext(
   fs.readFileSync(dir + '31zz25-chat-base.js', 'utf8') +

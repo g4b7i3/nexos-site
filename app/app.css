@@ -44905,3 +44905,13 @@ div.cd.cd-solto {
   width: 92px;
   height: 92px;
 }
+/* chat: abaixo do campo de escrever nada da conversa aparece por trás da barra de baixo */
+.ch-pe::after {
+  content: '';
+  position: absolute;
+  left: -40px;
+  right: -40px;
+  top: 100%;
+  height: 220px;
+  background: inherit;
+}

@@ -274,7 +274,7 @@ function viewCicloForca(id) {
     <p class="sec-lbl">Semana a semana</p><div class="stack">${fs
       .map((f, i) => {
         const x = FASES_F[f];
-        return `<div class="card cf-sem" style="--fc:${x.cor}"><span class="fase-c">${x.c}</span><div class="grow" style="min-width:0"><b>Semana ${i + 1} · ${x.n}</b><p class="small muted" style="margin-top:2px">${x.reps} · ${x.desc2}</p><p class="tiny dim" style="margin-top:2px">${i === fs.indexOf(f) ? x.desc : x.desc.split(/(?<=\.) /)[0]}</p></div></div>`;
+        return `<div class="card cf-sem" style="--fc:${x.cor}"><span class="fase-c">${x.c}</span><div class="grow" style="min-width:0"><b>Semana ${i + 1} · ${x.n}</b><p class="small muted" style="margin-top:2px">${x.reps} · ${x.desc2}</p><p class="tiny dim" style="margin-top:2px">${i === fs.indexOf(f) ? x.desc : x.desc.indexOf('. ') < 0 ? x.desc : x.desc.slice(0, x.desc.indexOf('. ') + 1)}</p></div></div>`;
       })
       .join('')}</div>`;
   document.getElementById('cf-apl').onclick = () => cfAplicar(c, fs);
