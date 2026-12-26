@@ -447,7 +447,7 @@ function cadFoto() {
 /* ---------- tela do caderno ---------- */
 // o caderno vale em qualquer tema: no Nexos 2027 ele aparece na tela Hoje; nos outros, pelo item do Mais
 function cadernoOn() {
-  return !!(S.user && S.me && !S.staff && !S.espiar && ORBITA_IDS.includes(S.user.id));
+  return n27On();
 }
 const cadLinhaHTML = () =>
   cadernoOn()

@@ -68,8 +68,8 @@ function estiloDaConta(m) {
 }
 
 /* ---------- Perfil › Aparência ---------- */
-// quem já recebeu o tema novo (por enquanto as contas de teste) escolhe entre Nexos 2027 e Nexos 2026
-const tema2027On = () => !!(S.user && !S.staff && typeof ORBITA_IDS !== 'undefined' && ORBITA_IDS.includes(S.user.id));
+// quem já recebeu o tema novo escolhe entre Nexos 2027 e Nexos 2026
+const tema2027On = () => !!(S.user && !S.staff && !S.espiar && n27Liberado());
 function estilosHTML() {
   const d = document.documentElement.dataset;
   return `<p class="small muted" style="margin-top:16px">Temas</p>

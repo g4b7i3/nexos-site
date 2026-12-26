@@ -1,7 +1,56 @@
-/* ===== Layout Órbita (em teste) =====
+/* ===== Layout Órbita, o visual do tema Nexos 2027 =====
    Uma camada por cima das telas que já existem: nada é refeito, então tudo o que a Hoje e o Mais têm continua lá.
-   Liga só para as contas da lista abaixo; para o resto do app nada muda. */
-const ORBITA_IDS = ['9a921ee2-7964-4a2b-aaa7-cb3d65fd38b8'];
+   O tema (e, com ele, o chat e o caderno) entra para o aluno de dois jeitos: na hora, quando ele assiste à
+   apresentação até o fim; ou sozinho, a partir de 31/12/2026, para quem não assistiu. */
+const N27_DIA = new Date(2026, 11, 31).getTime();
+const N27_LOCAL = 'nx-apres-2027';
+function n27Liberado() {
+  if (typeof DEMO_ON !== 'undefined' && DEMO_ON) return false;
+  let aqui = false;
+  try {
+    aqui = !!localStorage.getItem(N27_LOCAL);
+  } catch {}
+  const v = (S.me && S.me.vistos) || {};
+  return aqui || !!v.apres27 || !!v.tema27 || Date.now() >= N27_DIA;
+}
+const n27On = () => !!(S.user && S.me && !S.staff && !S.espiar && n27Liberado());
+// avisos de uma vez só ficam na conta, para não repetirem em outro aparelho
+function n27Marcar(chave) {
+  if (!S.me || S.staff || S.espiar) return;
+  S.me.vistos = { ...(S.me.vistos || {}), [chave]: new Date().toISOString() };
+  sb.rpc('nx_marcar_visto', { p_chave: chave }).then(
+    () => {},
+    () => {},
+  );
+}
+// depois do login: o que a conta já viu vale neste aparelho, e o que só este aparelho sabia vai para a conta
+function n27DaConta(m) {
+  if (!m || m.papel !== 'aluno' || S.espiar) return;
+  const v = m.vistos || {};
+  let aqui = false;
+  try {
+    aqui = !!localStorage.getItem(N27_LOCAL);
+    if (!aqui && (v.apres27 || v.tema27)) localStorage.setItem(N27_LOCAL, '1');
+  } catch {}
+  if (aqui && !v.tema27) n27Marcar('tema27');
+}
+// 31/12/2026 em diante: quem não assistiu à apresentação recebe o tema novo na primeira vez que abre o app
+function n27EntradaTalvez() {
+  if (!S.user || !S.me || S.staff || S.espiar || Date.now() < N27_DIA) return false;
+  if (typeof DEMO_ON !== 'undefined' && DEMO_ON) return false;
+  const v = S.me.vistos || {};
+  let aqui = false;
+  try {
+    aqui = !!localStorage.getItem(N27_LOCAL);
+  } catch {}
+  if (v.tema27 || v.apres27 || aqui) return false;
+  store.set(N27_LOCAL, 1);
+  n27Marcar('tema27');
+  // quem entrou na Nexos depois da liberação já nasce no tema novo, sem a tela de troca
+  if (new Date(S.me.criado_em).getTime() >= N27_DIA) return false;
+  apresAbertura();
+  return true;
+}
 const ORBITA_IC = {
   planilha: '<path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4"/>',
   camera: '<path d="M4 8h4l2-2h4l2 2h4v11H4z"/><circle cx="12" cy="13.5" r="3"/>',
@@ -26,7 +75,7 @@ const orbitaPolar = (cx, cy, r, g) => [cx + r * Math.cos((g * Math.PI) / 180), c
 // Quem escolhe outro tema (o Nexos 2026 também) fica com o visual dele
 function orbitaOn() {
   const d = document.documentElement.dataset;
-  return !!(S.user && !S.staff && !S.espiar && ORBITA_IDS.includes(S.user.id) && !d.estilo);
+  return !!(S.user && !S.staff && !S.espiar && n27Liberado() && !d.estilo);
 }
 // liga ou desliga a camada (e, com ela, a época do ano: o layout novo não tem tema de Natal)
 function orbitaAplicar() {

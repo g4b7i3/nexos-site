@@ -765,7 +765,7 @@ function chatRota(n) {
 /* ---------- no app ---------- */
 // por enquanto só nas contas de teste (as mesmas do layout Órbita)
 function chatOn() {
-  return !!(S.user && S.me && !S.staff && !S.espiar && ORBITA_IDS.includes(S.user.id));
+  return n27On();
 }
 const CHAT_IC =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.500 10.500h.01M12 10.500h.01M15.500 10.500h.01"/></svg>';

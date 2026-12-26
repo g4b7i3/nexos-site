@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261226210429';
+const NX_BUILD = 'v20261226214413';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -1357,6 +1357,10 @@ async function router() {
       if (a === 'tarefas') return await viewTarefas(b);
       if (a === 'caderno') return await staffCaderno(b, c);
       if (a === 'chat') return await staffChatDossie(b);
+      if (a === 'anonovo') {
+        anoNovoMostrar();
+        return void (location.hash = '#/');
+      }
       if (a === 'hyrox') return await viewHyrox(b, c);
       if (a === 'dashboard') return await staffDashboard(b);
       if (a === 'semana') return await staffResumoSemana(b);
@@ -1386,14 +1390,22 @@ async function router() {
     dockAluno();
     layout('wide aluno');
     if (!a) {
-      apresPopupTalvez();
-      lojaPopupTalvez();
-      retroPopupTalvez();
+      // a entrada do tema novo redesenha a tela sozinha; o Feliz Ano Novo passa na frente dos outros avisos
+      if (n27EntradaTalvez()) return;
+      if (!anoNovoTalvez()) {
+        apresPopupTalvez();
+        lojaPopupTalvez();
+        retroPopupTalvez();
+      }
       return await alunoHoje();
     }
     if (a === 'loja') return await viewLoja();
     if (a === 'caderno') return await viewCaderno(b);
     if (a === 'chat') return await viewChat();
+    if (a === 'anonovo') {
+      anoNovoMostrar();
+      return void (location.hash = '#/');
+    }
     if (a === 'retro') return await viewRetroNexos();
     if (a === 'falta') {
       await alunoHoje();
@@ -1549,6 +1561,7 @@ async function carregarPerfil() {
   if (m?.tema && m.tema !== document.documentElement.dataset.tema) aplicarTema(m.tema);
   if (m?.paleta && m.paleta !== document.documentElement.dataset.paleta) aplicarPaleta(m.paleta);
   if (typeof estiloDaConta === 'function') estiloDaConta(m);
+  if (typeof n27DaConta === 'function') n27DaConta(m);
   // quem já tinha escolhido cores neste aparelho antes de existir o salvamento na conta: leva a escolha para a conta
   if (
     m &&
