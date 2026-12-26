@@ -44215,3 +44215,290 @@ div.cd.cd-solto {
     opacity: 0;
   }
 }
+
+/* ===== Chat da Nexos ===== */
+.ch {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+  min-height: calc(100vh - 230px);
+  min-height: calc(100dvh - 230px);
+}
+.ch-topo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r);
+  background: linear-gradient(120deg, var(--h1), var(--h3));
+  color: #fff;
+}
+.ch-topo b {
+  display: block;
+  font-family: var(--f-h);
+  font-size: 0.98rem;
+}
+.ch-topo small {
+  color: var(--p1l);
+  font-size: 0.8rem;
+}
+.ch-simb {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.ch-simb img {
+  width: 38px;
+  filter: brightness(0) invert(1);
+}
+.ch-bal-bt {
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: none;
+  color: #fff;
+  border-radius: 99px;
+  padding: 7px 11px;
+  font: 700 0.72rem var(--f-b);
+}
+.ch-bal-bt[aria-pressed='false'] {
+  opacity: 0.6;
+}
+.ch-conv {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 0 10px;
+}
+.ch-m {
+  max-width: 86%;
+  padding: 11px 14px;
+  border-radius: 18px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ch-m p + p {
+  margin-top: 8px;
+}
+.ch-m.eu {
+  align-self: flex-end;
+  background: var(--p3);
+  color: #fff;
+  border-bottom-right-radius: 6px;
+}
+.ch-m.nx {
+  align-self: flex-start;
+  background: var(--s1);
+  border: 1px solid var(--line);
+  border-bottom-left-radius: 6px;
+}
+.ch-m.alerta {
+  border-color: var(--warn);
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.ch-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ch-tiles div {
+  flex: 1 1 92px;
+  background: var(--s2);
+  border-radius: 12px;
+  padding: 9px 11px;
+}
+.ch-tiles b {
+  display: block;
+  font-family: var(--f-h);
+  font-size: 0.92rem;
+}
+.ch-tiles span {
+  font-size: 0.74rem;
+  color: var(--mute);
+}
+.ch-fonte {
+  display: block;
+  margin-top: 8px;
+  font-size: 0.72rem;
+  color: var(--dim);
+}
+.ch-ac {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.ch-ac a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 99px;
+  border: 1px solid var(--line2);
+  color: inherit;
+  font-weight: 800;
+  font-size: 0.84rem;
+  text-decoration: none;
+}
+.ch-ac a.p {
+  background: var(--acc);
+  color: var(--on-acc);
+  border-color: transparent;
+}
+.ch-dig {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 40px;
+}
+.ch-dig i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mute);
+  animation: ch-pisca 1s infinite;
+}
+.ch-dig i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.ch-dig i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes ch-pisca {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+.ch-pe {
+  position: sticky;
+  bottom: calc(78px + var(--safe-b));
+  background: var(--bg);
+  padding: 8px 0 10px;
+  z-index: 3;
+}
+.ch-sug {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scrollbar-width: none;
+}
+.ch-sug::-webkit-scrollbar {
+  display: none;
+}
+.ch-sug button {
+  flex: none;
+  border: 1px solid var(--line2);
+  background: none;
+  color: var(--acc);
+  border-radius: 99px;
+  padding: 9px 13px;
+  font: 800 0.8rem var(--f-b);
+  white-space: nowrap;
+}
+#ch-f {
+  display: flex;
+  gap: 8px;
+}
+#ch-t {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  border-radius: 99px;
+  border: 1px solid var(--line2);
+  background: var(--s1);
+  color: var(--ink);
+  padding: 0 16px;
+  font: 500 1rem var(--f-b);
+}
+#ch-f button {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--p3);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.ch-balao {
+  position: fixed;
+  z-index: 34;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: linear-gradient(135deg, var(--p3), var(--h1));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  touch-action: none;
+  transition:
+    left 0.2s,
+    top 0.2s;
+}
+.ch-balao.arr {
+  transition: none;
+  transform: scale(1.06);
+}
+.ch-balao img {
+  width: 34px;
+  filter: brightness(0) invert(1);
+  pointer-events: none;
+}
+.ch-lixo {
+  position: fixed;
+  z-index: 33;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: #fff;
+  pointer-events: none;
+}
+.ch-lixo span {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: rgba(10, 20, 40, 0.78);
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  display: grid;
+  place-items: center;
+  font-size: 1.8rem;
+  line-height: 1;
+  transition:
+    transform 0.15s,
+    background 0.15s;
+}
+.ch-lixo small {
+  background: rgba(10, 20, 40, 0.78);
+  padding: 3px 9px;
+  border-radius: 99px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.ch-lixo.on span {
+  background: var(--err);
+  transform: scale(1.18);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ch-balao {
+    transition: none;
+  }
+  .ch-dig i {
+    animation: none;
+  }
+}

@@ -153,6 +153,13 @@ function buscaTelasAluno() {
       'Foto, dados, cores do app e sair',
       'foto dados senha sair tema cores escuro claro face id biometria digital touch id entrar sem senha',
     ],
+    [
+      '#/chat',
+      'Chat da Nexos',
+      'Pergunte do seu treino, dos seus números e de onde fica cada coisa',
+      'chat conversar perguntar duvida robo assistente',
+      chatOn(),
+    ],
     ['#/mais', 'Mais', 'Tudo o que tem no app', 'menu tudo'],
     ['/ajuda/', 'Central de ajuda', 'Tutoriais passo a passo de tudo do app', 'ajuda tutorial como usar duvida'],
     ['tour', 'Tour pelo app', 'Um passeio rápido por tudo o que o app faz', 'tour apresentacao'],
