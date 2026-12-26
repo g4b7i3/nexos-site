@@ -22,7 +22,7 @@ function apresPopupTalvez() {
     <button type="button" class="ap-x" data-ap="depois" aria-label="Fechar">✕</button>
     <span class="ap-orb" aria-hidden="true"><i></i><img src="icons/simbolo.svg" alt=""></span>
     <p class="ap-eye">Novidade</p><h2>Apresentação<br>Nexos 2027</h2>
-    <p class="ap-tx">A origem do nosso nome e o novo visual do seu aplicativo. São 3 min 50 s, com som.</p>
+    <p class="ap-tx">A origem do nosso nome e o novo visual do seu aplicativo. São 3 min 55 s, com som.</p>
     <button type="button" class="ap-ver" data-ap="ver">Ver a apresentação</button>
     <button type="button" class="ap-nao" data-ap="depois">Agora não</button></div>`;
   el.addEventListener('click', (e) => {
@@ -122,12 +122,12 @@ function apresTocar() {
   v.addEventListener('error', () => sair(false));
   v.play().catch(() => (tocar.hidden = false));
 }
-/** abertura nova, em pé, logo depois do vídeo: o símbolo, uma órbita e o nome; depois o app abre no tema novo */
+/** depois do vídeo, com a tela em pé: a abertura de sempre do app (logo sem o gorro, brilho e barra carregando) e o tema novo */
 function apresAbertura() {
   const a = document.createElement('div');
-  a.className = 'nx-splash a27 on';
+  a.className = 'nx-splash on';
   a.setAttribute('aria-hidden', 'true');
-  a.innerHTML = `<div class="splash-c"><div class="splash-logo"><span class="splash-ring"></span><img src="icons/simbolo.svg" alt=""></div><b class="a27-nome">NEXOS</b><div class="splash-t">Tema Nexos 2027</div><div class="splash-bar"><i></i></div></div>`;
+  a.innerHTML = `<div class="splash-c"><div class="splash-logo"><span class="splash-ring"></span><img src="/img/nexos-logo.png" alt=""><span class="splash-shine"></span></div><div class="splash-t">Abrindo o tema Nexos 2027</div><div class="splash-bar"><i></i></div></div>`;
   document.body.appendChild(a);
   orbitaAplicar();
   if (location.hash && location.hash !== '#/') location.hash = '#/';
@@ -135,7 +135,7 @@ function apresAbertura() {
   setTimeout(() => {
     a.classList.add('saindo');
     setTimeout(() => a.remove(), 450);
-  }, 3600);
+  }, 3200);
 }
 const apresLinhaHTML = () =>
   apresOn()
