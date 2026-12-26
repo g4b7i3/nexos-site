@@ -1887,6 +1887,7 @@ function staffMais() {
       ${souDonoApp() ? it('#/perfis', I.user, 'Perfis dos alunos', 'Só você vê: a página Hoje de cada aluno, foto e capa ampliadas e edição do perfil') : ''}
       ${it('#/contato', CONTATO_IC, `Feedback dos treinos${S.cache.contatoAtrasados ? ` <span class="tag warn">${S.cache.contatoAtrasados}</span>` : ''}`, 'Há quantos dias você não dá Visto ou comentário nos treinos de cada aluno')}
       ${it('#/tarefas', TAREFA_IC, `Tarefas${S.cache.tarefasFazer ? ` <span class="tag acc">${S.cache.tarefasFazer}</span>` : ''}`, 'O que você tem para fazer, como as avaliações: para fazer, realizadas e não realizadas')}
+      ${it('#/caderno', CAD_IC, 'Dossiê do caderno <span id="cad-novas"></span>', 'O que os alunos registram no caderno do atleta: hábitos, tarefas, foco e as anotações que abriram para você')}
       ${it('#/videos-envio', VE_IC, 'Enviar vídeos de exercícios', 'Vários vídeos de uma vez, com nome e grupo muscular, direto para a biblioteca')}
       ${it('#/avaliacoes-equipe', I.check, 'Avaliações dos alunos', 'Scan corporal, análise da corrida, movimento, física e postural de todos, com o que espera por você')}
       ${it('#/avaliacoes-equipe/scan', SC_IC, 'Scan corporal dos alunos', 'Postura e composição corporal pelas fotos, com os que esperam a sua análise')}
@@ -1934,6 +1935,7 @@ function staffMais() {
       ${it('/treinador/ajuda/', I.ficha, 'Central de ajuda', 'Tutoriais passo a passo da área do treinador')}
       <button class="list-item" id="mais-tour" style="width:100%;text-align:left;color:inherit"><span class="ativ-ic">${I.play}</span><div class="grow"><b>Tour pelo painel</b><div class="small muted">Um passeio rápido por tudo o que o painel do treinador faz</div></div>${I.chev}</button>
     </div>`;
+  cadNovasMais();
   document.getElementById('mais-tour').onclick = () => iniciarTour();
   statusVideoEquipe();
   usoVideoMais();

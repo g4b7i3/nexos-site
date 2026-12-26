@@ -70,56 +70,22 @@ function orbitaDock() {
 function orbitaHoje(x) {
   if (!orbitaOn()) return;
   const hero = $app.querySelector('.hoje-hero');
-  if (!hero || $app.querySelector('.ob-nuc')) return;
-  const corr = x.corrDoDia[0],
-    feitoC = corr && x.corrSem.find((c) => c.plano_id === corr.id);
-  let rot = 'treino de hoje',
-    tit = 'Dia livre',
-    sub = 'sem treino marcado',
-    acao = '',
-    alvo = '';
-  if (corr) {
-    tit = corr.titulo || nomeTipo(corr.tipo);
-    sub = corr.distancia_km ? `${f1(+corr.distancia_km)} km` : corr.duracao_min ? `${corr.duracao_min} min` : 'corrida';
-    acao = feitoC ? 'Feito' : 'Iniciar';
-    alvo = '.corr-home';
-  } else if (x.prox) {
-    tit = x.prox.titulo || 'Musculação';
-    sub = 'musculação';
-    acao = 'Abrir';
-    alvo = '.wcard';
-  } else if (x.descanso) {
-    rot = 'hoje';
-    tit = 'Descanso';
-    sub = 'recuperar também é treino';
+  if (!hero || $app.querySelector('.cd-capa')) return;
+  // capa do caderno do atleta (visor com a foto ao fundo); o treino de cada dia vai junto, para ligar às anotações
+  const treinos = {};
+  for (let i = -6; i <= 6; i++) {
+    const d = isoDia(Date.now() + i * 864e5),
+      ps = x.planoSem.filter((q) => q.data === d),
+      p = ps.find((q) => !semCorrida(q)) || ps[0],
+      fo = x.forcaDia(d);
+    const t = p && p.tipo !== 'folga' ? p.titulo || nomeTipo(p.tipo) : fo ? fo.titulo || 'Musculação' : '';
+    if (t) treinos[d] = t;
   }
-  // anel: dias desta semana com atividade, de 7
-  const dias = new Set([
-    ...x.corrSem.map((c) => isoDia(c.data)),
-    ...x.sessoes.filter((s) => isoDia(s.iniciado_em) >= isoDia(inicioSemana())).map((s) => isoDia(s.iniciado_em)),
-  ]).size;
-  const seg = Array.from({ length: 7 }, (_, i) => {
-    const [x0, y0] = orbitaPolar(76, 76, 68, -90 + i * (360 / 7) + 5),
-      [x1, y1] = orbitaPolar(76, 76, 68, -90 + (i + 1) * (360 / 7) - 5);
-    return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)}A68 68 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${i < dias ? 'var(--ob-aceso)' : 'var(--ob-apag)'}" stroke-width="5" stroke-linecap="round" fill="none"/>`;
-  }).join('');
-  const atalhos = [
-    ['planilha', 'Planilha', '#/planilha'],
-    ['camera', 'Câmera', '#/camera'],
-    ['agua', 'Água', '#/agua'],
-    ['conversa', 'Treinador', '#/conversa'],
-  ]
-    .map(([ic, n, href]) => `<a href="${href}">${orbitaSvg(ORBITA_IC[ic])}${n}</a>`)
-    .join('');
-  const simb = `<svg class="ob-simb" viewBox="${ORBITA_SIMB_VB}" aria-hidden="true"><path class="ob-s-fill" d="${ORBITA_SIMB_D}"/><path class="ob-s-traco" pathLength="1" d="${ORBITA_SIMB_D}"/><path class="ob-s-luz" pathLength="1" d="${ORBITA_SIMB_D}"/></svg>`;
   const card = document.createElement('section');
-  card.className = 'card ob-nuc';
-  card.setAttribute('aria-label', 'Treino de hoje');
-  card.innerHTML = `<div class="ob-pal"><div class="ob-halo"></div><div class="ob-luzes"><div class="ob-luz"></div><div class="ob-luz b"></div><div class="ob-ponto"></div><div class="ob-ponto p2"></div></div>
-      <button type="button" class="ob-disco" id="ob-disco"><svg viewBox="0 0 152 152" aria-hidden="true">${seg}</svg>
-        <span class="ob-c">${simb}<b${tit.length > 12 ? ' class="lg"' : ''}>${esc(tit)}</b><small>${esc(sub)}</small>${acao ? `<i>${acao}</i>` : ''}</span></button></div>
-    <div class="ob-ata">${atalhos}</div>`;
-  // depois da Leitura do tempo vem o treino de hoje detalhado e, logo abaixo dele, o card do disco
+  card.className = 'card cd-capa';
+  card.setAttribute('aria-label', 'Caderno do atleta');
+  cadHoje(card, treinos);
+  // depois da Leitura do tempo vem o treino de hoje detalhado e, logo abaixo dele, a capa do caderno
   const ancora = document.getElementById('calor-hoje') || document.getElementById('atend-hoje') || hero;
   const lbl = document.getElementById('hoje-treino-lbl'),
     pilha = lbl && lbl.nextElementSibling;
@@ -128,16 +94,9 @@ function orbitaHoje(x) {
     lbl.after(pilha);
     pilha.after(card);
   } else ancora.after(card);
-  // fora da tela as luzes param, para não gastar bateria
+  // fora da tela as animações param, para não gastar bateria
   if (window.IntersectionObserver)
     new IntersectionObserver((v) => card.classList.toggle('ob-pausa', !v[0].isIntersecting)).observe(card);
-  document.getElementById('ob-disco').onclick = () => {
-    if (!corr && x.prox) return void (location.hash = '#/treino/' + x.prox.id);
-    const el = alvo && $app.querySelector(alvo);
-    const ini = !feitoC && el && el.querySelector('a.gps-pri[href^="#/gps/"]:not([href$="/esteira"])');
-    if (ini) return void ini.click();
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  };
   // próximos 7 dias, um degrau por dia
   const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const deg = Array.from({ length: 7 }, (_, i) => {
