@@ -42377,6 +42377,64 @@ html[data-tema='escuro'] .yg-folha {
     filter: drop-shadow(0 0 16px rgba(70, 214, 255, 0.95));
   }
 }
+html[data-layout='orbita'] {
+  --ob-aceso: #46d6ff;
+  --ob-apag: rgba(255, 255, 255, 0.14);
+  --ob-vidro: rgba(16, 30, 66, 0.62);
+  --ob-borda: rgba(255, 255, 255, 0.13);
+  --ob-disco: radial-gradient(circle at 32% 26%, #1b3470, #081330 72%);
+  --ob-disco-s: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 14px 30px rgba(0, 0, 0, 0.55);
+  --ob-simb: #fff;
+  --ob-traco: #46d6ff;
+  --ob-ponto: #fff;
+  --ob-bt: #46d6ff;
+  --ob-bt-tx: #04122b;
+  --ob-chip: rgba(8, 19, 48, 0.7);
+  --ob-fundo2: #060e24;
+  --ob-barra: #f2f6ff;
+  --ob-barra-tx: #3a4a70;
+  --ob-barra-on: #04122b;
+  --ob-hoje: #fff;
+}
+/* versão clara: é a cor padrão do app */
+html[data-layout='orbita'][data-tema='claro'] {
+  --ob-aceso: #1f6fe0;
+  --ob-apag: rgba(11, 30, 70, 0.13);
+  --ob-vidro: rgba(255, 255, 255, 0.82);
+  --ob-borda: rgba(11, 30, 70, 0.1);
+  --ob-disco: radial-gradient(circle at 32% 26%, #ffffff, #dfe9fb 74%);
+  --ob-disco-s: inset 0 0 0 1px rgba(11, 30, 70, 0.08), 12px 16px 32px rgba(40, 70, 130, 0.28), -8px -8px 22px #fff;
+  --ob-simb: #0b2352;
+  --ob-traco: #2f6bff;
+  --ob-ponto: #2f6bff;
+  --ob-bt: #0b2352;
+  --ob-bt-tx: #fff;
+  --ob-chip: #fff;
+  --ob-fundo2: #e4ebf6;
+  --ob-barra: #0b1834;
+  --ob-barra-tx: #a9b8d8;
+  --ob-barra-on: #fff;
+  --ob-hoje: #0b1834;
+}
+html[data-layout='orbita'][data-tema='claro'] body {
+  background:
+    radial-gradient(60% 34% at 88% 4%, rgba(122, 92, 255, 0.2), transparent 70%),
+    radial-gradient(70% 36% at 0% 22%, rgba(47, 107, 255, 0.18), transparent 70%),
+    radial-gradient(60% 30% at 100% 62%, rgba(70, 214, 255, 0.2), transparent 70%), #f3f6fb;
+  background-attachment: fixed;
+}
+html[data-layout='orbita'][data-tema='claro'] .ob-deg::after {
+  background-image: url(icons/simbolo-escuro.svg);
+}
+html[data-layout='orbita'][data-tema='claro'] .ob-sol {
+  background: radial-gradient(circle at 70% 45%, #ffffff, #dfe9fb 72%);
+  box-shadow:
+    0 0 0 1px rgba(11, 30, 70, 0.1),
+    0 0 50px rgba(47, 107, 255, 0.22);
+}
+html[data-layout='orbita'][data-tema='claro'] .ob-sol img {
+  content: url(icons/simbolo-escuro.svg);
+}
 html[data-layout='orbita'] body {
   background:
     radial-gradient(60% 34% at 88% 4%, rgba(107, 75, 224, 0.5), transparent 70%),
@@ -42390,8 +42448,8 @@ html[data-layout='orbita'] body::before {
 html[data-layout='orbita'] .card,
 html[data-layout='orbita'] .list-item,
 html[data-layout='orbita'] .tile {
-  background: rgba(16, 30, 66, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: var(--ob-vidro);
+  border: 1px solid var(--ob-borda);
   border-radius: 24px;
 }
 html[data-layout='orbita'] .hoje-hero {
@@ -42564,7 +42622,7 @@ html[data-layout='orbita'] .btn {
   height: 8px;
   margin-left: -4px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--ob-ponto);
   box-shadow:
     0 0 10px 3px #46d6ff,
     0 0 22px 8px rgba(70, 214, 255, 0.5);
@@ -42592,10 +42650,8 @@ html[data-layout='orbita'] .btn {
   font: inherit;
   color: var(--ink);
   cursor: pointer;
-  background: radial-gradient(circle at 32% 26%, #1b3470, #081330 72%);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-    0 14px 30px rgba(0, 0, 0, 0.55);
+  background: var(--ob-disco);
+  box-shadow: var(--ob-disco-s);
   display: grid;
   place-items: center;
   text-align: center;
@@ -42637,8 +42693,8 @@ html[data-layout='orbita'] .btn {
   margin-top: 7px;
   padding: 7px 18px;
   border-radius: 16px;
-  background: var(--p1);
-  color: var(--on-acc);
+  background: var(--ob-bt);
+  color: var(--ob-bt-tx);
   font-weight: 800;
   font-size: 0.84rem;
 }
@@ -42653,7 +42709,7 @@ html[data-layout='orbita'] .btn {
   fill-rule: evenodd;
 }
 .ob-s-traco {
-  stroke: #46d6ff;
+  stroke: var(--ob-traco);
   stroke-width: 46;
   stroke-linejoin: round;
   stroke-dasharray: 1;
@@ -42669,7 +42725,7 @@ html[data-layout='orbita'] .btn {
   filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 10px #46d6ff);
 }
 .ob-simb .ob-s-fill {
-  fill: #fff;
+  fill: var(--ob-simb);
   animation: ob-enche 9s ease-in-out infinite;
   filter: drop-shadow(0 0 8px rgba(70, 214, 255, 0.9));
 }
@@ -42682,8 +42738,8 @@ html[data-layout='orbita'] .btn {
 .ob-ata a {
   min-height: 62px;
   border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(8, 19, 48, 0.7);
+  border: 1px solid var(--ob-borda);
+  background: var(--ob-chip);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -42696,7 +42752,7 @@ html[data-layout='orbita'] .btn {
 .ob-ata svg {
   width: 21px;
   height: 21px;
-  color: var(--p1);
+  color: var(--ob-aceso);
 }
 .ob-sem {
   position: relative;
@@ -42717,10 +42773,10 @@ html[data-layout='orbita'] .btn {
   width: 20px;
   height: 6px;
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--ob-apag);
 }
 .ob-pts i.on {
-  background: var(--p1);
+  background: var(--ob-aceso);
   box-shadow: 0 0 8px rgba(70, 214, 255, 0.8);
 }
 /* próximos dias em degraus */
@@ -42728,7 +42784,7 @@ html[data-layout='orbita'] .btn {
   position: relative;
   border-radius: 24px;
   overflow: hidden;
-  background: #060e24;
+  background: var(--ob-fundo2);
 }
 .ob-deg::after {
   content: '';
@@ -42778,7 +42834,7 @@ html[data-layout='orbita'] .btn {
   background: #7440c4;
 }
 .ob-dg.hoje {
-  outline: 3px solid #fff;
+  outline: 3px solid var(--ob-hoje);
   outline-offset: -3px;
 }
 .ob-dd {
@@ -42875,8 +42931,8 @@ html[data-layout='orbita'] .btn {
   display: grid;
   place-items: center;
   flex: none;
-  background: rgba(16, 30, 66, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--ob-chip);
+  border: 1px solid var(--ob-borda);
   transition: transform 0.35s cubic-bezier(0.4, 1.6, 0.5, 1);
 }
 .ob-pla svg {
@@ -42891,11 +42947,11 @@ html[data-layout='orbita'] .btn {
   max-width: 124px;
 }
 .ob-pla[aria-pressed='true'] {
-  color: #fff;
+  color: var(--ink);
 }
 .ob-pla[aria-pressed='true'] span {
-  background: var(--p1);
-  color: var(--on-acc);
+  background: var(--ob-bt);
+  color: var(--ob-bt-tx);
   border-color: transparent;
   transform: scale(1.14);
 }
@@ -42955,7 +43011,7 @@ html[data-layout='orbita'] .btn {
     position: absolute;
     inset: 0;
     border-radius: 33px;
-    background: #f2f6ff;
+    background: var(--ob-barra);
     -webkit-mask: radial-gradient(circle 37px at var(--ox) 0, transparent 36px, #000 37px);
     mask: radial-gradient(circle 37px at var(--ox) 0, transparent 36px, #000 37px);
   }
@@ -42969,11 +43025,11 @@ html[data-layout='orbita'] .btn {
     background: none !important;
     box-shadow: none !important;
     border: 0 !important;
-    color: #3a4a70;
+    color: var(--ob-barra-tx);
     font-size: 0.64rem;
   }
   html[data-layout='orbita'] .dock a.on {
-    color: #04122b;
+    color: var(--ob-barra-on);
   }
   html[data-layout='orbita'] .dock a.on svg {
     opacity: 0;

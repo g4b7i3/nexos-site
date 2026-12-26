@@ -25,14 +25,13 @@ const orbitaPolar = (cx, cy, r, g) => [cx + r * Math.cos((g * Math.PI) / 180), c
 function orbitaOn() {
   return !!(S.user && !S.staff && !S.espiar && ORBITA_IDS.includes(S.user.id));
 }
-// liga ou desliga a camada; o layout novo vale só no tema padrão da Nexos (escuro, sem época do ano)
+// liga ou desliga a camada; o layout novo vale no visual padrão da Nexos (claro ou escuro, sem época do ano)
 function orbitaAplicar() {
   const de = document.documentElement,
     on = orbitaOn();
   if (on) {
     const mudou = de.dataset.layout !== 'orbita';
     de.dataset.layout = 'orbita';
-    de.dataset.tema = 'escuro';
     delete de.dataset.paleta;
     delete de.dataset.estilo;
     if (mudou) sazonalAplicar();
@@ -93,7 +92,7 @@ function orbitaHoje(x) {
   const seg = Array.from({ length: 7 }, (_, i) => {
     const [x0, y0] = orbitaPolar(76, 76, 68, -90 + i * (360 / 7) + 5),
       [x1, y1] = orbitaPolar(76, 76, 68, -90 + (i + 1) * (360 / 7) - 5);
-    return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)}A68 68 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${i < dias ? 'var(--p1)' : 'rgba(255,255,255,.14)'}" stroke-width="5" stroke-linecap="round" fill="none"/>`;
+    return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)}A68 68 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${i < dias ? 'var(--ob-aceso)' : 'var(--ob-apag)'}" stroke-width="5" stroke-linecap="round" fill="none"/>`;
   }).join('');
   const atalhos = [
     ['planilha', 'Planilha', '#/planilha'],
