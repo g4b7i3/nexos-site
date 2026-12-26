@@ -45192,3 +45192,86 @@ div.cd.cd-solto {
   background: #fff;
   color: #06122e;
 }
+
+/* ===== Agentes (equipe): relatórios preparados pelos agentes (31zz29) ===== */
+.agt-rel .agt-t {
+  display: block;
+  margin-top: 10px;
+  font-size: 1rem;
+}
+.agt-res {
+  margin-top: 6px;
+  color: var(--mute);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+.agt-it {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.agt-it.feito {
+  opacity: 0.6;
+}
+.agt-it-t {
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.agt-tx {
+  margin-top: 4px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+.agt-rasc {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--s2);
+}
+.agt-rasc small {
+  display: block;
+  color: var(--mute);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.agt-rasc p {
+  margin-top: 4px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.agt-bts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.agt-bts:empty {
+  display: none;
+}
+.agt-pend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 0.88rem;
+}
+.agt-pend input {
+  width: 18px;
+  height: 18px;
+}
+.agt-quem {
+  margin-top: 18px;
+  font-size: 0.9rem;
+}
+.agt-quem summary {
+  font-weight: 700;
+  cursor: pointer;
+  padding: 8px 0;
+}
+.agt-quem p {
+  margin-top: 8px;
+}
