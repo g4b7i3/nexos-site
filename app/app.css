@@ -45275,3 +45275,196 @@ div.cd.cd-solto {
 .agt-quem p {
   margin-top: 8px;
 }
+
+/* ===== Gravador de voz da conversa (barra no pé da tela, 08-engajamento.js) ===== */
+.grv {
+  position: fixed;
+  inset: 0;
+  z-index: 320;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 12px 12px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgba(3, 8, 22, 0.86), rgba(3, 8, 22, 0.5) 22%, rgba(3, 8, 22, 0) 52%);
+  animation: grv-entra 0.22s ease-out;
+}
+@keyframes grv-entra {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.grv-b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 8px;
+  border-radius: 999px;
+  background: #0b1834;
+  color: #fff;
+  box-shadow: 0 14px 38px rgba(3, 8, 22, 0.45);
+}
+.grv-x,
+.grv-env {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+}
+.grv-x {
+  background: rgba(255, 255, 255, 0.1);
+}
+.grv-env {
+  background: linear-gradient(135deg, var(--p1), var(--p3));
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(var(--p3r, 47, 107, 255), 0.5);
+}
+.grv-env:disabled {
+  opacity: 0.6;
+}
+.grv-m {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.grv-pt {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff4d4f;
+  animation: grv-pisca 1.1s ease-in-out infinite;
+}
+@keyframes grv-pisca {
+  50% {
+    opacity: 0.25;
+  }
+}
+.grv.parado .grv-pt {
+  animation: none;
+  background: rgba(255, 255, 255, 0.45);
+}
+.grv-t {
+  flex: none;
+  min-width: 2.6em;
+  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+  color: #fff;
+}
+.grv-o {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+}
+.grv-d {
+  max-width: 520px;
+  margin: 0 auto 10px;
+  padding: 7px 14px;
+  border-radius: 14px;
+  background: rgba(11, 24, 52, 0.92);
+  text-align: center;
+  color: #fff;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+.grv-d.erro {
+  color: #ffd0d0;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .grv,
+  .grv-pt {
+    animation: none;
+  }
+}
+
+/* ===== Tocador de áudio das conversas ===== */
+.b-audio {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 250px;
+  max-width: 100%;
+  margin-top: 2px;
+}
+.b-audio audio {
+  display: none;
+}
+.b-audio.ruim {
+  width: auto;
+}
+.ba-pp {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(127, 127, 127, 0.24);
+  color: inherit;
+}
+.ba-m {
+  flex: 1;
+  min-width: 0;
+}
+.ba-barra {
+  position: relative;
+  height: 22px;
+  cursor: pointer;
+  touch-action: none;
+}
+.ba-barra::before,
+.ba-barra i {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  height: 4px;
+  border-radius: 4px;
+}
+.ba-barra::before {
+  right: 0;
+  background: currentColor;
+  opacity: 0.22;
+}
+.ba-barra i {
+  width: 0;
+  background: currentColor;
+}
+.ba-barra i::after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  top: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ba-l {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+.ba-v {
+  border: 0;
+  border-radius: 999px;
+  padding: 2px 9px;
+  min-height: 24px;
+  background: rgba(127, 127, 127, 0.22);
+  color: inherit;
+  font: 700 0.72rem inherit;
+}

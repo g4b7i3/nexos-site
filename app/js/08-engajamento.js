@@ -3276,77 +3276,244 @@ const MIC_IC =
 function bindAudio(box, alunoId, depois, treinadorId, opt) {
   const b = (opt && opt.btn) || box.querySelector('#mic');
   if (!b) return;
-  let rec = null,
+  b.onclick = () => audioGravar({ alunoId, depois, treinadorId, opt });
+}
+const AUDIO_LIXO_IC =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3"/></svg>';
+const AUDIO_ENVIAR_IC =
+  '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M3.400 20.400l17.800-8.400L3.400 3.600 3 10l12 2-12 2z"/></svg>';
+const audioTempo = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+let audioAberto = false;
+/** Gravador de voz da conversa. Um toque no microfone abre a barra de gravação: lixeira para apagar, ponto vermelho com
+    o tempo, as ondas do som ao vivo e o botão de enviar. O som é guardado em pedaços de 1 segundo, então uma interrupção
+    (ligação, tela bloqueada, troca de app) não perde o que já foi dito: a pessoa escolhe enviar o que ficou ou apagar.
+    Arquivo vazio nunca é enviado, e se a internet falhar o áudio fica na barra para tentar de novo. */
+async function audioGravar(cfg) {
+  if (audioAberto) return;
+  if (!navigator.mediaDevices || !window.MediaRecorder) return toast('Este navegador não grava áudio.', true);
+  audioAberto = true;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+  } catch {
+    audioAberto = false;
+    return toast('Libere o microfone para gravar.', true);
+  }
+  // m4a primeiro: toca em todo celular (o webm fica "carregando" no iPhone)
+  const tipo = taTipo();
+  let rec;
+  try {
+    rec = new MediaRecorder(stream, tipo ? { mimeType: tipo, audioBitsPerSecond: 64000 } : undefined);
+  } catch {
+    rec = new MediaRecorder(stream);
+  }
+  const LIMITE = 120,
     partes = [],
-    t0 = 0,
-    tm = null;
-  b.onclick = async () => {
-    if (rec) {
-      rec.stop();
-      return;
-    }
-    if (!navigator.mediaDevices || !window.MediaRecorder) return toast('Este navegador não grava áudio.', true);
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
-      return toast('Libere o microfone para gravar.', true);
-    }
-    // m4a primeiro: toca em todo celular (o webm fica "carregando" no iPhone)
-    const tipo = taTipo();
-    rec = new MediaRecorder(stream, tipo ? { mimeType: tipo } : undefined);
-    partes = [];
-    t0 = Date.now();
-    rec.ondataavailable = (e) => e.data.size && partes.push(e.data);
-    rec.onstop = async () => {
-      clearInterval(tm);
-      stream.getTracks().forEach((t) => t.stop());
-      b.classList.remove('gravando');
-      b.innerHTML = MIC_IC;
-      const seg = Math.round((Date.now() - t0) / 1000);
-      const r0 = rec;
-      rec = null;
-      if (seg < 1) return;
-      b.disabled = true;
-      const {
-        blob: arq,
-        mime,
-        ext,
-      } = await audioUniversal(new Blob(partes, { type: (r0.mimeType || 'audio/webm').split(';')[0] }));
-      const path = `${S.org.id}/${alunoId}/${Date.now()}.${ext}`;
-      const { error } = await sb.storage.from('nx-audios').upload(path, arq, { contentType: mime });
-      if (error) {
-        b.disabled = false;
-        console.error(error);
-        return toast('Não foi possível enviar o áudio.', true);
+    niveis = [],
+    faixa = stream.getAudioTracks()[0];
+  let estado = 'gravando', // gravando | revisao | enviando | falhou
+    t0 = Date.now(),
+    seg = 0,
+    raf = 0,
+    trava = null,
+    ac = null,
+    an = null,
+    pronto = null; // { blob, mime, ext } já convertido, guardado para tentar de novo
+  const el = document.createElement('div');
+  el.className = 'grv';
+  el.innerHTML = `<p class="grv-d" role="status">Gravando. Toque na seta para enviar ou na lixeira para apagar.</p>
+    <div class="grv-b" role="dialog" aria-modal="true" aria-label="Gravação de áudio">
+      <button type="button" class="grv-x" data-g="apagar" aria-label="Apagar a gravação">${AUDIO_LIXO_IC}</button>
+      <div class="grv-m"><span class="grv-pt" aria-hidden="true"></span><b class="grv-t">0:00</b><canvas class="grv-o" aria-hidden="true"></canvas></div>
+      <button type="button" class="grv-env" data-g="enviar" aria-label="Enviar o áudio">${AUDIO_ENVIAR_IC}</button></div>`;
+  document.body.appendChild(el);
+  const $t = el.querySelector('.grv-t'),
+    $d = el.querySelector('.grv-d'),
+    $env = el.querySelector('.grv-env'),
+    cv = el.querySelector('.grv-o'),
+    cx = cv.getContext('2d');
+  const dizer = (txt, erro) => {
+    $d.textContent = txt;
+    $d.classList.toggle('erro', !!erro);
+  };
+  try {
+    if (navigator.wakeLock)
+      navigator.wakeLock.request('screen').then(
+        (w) => (trava = w),
+        () => {},
+      );
+  } catch {}
+  // ondas ao vivo: o volume do microfone vira barras que correm da direita para a esquerda
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    an = ac.createAnalyser();
+    an.fftSize = 512;
+    ac.createMediaStreamSource(stream).connect(an);
+  } catch {
+    an = null;
+  }
+  const amostra = an ? new Uint8Array(an.fftSize) : null;
+  let ultimaBarra = 0;
+  const desenhar = (agora) => {
+    if (estado === 'gravando') {
+      seg = (Date.now() - t0) / 1000;
+      $t.textContent = audioTempo(seg);
+      if (seg >= LIMITE) return void revisar('Chegou ao limite de 2 minutos. Envie ou apague.');
+      if (an && agora - ultimaBarra > 70) {
+        ultimaBarra = agora;
+        an.getByteTimeDomainData(amostra);
+        let soma = 0;
+        for (let i = 0; i < amostra.length; i++) soma += (amostra[i] - 128) * (amostra[i] - 128);
+        niveis.push(Math.min(1, (Math.sqrt(soma / amostra.length) / 128) * 3.2));
       }
-      const base = {
-        org_id: S.org.id,
-        aluno_id: alunoId,
-        autor_id: S.user.id,
-        texto: `Mensagem de voz (${seg < 60 ? seg + ' s' : Math.floor(seg / 60) + ' min ' + (seg % 60) + ' s'})`,
-        audio_path: path,
-        audio_seg: seg,
-      };
+    }
+    const dpr = Math.min(2, window.devicePixelRatio || 1),
+      w = cv.clientWidth,
+      h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx.clearRect(0, 0, w, h);
+    cx.fillStyle = 'rgba(255,255,255,.85)';
+    const passo = 5,
+      cabem = Math.floor(w / passo),
+      ini = Math.max(0, niveis.length - cabem);
+    for (let i = ini; i < niveis.length; i++) {
+      const bh = Math.max(3, niveis[i] * (h - 4)),
+        x = w - (niveis.length - i) * passo;
+      cx.fillRect(x, (h - bh) / 2, 3, bh);
+    }
+    if (estado === 'gravando') raf = requestAnimationFrame(desenhar);
+  };
+  const liberar = () => {
+    cancelAnimationFrame(raf);
+    stream.getTracks().forEach((t) => t.stop());
+    try {
+      if (trava) trava.release().catch(() => {});
+      if (ac && ac.close) ac.close().catch(() => {});
+    } catch {}
+    document.removeEventListener('visibilitychange', voltou);
+  };
+  const fechar = () => {
+    liberar();
+    el.remove();
+    audioAberto = false;
+  };
+  // para o gravador e devolve o que foi gravado; serve tanto para o envio quanto para a interrupção
+  const parar = () =>
+    new Promise((res) => {
+      const junta = () => res(new Blob(partes, { type: (rec.mimeType || tipo || 'audio/webm').split(';')[0] }));
+      if (rec.state === 'inactive') return junta();
+      rec.addEventListener('stop', junta, { once: true });
+      try {
+        rec.stop();
+      } catch {
+        junta();
+      }
+    });
+  function revisar(txt) {
+    if (estado !== 'gravando') return;
+    estado = 'revisao';
+    el.classList.add('parado');
+    dizer(txt);
+    parar().then(() => {
+      stream.getTracks().forEach((t) => t.stop());
+      desenhar(0);
+    });
+  }
+  // o microfone foi tirado do app (ligação, outro app, tela bloqueada no iPhone): fica o que já foi gravado
+  const interrompeu = () =>
+    estado === 'gravando' && revisar(`A gravação parou em ${audioTempo(seg)}. Envie o que ficou ou apague.`);
+  function voltou() {
+    if (document.hidden || estado !== 'gravando') return;
+    if (faixa.readyState === 'ended' || faixa.muted || rec.state === 'inactive') interrompeu();
+  }
+  faixa.addEventListener('ended', interrompeu);
+  faixa.addEventListener('mute', () => setTimeout(() => faixa.muted && interrompeu(), 1500));
+  rec.addEventListener('error', interrompeu);
+  document.addEventListener('visibilitychange', voltou);
+  rec.ondataavailable = (e) => e.data && e.data.size && partes.push(e.data);
+  try {
+    rec.start(1000);
+  } catch {
+    rec.start();
+  }
+  raf = requestAnimationFrame(desenhar);
+  async function enviar() {
+    if (estado === 'enviando') return;
+    const antes = estado;
+    estado = 'enviando';
+    el.classList.add('parado', 'enviando');
+    $env.disabled = true;
+    dizer('Enviando o áudio…');
+    try {
+      if (!pronto) {
+        const bruto = await parar();
+        liberar();
+        const dur = Math.round(seg);
+        if (dur < 1) return void fechar();
+        // gravação vazia (microfone interrompido logo no começo): não vira mensagem que ninguém consegue ouvir
+        if (!bruto.size || bruto.size < 800) {
+          fechar();
+          return void toast('A gravação saiu vazia, sem som. Grave de novo.', true);
+        }
+        pronto = await audioUniversal(bruto);
+        pronto.seg = dur;
+      }
+      const { alunoId, treinadorId, opt, depois } = cfg;
+      if (!pronto.path) {
+        const path = `${S.org.id}/${alunoId}/${Date.now()}.${pronto.ext}`;
+        let r = await sb.storage.from('nx-audios').upload(path, pronto.blob, { contentType: pronto.mime });
+        if (r.error)
+          r = await sb.storage.from('nx-audios').upload(path, pronto.blob, { contentType: pronto.mime, upsert: true });
+        if (r.error) throw r.error;
+        pronto.path = path;
+      }
+      const s = pronto.seg,
+        base = {
+          org_id: S.org.id,
+          aluno_id: alunoId,
+          autor_id: S.user.id,
+          texto: `Mensagem de voz (${s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s'})`,
+          audio_path: pronto.path,
+          audio_seg: s,
+        };
       const { data: nm, error: e2 } = await sb
         .from((opt && opt.tabela) || 'nx_mensagens')
         .insert(opt && opt.linha ? { ...base, ...opt.linha } : { ...base, treinador_id: treinadorId || null })
         .select('id')
         .single();
-      b.disabled = false;
-      if (e2) return toast('Não foi possível enviar o áudio.', true);
+      if (e2) throw e2;
+      fechar();
       notificar((opt && opt.aviso) || 'mensagem', nm && nm.id);
       depois && depois();
-    };
-    rec.start();
-    b.classList.add('gravando');
-    tm = setInterval(() => {
-      const s = Math.round((Date.now() - t0) / 1000);
-      b.innerHTML = `<span class="mic-t">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</span>`;
-      if (s >= 120) rec && rec.stop();
-    }, 500);
-    toast('Gravando. Toque de novo para enviar.');
-  };
+    } catch (e) {
+      console.error(e);
+      if (!pronto) {
+        // nem chegou a montar o arquivo: volta ao estado de antes
+        estado = antes;
+        el.classList.remove('enviando');
+        $env.disabled = false;
+        return void dizer('Não consegui preparar o áudio. Tente enviar de novo.', true);
+      }
+      estado = 'falhou';
+      el.classList.remove('enviando');
+      $env.disabled = false;
+      dizer('Não foi possível enviar. Confira a internet e toque na seta para tentar de novo.', true);
+    }
+  }
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-g]');
+    if (!b || estado === 'enviando') return;
+    if (b.dataset.g === 'enviar') return void enviar();
+    // apagar: para tudo e não envia nada
+    estado = 'apagado';
+    parar().then(fechar, fechar);
+  });
 }
 /** áudio que toca em qualquer celular: m4a passa direto; se o aparelho só gravou webm (o iPhone não toca),
  * vira WAV mono de 12 kHz, que todo celular toca (3 min dá uns 4,3 MB, dentro do limite de 5 MB) */
@@ -3395,8 +3562,13 @@ function audioBolhaHTML(m, meu, tipo) {
   if (!m.audio_path) return `<p>${esc(m.texto)}</p>`;
   if (m.audio_expirado)
     return `<p class="b-exp">${MIC_IC}Áudio expirado${m.audio_seg ? ` · ${Math.floor(m.audio_seg / 60)}:${String(m.audio_seg % 60).padStart(2, '0')}` : ''}</p>`;
-  return `<div class="b-audio" data-audio="${esc(m.audio_path)}"${!meu && !m.audio_ouvido_em ? ` data-ouvir="${m.id}"${tipo ? ` data-ouvir-t="${tipo}"` : ''}` : ''}><audio controls preload="none"></audio></div>`;
+  const seg = +m.audio_seg || 0;
+  return `<div class="b-audio" data-audio="${esc(m.audio_path)}" data-seg="${seg}"${!meu && !m.audio_ouvido_em ? ` data-ouvir="${m.id}"${tipo ? ` data-ouvir-t="${tipo}"` : ''}` : ''}><button type="button" class="ba-pp" aria-label="Ouvir o áudio">${AUDIO_PLAY_IC}</button><div class="ba-m"><div class="ba-barra" role="slider" aria-label="Posição do áudio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><i></i></div><div class="ba-l"><span class="ba-t">${audioTempo(seg)}</span><button type="button" class="ba-v" aria-label="Velocidade">1x</button></div></div><audio preload="none"></audio></div>`;
 }
+const AUDIO_PLAY_IC =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+const AUDIO_PAUSA_IC =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
 async function carregarAudios(root) {
   const els = [...root.querySelectorAll('[data-audio]')];
   if (!els.length) return;
@@ -3407,17 +3579,77 @@ async function carregarAudios(root) {
       3600,
     )
     .catch(() => ({ data: [] }));
-  (data || []).forEach((u, i) => {
-    const a = els[i] && els[i].querySelector('audio');
-    if (a && u.signedUrl) a.src = u.signedUrl;
+  els.forEach((cx, i) => {
+    const u = (data || [])[i],
+      a = cx.querySelector('audio'),
+      pp = cx.querySelector('.ba-pp');
+    if (!a || !pp) return;
+    const barra = cx.querySelector('.ba-barra'),
+      fio = barra.querySelector('i'),
+      $t = cx.querySelector('.ba-t'),
+      $v = cx.querySelector('.ba-v'),
+      segs = +cx.dataset.seg || 0;
+    // alguns arquivos (m4a do iPhone) só informam a duração no fim: vale a duração gravada na mensagem
+    const dur = () => (isFinite(a.duration) && a.duration > 0 ? a.duration : segs);
+    const falhou = () => {
+      cx.classList.add('ruim');
+      cx.innerHTML = `<p class="b-exp">${MIC_IC}Este áudio não pôde ser tocado.</p>`;
+    };
+    if (!u || !u.signedUrl) return void falhou();
+    a.src = u.signedUrl;
+    const pinta = () => {
+      const d = dur(),
+        p = d ? Math.min(1, a.currentTime / d) : 0;
+      fio.style.width = p * 100 + '%';
+      barra.setAttribute('aria-valuenow', Math.round(p * 100));
+      $t.textContent = audioTempo(a.paused && !a.currentTime ? d : a.currentTime);
+      pp.innerHTML = a.paused ? AUDIO_PLAY_IC : AUDIO_PAUSA_IC;
+      pp.setAttribute('aria-label', a.paused ? 'Ouvir o áudio' : 'Pausar o áudio');
+    };
+    ['timeupdate', 'play', 'pause', 'loadedmetadata'].forEach((ev) => a.addEventListener(ev, pinta));
+    a.addEventListener('ended', () => {
+      a.currentTime = 0;
+      pinta();
+    });
+    a.addEventListener('error', falhou);
+    pp.onclick = () => {
+      if (!a.paused) return void a.pause();
+      // um áudio de cada vez
+      document.querySelectorAll('.b-audio audio').forEach((o) => o !== a && !o.paused && o.pause());
+      a.play().catch(() => {});
+    };
+    const VEL = [1, 1.5, 2];
+    $v.onclick = () => {
+      const v = VEL[(VEL.indexOf(a.playbackRate) + 1) % VEL.length];
+      a.playbackRate = v;
+      $v.textContent = String(v).replace('.', ',') + 'x';
+    };
+    const ir = (clientX) => {
+      const r = barra.getBoundingClientRect(),
+        d = dur();
+      if (d) a.currentTime = Math.max(0, Math.min(0.999, (clientX - r.left) / r.width)) * d;
+      pinta();
+    };
+    barra.addEventListener('pointerdown', (e) => {
+      barra.setPointerCapture(e.pointerId);
+      ir(e.clientX);
+      const mv = (m) => ir(m.clientX);
+      barra.addEventListener('pointermove', mv);
+      barra.addEventListener('pointerup', () => barra.removeEventListener('pointermove', mv), { once: true });
+    });
+    barra.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      a.currentTime = Math.max(0, Math.min(dur(), a.currentTime + (e.key === 'ArrowRight' ? 5 : -5)));
+      pinta();
+    });
     // quem recebe ouviu: conta os 2 dias até o áudio ser apagado
-    const id = els[i] && els[i].dataset.ouvir;
-    if (a && id)
+    const id = cx.dataset.ouvir;
+    if (id)
       a.addEventListener(
         'play',
         () => {
-          delete els[i].dataset.ouvir;
-          sb.rpc(els[i].dataset.ouvirT === 'treino' ? 'nx_tmsg_audio_ouvido' : 'nx_audio_ouvido', { m: id }).then(
+          delete cx.dataset.ouvir;
+          sb.rpc(cx.dataset.ouvirT === 'treino' ? 'nx_tmsg_audio_ouvido' : 'nx_audio_ouvido', { m: id }).then(
             () => {},
             () => {},
           );
