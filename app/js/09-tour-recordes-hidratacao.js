@@ -1296,7 +1296,7 @@ async function alunoHoje() {
     <div id="desafio-box"></div>
     <div id="meta-hoje"></div>
     ${fC ? '<div id="tenis-hoje"></div>' : ''}
-    <p class="sec-lbl">${descanso ? 'Hoje' : 'Treino de hoje'}</p>
+    <p class="sec-lbl" id="hoje-treino-lbl">${descanso ? 'Hoje' : 'Treino de hoje'}</p>
     <div class="stack">
       ${forcaHoje ? `<div class="card wcard dia-forca" style="display:flex"><div class="wletter fo">${FORCA_IC}</div><div class="grow"><span class="eyebrow">Definido pelo treinador</span><div class="h3" style="margin-top:2px">Hoje é dia de força</div><div class="small">${forcaHoje.descricao ? esc(forcaHoje.descricao) : 'Treino de força por sua conta. Hoje não tem corrida.'}</div></div></div>` : ''}
       ${extraHoje
