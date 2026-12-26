@@ -43040,6 +43040,65 @@ html:not([data-layout='orbita']) .ob-bol {
   align-items: center;
   min-height: 0;
 }
+/* Mais: cada card tem cor de fundo (tons frios e profundos, na linha do marinho e do ciano da marca), com texto branco */
+.ob-grupo .stack > .list-item,
+.ob-grupo .stack > span > .list-item,
+.ob-grupo .stack > #mais-notif .list-item {
+  --obc: linear-gradient(150deg, #17408f, #0d2560);
+  background: var(--obc);
+  border-color: transparent;
+  /* os itens trazem color:inherit no próprio elemento; aqui o texto precisa ser branco nos dois temas */
+  color: #fff !important;
+  box-shadow: 0 10px 22px rgba(13, 37, 96, 0.22);
+}
+.ob-grupo .stack > .list-item:nth-child(6n + 2) {
+  --obc: linear-gradient(150deg, #0f7fa8, #0a5578);
+}
+.ob-grupo .stack > .list-item:nth-child(6n + 3) {
+  --obc: linear-gradient(150deg, #4c46d6, #302a9a);
+}
+.ob-grupo .stack > .list-item:nth-child(6n + 4) {
+  --obc: linear-gradient(150deg, #0f8a7e, #0a5f61);
+}
+.ob-grupo .stack > .list-item:nth-child(6n + 5) {
+  --obc: linear-gradient(150deg, #2a67e0, #1a3fa8);
+}
+.ob-grupo .stack > .list-item:nth-child(6n) {
+  --obc: linear-gradient(150deg, #6a45c9, #432a93);
+}
+.ob-grupo .stack > span > .list-item {
+  --obc: linear-gradient(150deg, #0f7fa8, #0a5578);
+}
+.ob-grupo .stack > #mais-notif .list-item .small,
+.ob-grupo .stack > #mais-notif .list-item .muted,
+.ob-grupo .stack > .list-item .small,
+.ob-grupo .stack > .list-item .muted,
+.ob-grupo .stack > span > .list-item .small,
+.ob-grupo .stack > span > .list-item .muted {
+  color: rgba(255, 255, 255, 0.86) !important;
+}
+.ob-grupo .stack > .list-item .ativ-ic,
+.ob-grupo .stack > span > .list-item .ativ-ic,
+.ob-grupo .stack > .list-item .rn-simb {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #fff !important;
+}
+.ob-grupo .stack > .list-item > svg:last-child {
+  color: rgba(255, 255, 255, 0.8);
+}
+.ob-grupo #mais-notif > .card {
+  background: linear-gradient(150deg, #17408f, #0d2560);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 10px 22px rgba(13, 37, 96, 0.22);
+}
+.ob-grupo #mais-notif > .card .muted {
+  color: rgba(255, 255, 255, 0.86) !important;
+}
+.ob-grupo #mais-notif > .card .btn.ghost {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
 /* barra de baixo com bolha (só no celular e no tablet; no computador o menu lateral continua) */
 @media (max-width: 1099px) {
   html[data-layout='orbita'] .dock {
