@@ -1888,6 +1888,7 @@ function staffMais() {
       ${it('#/contato', CONTATO_IC, `Feedback dos treinos${S.cache.contatoAtrasados ? ` <span class="tag warn">${S.cache.contatoAtrasados}</span>` : ''}`, 'Há quantos dias você não dá Visto ou comentário nos treinos de cada aluno')}
       ${it('#/tarefas', TAREFA_IC, `Tarefas${S.cache.tarefasFazer ? ` <span class="tag acc">${S.cache.tarefasFazer}</span>` : ''}`, 'O que você tem para fazer, como as avaliações: para fazer, realizadas e não realizadas')}
       ${it('#/caderno', CAD_IC, 'Dossiê do caderno <span id="cad-novas"></span>', 'O que os alunos registram no caderno do atleta: hábitos, tarefas, foco e as anotações que abriram para você')}
+      ${it('#/chat', CHAT_IC, 'Dossiê do chat', 'O que os alunos perguntam ao Chat da Nexos, como ele respondeu e o que ele ainda não soube')}
       ${it('#/videos-envio', VE_IC, 'Enviar vídeos de exercícios', 'Vários vídeos de uma vez, com nome e grupo muscular, direto para a biblioteca')}
       ${it('#/avaliacoes-equipe', I.check, 'Avaliações dos alunos', 'Scan corporal, análise da corrida, movimento, física e postural de todos, com o que espera por você')}
       ${it('#/avaliacoes-equipe/scan', SC_IC, 'Scan corporal dos alunos', 'Postura e composição corporal pelas fotos, com os que esperam a sua análise')}

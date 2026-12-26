@@ -1571,6 +1571,7 @@ async function chatEnviar(texto) {
     rs = [{ p: ['Não consegui responder agora. Tente de novo em instantes.'] }];
   }
   CHAT.ocupado = false;
+  chatRegistrar(texto, rs[0]);
   rs.forEach((r) => CHAT.msgs.push({ r }));
   if (CHAT.msgs.length > 60) CHAT.msgs.splice(0, CHAT.msgs.length - 60);
   try {
@@ -1582,6 +1583,45 @@ async function chatEnviar(texto) {
   const ult = rs[rs.length - 1];
   chatSugerir(ult.mais && ult.mais.length ? ult.mais : [...CHAT_SUG].sort(() => Math.random() - 0.5).slice(0, 4));
   chatRolar();
+}
+// cada pergunta vai para o Dossiê do chat da equipe (o aluno é avisado na tela). Se falhar, a conversa segue igual.
+function chatRegistrar(texto, r) {
+  if (!chatOn() || !r) return;
+  const id = String(r.id || '');
+  const tipo =
+    r.cls === 'alerta'
+      ? 'alerta'
+      : r.sei === 0
+        ? 'nao_sei'
+        : id[0] === 't'
+          ? 'tela'
+          : id[0] === 'd'
+            ? 'dado'
+            : id === 'b' + chatIdPlan
+              ? 'planilha'
+              : id
+                ? 'base'
+                : 'oi';
+  sb.from('nx_chat_perguntas')
+    .insert({
+      org_id: S.org.id,
+      aluno_id: S.user.id,
+      texto: texto.slice(0, 300),
+      tipo,
+      resposta: String((r.p && r.p[0]) || '').slice(0, 160) || null,
+    })
+    .then(
+      (x) => x && x.error && console.error(x.error),
+      (e) => console.error(e),
+    );
+}
+function chatLimpar() {
+  CHAT.msgs = [];
+  CHAT.ultima = '';
+  try {
+    sessionStorage.removeItem('nx-chat');
+  } catch {}
+  viewChat();
 }
 async function viewChat() {
   if (!chatOn()) return void (location.hash = '#/');
@@ -1597,8 +1637,9 @@ async function viewChat() {
       },
     });
   $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a>
-    <div class="ch" id="ch-raiz"><div class="ch-topo"><span class="ch-simb"><img src="icons/simbolo.svg" alt=""></span><div class="grow"><b>Chat da Nexos</b><small>o app conversando com você</small></div>
-    <button type="button" class="ch-bal-bt" id="ch-bal-bt" aria-pressed="${chatBalaoLigado()}">${chatBalaoLigado() ? 'Balão ligado' : 'Balão desligado'}</button></div>
+    <div class="ch" id="ch-raiz"><div class="ch-topo"><span class="ch-simb"><img src="icons/simbolo.svg" alt=""></span><div class="grow"><b>Chat da Nexos</b><small>o app conversando com você</small></div></div>
+    <div class="ch-ops"><button type="button" id="ch-limpar">Limpar conversa</button><button type="button" id="ch-bal-bt" aria-pressed="${chatBalaoLigado()}">${chatBalaoLigado() ? 'Balão ligado' : 'Balão desligado'}</button></div>
+    <p class="ch-aviso">A equipe da Nexos vê as perguntas feitas aqui, para acompanhar você e melhorar as respostas.</p>
     <div class="ch-conv" id="ch-conv" aria-live="polite">${CHAT.msgs.map(chatMsgHTML).join('')}</div>
     <div class="ch-pe"><div class="ch-sug" id="ch-sug"></div>
     <form id="ch-f" autocomplete="off"><input id="ch-t" type="text" placeholder="Pergunte o que quiser" aria-label="Sua pergunta" maxlength="300" enterkeyhint="send"><button type="submit" aria-label="Enviar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form></div></div>`;
@@ -1613,6 +1654,8 @@ async function viewChat() {
     chatEnviar(t.value);
     t.value = '';
   };
+  document.getElementById('ch-limpar').onclick = () =>
+    CHAT.msgs.length > 1 ? chatLimpar() : toast('A conversa já está vazia.');
   document.getElementById('ch-bal-bt').onclick = (e) => {
     const on = !chatBalaoLigado();
     store.set('nx-chat-balao', on ? '' : 'off');
@@ -1716,3 +1759,71 @@ window.addEventListener('resize', () => {
   b.remove();
   chatBalao();
 });
+
+/* ----- Dossiê do chat (equipe): o que os alunos perguntam ao chat ----- */
+const CHAT_TIPOS = {
+  nao_sei: ['Não soube', 'warn'],
+  alerta: ['Alerta', 'err'],
+  planilha: ['Planilha', 'acc'],
+  dado: ['Números', ''],
+  tela: ['Onde fica', ''],
+  base: ['Explicação', ''],
+  oi: ['Conversa', ''],
+};
+const CHATD = { filtro: 'todos' };
+async function staffChatDossie(alunoId) {
+  if (!S.staff) return void (location.hash = '#/');
+  loading();
+  CHATD.filtro = 'todos';
+  const back = `<a class="back" href="${alunoId ? '#/chat' : '#/mais'}">${I.back} ${alunoId ? 'Dossiê do chat' : 'Mais'}</a>`;
+  let q = sb
+    .from('nx_chat_perguntas')
+    .select('id,aluno_id,texto,tipo,resposta,criado_em')
+    .eq('org_id', S.org.id)
+    .order('criado_em', { ascending: false })
+    .limit(400);
+  if (alunoId) q = q.eq('aluno_id', alunoId);
+  const [rp, rm] = await Promise.all([q, sb.from('nx_membros').select('user_id,nome,apelido').eq('org_id', S.org.id)]);
+  if (rp.error) {
+    console.error(rp.error);
+    $app.innerHTML = `${back}<section class="card" style="margin-top:12px"><b>Não foi possível abrir o dossiê.</b><p class="small muted" style="margin-top:6px">Verifique a internet e tente de novo.</p></section>`;
+    return;
+  }
+  const nomes = {};
+  (rm.data || []).forEach((m) => (nomes[m.user_id] = m.apelido || m.nome || 'Aluno'));
+  const todas = rp.data || [],
+    d7 = Date.now() - 7 * 864e5,
+    sem = todas.filter((x) => new Date(x.criado_em) >= d7);
+  const desenhar = () => {
+    const l = todas.filter((x) => CHATD.filtro === 'todos' || x.tipo === CHATD.filtro);
+    const chips = [['todos', 'Todas']].concat(
+      ['nao_sei', 'alerta', 'planilha', 'dado', 'tela', 'base'].map((k) => [k, CHAT_TIPOS[k][0]]),
+    );
+    let dia = '';
+    $app.innerHTML = `${back}<p class="eyebrow">Equipe</p><h1 class="h1">${alunoId ? esc(nomes[alunoId] || 'Aluno') : 'Dossiê do chat'}</h1>
+      <p class="small muted" style="margin-top:6px">${alunoId ? 'Tudo o que este aluno perguntou ao Chat da Nexos.' : 'O que os alunos perguntam ao Chat da Nexos e como ele respondeu. As marcadas com "Não soube" mostram o que falta ensinar a ele.'}</p>
+      <div class="chd-nums"><div><b>${sem.length}</b><span>perguntas em 7 dias</span></div><div><b>${new Set(sem.map((x) => x.aluno_id)).size}</b><span>${alunoId ? 'aluno' : new Set(sem.map((x) => x.aluno_id)).size === 1 ? 'aluno usando' : 'alunos usando'}</span></div><div><b>${sem.filter((x) => x.tipo === 'nao_sei').length}</b><span>sem resposta</span></div><div><b>${sem.filter((x) => x.tipo === 'alerta').length}</b><span>alertas</span></div></div>
+      <div class="chd-chips" role="group" aria-label="Filtrar">${chips.map(([k, n]) => `<button type="button" data-f="${k}" aria-pressed="${CHATD.filtro === k}">${n}</button>`).join('')}</div>
+      <div class="stack" style="margin-top:12px">${
+        l.length
+          ? l
+              .map((x) => {
+                const dt = new Date(x.criado_em),
+                  dd = dt.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }),
+                  cab = dd !== dia ? `<p class="sec-lbl" style="margin:10px 0 0">${dd}</p>` : '',
+                  t = CHAT_TIPOS[x.tipo] || CHAT_TIPOS.base;
+                dia = dd;
+                return `${cab}<div class="card chd-it"><div class="row between" style="gap:8px"><span class="small muted">${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${alunoId ? '' : ` · <a href="#/chat/${x.aluno_id}">${esc(nomes[x.aluno_id] || 'Aluno')}</a>`}</span><span class="tag ${t[1]}">${t[0]}</span></div><p class="chd-q">${esc(x.texto)}</p>${x.resposta ? `<p class="small muted chd-r">${esc(x.resposta)}${x.resposta.length >= 160 ? '…' : ''}</p>` : ''}</div>`;
+              })
+              .join('')
+          : `<div class="empty"><p class="small">${todas.length ? 'Nenhuma pergunta deste tipo.' : 'Ainda não há perguntas. Elas aparecem aqui assim que os alunos usarem o chat.'}</p></div>`
+      }</div>`;
+    $app.querySelector('.chd-chips').onclick = (e) => {
+      const b = e.target.closest('[data-f]');
+      if (!b) return;
+      CHATD.filtro = b.dataset.f;
+      desenhar();
+    };
+  };
+  desenhar();
+}

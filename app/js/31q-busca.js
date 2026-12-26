@@ -250,6 +250,7 @@ function buscaTelasEquipe() {
     ['#/eventos', 'Eventos', 'Treinões da Nexos e alunos nas provas', 'treinao prova'],
     ['#/desafio', 'Desafio do mês', 'Meta coletiva da equipe', 'desafio meta coletiva'],
     ['#/dicas', 'Dicas da Nexos', 'Textos curtos com base científica para os alunos', 'dica texto'],
+    ['#/chat', 'Dossiê do chat', 'O que os alunos perguntam ao Chat da Nexos', 'chat perguntas duvidas alunos dossie'],
     ['#/formularios', 'Formulários', 'Ficha de entrada para mandar no WhatsApp', 'formulario ficha entrada link'],
     ['#/tv', 'TV Nexos', 'Filmes e documentários de corrida', 'filme documentario'],
     ['#/loja', 'Loja oficial', 'A loja de camisetas como os alunos veem', 'loja camiseta camisa comprar'],
