@@ -415,7 +415,7 @@ function taGravar(ref, alunoId, titulo) {
       <span class="ta-f-ponto" aria-hidden="true"></span>
       <div class="grow" style="min-width:0"><b class="ta-f-rel">0:00</b><span class="ta-f-t">${esc(titulo || 'Treino')}</span></div>
       <canvas class="ta-f-viz" width="240" height="60" aria-hidden="true"></canvas>
-      <button type="button" class="ta-f-x" aria-label="Descartar">${I.x || '×'}</button>
+      <button type="button" class="ta-f-x" aria-label="Apagar a gravação">${AUDIO_LIXO_IC}</button>
       <button type="button" class="ta-f-parar" aria-label="Parar a gravação">${TA_STOP}</button>
     </div>
     <div class="ta-f-rev" hidden>
@@ -429,7 +429,7 @@ function taGravar(ref, alunoId, titulo) {
   const rel = $('.ta-f-rel'),
     cv = $('.ta-f-viz'),
     g = cv.getContext('2d');
-  const cor = getComputedStyle(document.documentElement).getPropertyValue('--p2').trim() || '#e5383b';
+  const cor = '#ffffff';
   let rec = null,
     stream = null,
     cadeia = null,
@@ -442,6 +442,7 @@ function taGravar(ref, alunoId, titulo) {
     seg = 0,
     ondas = null,
     url = null,
+    trava = null,
     descartando = false;
   const desenhar = () => {
     const W = cv.width,
@@ -469,7 +470,23 @@ function taGravar(ref, alunoId, titulo) {
     stream = null;
     if (cadeia) cadeia.ctx.close().catch(() => {});
     cadeia = null;
+    try {
+      if (trava) trava.release().catch(() => {});
+    } catch {}
+    trava = null;
+    document.removeEventListener('visibilitychange', voltou);
   };
+  // o microfone foi tirado do app (ligação, outro app, tela bloqueada no iPhone): para e guarda o que já foi dito
+  let interrompido = false;
+  const interrompeu = () => {
+    if (!rec || rec.state === 'inactive' || descartando) return;
+    interrompido = true;
+    rec.stop();
+  };
+  function voltou() {
+    const f = stream && stream.getAudioTracks()[0];
+    if (!document.hidden && f && (f.readyState === 'ended' || f.muted)) interrompeu();
+  }
   const fechar = () => {
     descartando = true;
     if (rec && rec.state !== 'inactive') rec.stop();
@@ -492,6 +509,18 @@ function taGravar(ref, alunoId, titulo) {
       toast('Libere o microfone para gravar.', true);
       return fechar();
     }
+    interrompido = false;
+    const faixa = stream.getAudioTracks()[0];
+    faixa.addEventListener('ended', interrompeu);
+    faixa.addEventListener('mute', () => setTimeout(() => faixa.muted && interrompeu(), 1500));
+    document.addEventListener('visibilitychange', voltou);
+    try {
+      if (navigator.wakeLock)
+        navigator.wakeLock.request('screen').then(
+          (w) => (trava = w),
+          () => {},
+        );
+    } catch {}
     cadeia = taCadeiaVoz(stream);
     const tipo = taTipo();
     const fonte = cadeia ? cadeia.saida : stream;
@@ -544,8 +573,15 @@ function taGravar(ref, alunoId, titulo) {
         return fechar();
       }
       const mime = ((rec && rec.mimeType) || tipo || 'audio/webm').split(';')[0];
+      const bruto = new Blob(partes, { type: mime });
+      // gravação vazia (microfone interrompido logo no começo): não vira áudio que ninguém consegue ouvir
+      if (!bruto.size || bruto.size < 800) {
+        toast('A gravação saiu vazia, sem som. Grave de novo.', true);
+        return fechar();
+      }
+      if (interrompido) toast(`A gravação parou em ${taDur(seg)}. Ouça o que ficou antes de enviar.`);
       // aparelho que só grava webm: converte para um formato que o iPhone toca
-      blob = (await audioUniversal(new Blob(partes, { type: mime }))).blob;
+      blob = (await audioUniversal(bruto)).blob;
       ondas = taReduzirOndas(niveis);
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(blob);

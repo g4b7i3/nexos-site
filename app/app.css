@@ -45468,3 +45468,45 @@ div.cd.cd-solto {
   color: inherit;
   font: 700 0.72rem inherit;
 }
+
+/* a barra do áudio do treino segue o visual do gravador da conversa: escura, ponto vermelho, ondas brancas */
+.ta-flut:not(.revisao) {
+  padding: 8px;
+  border: 0;
+  border-radius: 999px;
+  /* vale em qualquer tema e paleta: a barra de gravação é sempre escura */
+  background: #0b1834 !important;
+  color: #fff;
+  box-shadow: 0 14px 38px rgba(3, 8, 22, 0.45);
+}
+.ta-flut:not(.revisao) .ta-f-ponto {
+  width: 10px;
+  height: 10px;
+  margin-left: 10px;
+  background: #ff4d4f;
+}
+.ta-flut:not(.revisao) .ta-f-rel {
+  color: #fff;
+}
+.ta-flut:not(.revisao) .ta-f-t {
+  color: rgba(255, 255, 255, 0.65);
+}
+.ta-flut:not(.revisao) .ta-f-x {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.ta-flut:not(.revisao) .ta-f-x svg {
+  width: 22px;
+  height: 22px;
+}
+.ta-flut:not(.revisao) .ta-f-parar {
+  width: 52px;
+  height: 52px;
+  background: linear-gradient(135deg, var(--p1), var(--p3));
+}
+.ta-flut:not(.revisao) .ta-f-parar::after {
+  display: none;
+}

@@ -233,7 +233,7 @@ async function staffMinhaVoz() {
           toast(e.message || 'Não foi possível gravar.', true);
         }
       };
-      rec.start();
+      rec.start(500);
       bt.classList.add('gravando');
       bt.innerHTML = '<span class="voz-rec"></span>Parar · 0 s';
     };
