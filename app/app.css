@@ -43456,6 +43456,11 @@ html[data-estilo='n2026'] .nx-mini {
   padding: 0 !important;
   overflow: hidden;
 }
+/* na tela Hoje a capa vem logo depois do cartão do treino: sem isto os dois ficam colados */
+.hoje-main > .cd-capa,
+#app > .cd-capa {
+  margin-top: 14px;
+}
 .cd-vis {
   position: relative;
   min-height: 200px;
