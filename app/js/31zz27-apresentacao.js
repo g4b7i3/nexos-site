@@ -151,17 +151,12 @@ function apresTocar() {
   v.addEventListener('error', () => sair(false));
   v.play().catch(() => (tocar.hidden = false));
 }
-/** quando o vídeo acaba, todo mundo passa para o tema novo: sai o tema, a paleta e o layout que a pessoa tinha escolhido
-    (claro ou escuro continua como estava). A escolha vale na conta, para os outros aparelhos também. */
+/** quando o vídeo acaba, todo mundo passa para o tema novo: sai o tema e o layout que a pessoa tinha escolhido
+    (a paleta de cor e o claro ou escuro continuam como estavam). A escolha vale na conta, para os outros aparelhos também. */
 function apresTemaNovo() {
   const d = document.documentElement.dataset;
   if (d.layout && d.layout !== 'orbita') aplicarLayout('');
   if (d.estilo || S.me.estilo || S.me.layout) aplicarEstilo('', true);
-  if ((d.paleta || 'nexos') !== 'nexos' || (S.me.paleta && S.me.paleta !== 'nexos')) {
-    aplicarPaleta('nexos');
-    S.me.paleta = 'nexos';
-    if (typeof salvarAparencia === 'function') salvarAparencia();
-  }
 }
 /** depois do vídeo, com a tela em pé: a abertura de sempre do app (logo sem o gorro, brilho e barra carregando) e o tema novo */
 function apresAbertura() {

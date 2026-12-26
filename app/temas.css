@@ -834,9 +834,9 @@ html[data-estilo="sonho"] .hoje-hero>*{position:relative;z-index:1}
 html[data-estilo="sonho"] .hoje-hero>h1,html[data-estilo="sonho"] .hoje-hero>p{max-width:calc(100% - 92px)}
 html[data-estilo="sonho"] .hoje-hero.com-capa::after{display:none!important}
 html[data-estilo="sonho"] .hoje-hero.com-capa>h1,html[data-estilo="sonho"] .hoje-hero.com-capa>p{max-width:none}
-html[data-estilo] .hoje-hero.com-capa{background:linear-gradient(180deg,rgba(3,8,22,.30) 0%,rgba(3,8,22,.55) 45%,rgba(3,8,22,.88) 100%),var(--capa) center var(--capa-y,50%)/cover no-repeat!important;color:#fff!important}
-html[data-estilo] .hoje-hero.com-capa :is(h1,b){color:#fff!important}
-html[data-estilo] .hoje-hero.com-capa :is(p,.hh-data,small){color:rgba(255,255,255,.85)!important}
+html[data-estilo]:not([data-estilo="n2026"]) .hoje-hero.com-capa{background:linear-gradient(180deg,rgba(3,8,22,.30) 0%,rgba(3,8,22,.55) 45%,rgba(3,8,22,.88) 100%),var(--capa) center var(--capa-y,50%)/cover no-repeat!important;color:#fff!important}
+html[data-estilo]:not([data-estilo="n2026"]) .hoje-hero.com-capa :is(h1,b){color:#fff!important}
+html[data-estilo]:not([data-estilo="n2026"]) .hoje-hero.com-capa :is(p,.hh-data,small){color:rgba(255,255,255,.85)!important}
 /* ===== layout bento ===== */
 @media (max-width:760px){
 html[data-layout="bento"] #app:has(>.hoje-hero){display:flex;flex-direction:column}

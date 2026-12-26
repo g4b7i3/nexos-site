@@ -144,9 +144,14 @@ function estiloRolar() {
   const d = document.documentElement;
   const y = scrollY;
   // no computador o tema muda só cor e letra: nada de efeito de rolagem
-  if (!d.dataset.estilo || innerWidth >= 1100) {
+  // o Nexos 2026 é o visual de antes, sem efeito de rolagem
+  if (!d.dataset.estilo || d.dataset.estilo === 'n2026' || innerWidth >= 1100) {
     d.style.removeProperty('--py');
-    if (nxMini) nxMini.classList.remove('on');
+    // sem tema, o título pequeno sai da página (senão ficava solto no topo depois de trocar de tema)
+    if (nxMini) {
+      nxMini.remove();
+      nxMini = null;
+    }
     if (nxAlvo) nxAlvo.style.cssText = '';
     return;
   }

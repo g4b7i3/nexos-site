@@ -22,17 +22,11 @@ const orbitaSvg = (d) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const orbitaPolar = (cx, cy, r, g) => [cx + r * Math.cos((g * Math.PI) / 180), cy + r * Math.sin((g * Math.PI) / 180)];
 
-// vale só no tema padrão da Nexos (claro ou escuro): quem escolhe outra paleta ou outro tema continua com o visual dele
+// vale no tema Nexos 2027 (claro ou escuro), com qualquer paleta de cor: a paleta só troca as cores.
+// Quem escolhe outro tema (o Nexos 2026 também) fica com o visual dele
 function orbitaOn() {
   const d = document.documentElement.dataset;
-  return !!(
-    S.user &&
-    !S.staff &&
-    !S.espiar &&
-    ORBITA_IDS.includes(S.user.id) &&
-    !d.estilo &&
-    (d.paleta || 'nexos') === 'nexos'
-  );
+  return !!(S.user && !S.staff && !S.espiar && ORBITA_IDS.includes(S.user.id) && !d.estilo);
 }
 // liga ou desliga a camada (e, com ela, a época do ano: o layout novo não tem tema de Natal)
 function orbitaAplicar() {

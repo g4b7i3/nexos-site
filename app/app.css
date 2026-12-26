@@ -42370,24 +42370,24 @@ html[data-tema='escuro'] .yg-folha {
   0%,
   100% {
     opacity: 0.5;
-    filter: drop-shadow(0 0 4px rgba(70, 214, 255, 0.4));
+    filter: drop-shadow(0 0 4px rgba(var(--p1r), 0.4));
   }
   50% {
     opacity: 1;
-    filter: drop-shadow(0 0 16px rgba(70, 214, 255, 0.95));
+    filter: drop-shadow(0 0 16px rgba(var(--p1r), 0.95));
   }
 }
 html[data-layout='orbita'] {
-  --ob-aceso: #46d6ff;
+  --ob-aceso: var(--p1);
   --ob-apag: rgba(255, 255, 255, 0.14);
   --ob-vidro: rgba(16, 30, 66, 0.62);
   --ob-borda: rgba(255, 255, 255, 0.13);
   --ob-disco: radial-gradient(circle at 32% 26%, #1b3470, #081330 72%);
   --ob-disco-s: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 14px 30px rgba(0, 0, 0, 0.55);
   --ob-simb: #fff;
-  --ob-traco: #46d6ff;
+  --ob-traco: var(--p1);
   --ob-ponto: #fff;
-  --ob-bt: #46d6ff;
+  --ob-bt: var(--p1);
   --ob-bt-tx: #04122b;
   --ob-chip: rgba(8, 19, 48, 0.7);
   --ob-fundo2: #060e24;
@@ -42405,8 +42405,8 @@ html[data-layout='orbita'][data-tema='claro'] {
   --ob-disco: radial-gradient(circle at 32% 26%, #ffffff, #dfe9fb 74%);
   --ob-disco-s: inset 0 0 0 1px rgba(11, 30, 70, 0.08), 12px 16px 32px rgba(40, 70, 130, 0.28), -8px -8px 22px #fff;
   --ob-simb: #0b2352;
-  --ob-traco: #2f6bff;
-  --ob-ponto: #2f6bff;
+  --ob-traco: var(--p3);
+  --ob-ponto: var(--p3);
   --ob-bt: #0b2352;
   --ob-bt-tx: #fff;
   --ob-chip: #fff;
@@ -42419,15 +42419,15 @@ html[data-layout='orbita'][data-tema='claro'] {
 html[data-layout='orbita'][data-tema='claro'] body {
   background:
     radial-gradient(60% 34% at 88% 4%, rgba(122, 92, 255, 0.2), transparent 70%),
-    radial-gradient(70% 36% at 0% 22%, rgba(47, 107, 255, 0.18), transparent 70%),
-    radial-gradient(60% 30% at 100% 62%, rgba(70, 214, 255, 0.2), transparent 70%), #f3f6fb;
+    radial-gradient(70% 36% at 0% 22%, rgba(var(--p3r), 0.18), transparent 70%),
+    radial-gradient(60% 30% at 100% 62%, rgba(var(--p1r), 0.2), transparent 70%), #f3f6fb;
   background-attachment: fixed;
 }
 html[data-layout='orbita'][data-tema='claro'] .ob-sol {
   background: radial-gradient(circle at 70% 45%, #ffffff, #dfe9fb 72%);
   box-shadow:
     0 0 0 1px rgba(11, 30, 70, 0.1),
-    0 0 50px rgba(47, 107, 255, 0.22);
+    0 0 50px rgba(var(--p3r), 0.22);
 }
 html[data-layout='orbita'][data-tema='claro'] .ob-sol img {
   content: url(icons/simbolo-escuro.svg);
@@ -42435,8 +42435,8 @@ html[data-layout='orbita'][data-tema='claro'] .ob-sol img {
 html[data-layout='orbita'] body {
   background:
     radial-gradient(60% 34% at 88% 4%, rgba(107, 75, 224, 0.5), transparent 70%),
-    radial-gradient(70% 36% at 0% 22%, rgba(47, 107, 255, 0.42), transparent 70%),
-    radial-gradient(60% 30% at 100% 62%, rgba(70, 214, 255, 0.2), transparent 70%), #050b1c;
+    radial-gradient(70% 36% at 0% 22%, rgba(var(--p3r), 0.42), transparent 70%),
+    radial-gradient(60% 30% at 100% 62%, rgba(var(--p1r), 0.2), transparent 70%), #050b1c;
   background-attachment: fixed;
 }
 html[data-layout='orbita'] body::before {
@@ -42562,7 +42562,7 @@ html[data-layout='orbita'] .btn {
   height: 340px;
   margin-left: -170px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(70, 214, 255, 0.16), transparent 62%);
+  background: radial-gradient(circle, rgba(var(--p1r), 0.16), transparent 62%);
   pointer-events: none;
 }
 .ob-pal {
@@ -42575,7 +42575,7 @@ html[data-layout='orbita'] .btn {
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(70, 214, 255, 0.5), rgba(122, 92, 255, 0.22) 55%, transparent 72%);
+  background: radial-gradient(circle, rgba(var(--p1r), 0.5), rgba(122, 92, 255, 0.22) 55%, transparent 72%);
   filter: blur(10px);
   animation: ob-halo 9s ease-in-out infinite;
 }
@@ -42591,7 +42591,7 @@ html[data-layout='orbita'] .btn {
   background: conic-gradient(
     from 0deg,
     transparent 0 12%,
-    #46d6ff 22%,
+    var(--p1) 22%,
     transparent 34% 58%,
     #7a5cff 70%,
     transparent 82%
@@ -42621,8 +42621,8 @@ html[data-layout='orbita'] .btn {
   border-radius: 50%;
   background: var(--ob-ponto);
   box-shadow:
-    0 0 10px 3px #46d6ff,
-    0 0 22px 8px rgba(70, 214, 255, 0.5);
+    0 0 10px 3px var(--p1),
+    0 0 22px 8px rgba(var(--p1r), 0.5);
 }
 .ob-ponto.p2 {
   inset: -9px;
@@ -42711,7 +42711,7 @@ html[data-layout='orbita'] .btn {
   stroke-linejoin: round;
   stroke-dasharray: 1;
   animation: ob-traco 9s linear infinite;
-  filter: drop-shadow(0 0 3px rgba(70, 214, 255, 0.9));
+  filter: drop-shadow(0 0 3px rgba(var(--p1r), 0.9));
 }
 .ob-s-luz {
   stroke: #fff;
@@ -42719,12 +42719,12 @@ html[data-layout='orbita'] .btn {
   stroke-linecap: round;
   stroke-dasharray: 0.035 0.965;
   animation: ob-luz 9s linear infinite;
-  filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 10px #46d6ff);
+  filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 10px var(--p1));
 }
 .ob-simb .ob-s-fill {
   fill: var(--ob-simb);
   animation: ob-enche 9s ease-in-out infinite;
-  filter: drop-shadow(0 0 8px rgba(70, 214, 255, 0.9));
+  filter: drop-shadow(0 0 8px rgba(var(--p1r), 0.9));
 }
 .ob-ata {
   position: relative;
@@ -42774,7 +42774,7 @@ html[data-layout='orbita'] .btn {
 }
 .ob-pts i.on {
   background: var(--ob-aceso);
-  box-shadow: 0 0 8px rgba(70, 214, 255, 0.8);
+  box-shadow: 0 0 8px rgba(var(--p1r), 0.8);
 }
 /* próximos dias em degraus */
 .ob-deg {
@@ -42799,7 +42799,7 @@ html[data-layout='orbita'] .btn {
   color: #04122b;
 }
 .ob-dg.c2 {
-  background: #46d6ff;
+  background: var(--p1);
   color: #04122b;
 }
 .ob-dg.c3 {
@@ -42807,7 +42807,7 @@ html[data-layout='orbita'] .btn {
   color: #04122b;
 }
 .ob-dg.c4 {
-  background: #2f6bff;
+  background: var(--p3);
 }
 .ob-dg.c5 {
   background: #4353e6;
@@ -42901,7 +42901,7 @@ html[data-layout='orbita'] .btn {
   background: radial-gradient(circle at 70% 45%, #173272, #060e24 70%);
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.18),
-    0 0 60px rgba(70, 214, 255, 0.25);
+    0 0 60px rgba(var(--p1r), 0.25);
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -43159,8 +43159,8 @@ html:not([data-layout='orbita']) .ob-bol {
     width: 58px;
     height: 58px;
     border-radius: 50%;
-    background: linear-gradient(145deg, #7ce7ff, #2f6bff);
-    box-shadow: 0 8px 20px rgba(47, 107, 255, 0.6);
+    background: linear-gradient(145deg, color-mix(in srgb, var(--p1) 72%, #fff), var(--p3));
+    box-shadow: 0 8px 20px rgba(var(--p3r), 0.6);
     display: grid;
     place-items: center;
     color: #04122b;
@@ -43364,6 +43364,91 @@ html:not([data-layout='orbita']) .ob-bol {
 }
 .ob-entra > :nth-child(n + 5) {
   animation-delay: 0.48s;
+}
+
+/* tema 2027 com outra paleta de cor: o visual em órbita continua, só as cores acompanham a paleta escolhida */
+html[data-layout='orbita']:not([data-paleta='nexos']) {
+  --ob-disco: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--h1) 86%, #fff), var(--h3) 72%);
+  --ob-chip: color-mix(in srgb, var(--h3) 72%, transparent);
+  --ob-fundo2: color-mix(in srgb, var(--h3) 78%, #000);
+  --ob-vidro: color-mix(in srgb, var(--h2) 64%, transparent);
+}
+html[data-layout='orbita'][data-tema='claro']:not([data-paleta='nexos']) {
+  --ob-aceso: var(--accC);
+  --ob-traco: var(--accC);
+  --ob-ponto: var(--accC);
+  --ob-simb: var(--h1);
+  --ob-bt: var(--h1);
+  --ob-barra: var(--h3);
+  --ob-barra-tx: color-mix(in srgb, var(--p1) 45%, #fff);
+  --ob-hoje: var(--h3);
+  --ob-disco: radial-gradient(circle at 32% 26%, #ffffff, color-mix(in srgb, var(--p1) 16%, #fff) 74%);
+  --ob-fundo2: color-mix(in srgb, var(--p1) 10%, #eef1f6);
+  --ob-vidro: rgba(255, 255, 255, 0.82);
+  --ob-chip: #fff;
+}
+html[data-layout='orbita']:not([data-paleta='nexos']) body {
+  background:
+    radial-gradient(60% 34% at 88% 4%, rgba(var(--p2r), 0.42), transparent 70%),
+    radial-gradient(70% 36% at 0% 22%, rgba(var(--p3r), 0.4), transparent 70%),
+    radial-gradient(60% 30% at 100% 62%, rgba(var(--p1r), 0.18), transparent 70%),
+    color-mix(in srgb, var(--h3) 55%, #000);
+  background-attachment: fixed;
+}
+html[data-layout='orbita'][data-tema='claro']:not([data-paleta='nexos']) body {
+  background:
+    radial-gradient(60% 34% at 88% 4%, rgba(var(--p2r), 0.16), transparent 70%),
+    radial-gradient(70% 36% at 0% 22%, rgba(var(--p3r), 0.14), transparent 70%),
+    radial-gradient(60% 30% at 100% 62%, rgba(var(--p1r), 0.18), transparent 70%), #f5f6f9;
+  background-attachment: fixed;
+}
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-grupo .stack > .list-item,
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-grupo .stack > span > .list-item,
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-grupo .stack > #mais-notif .list-item {
+  --obc: linear-gradient(150deg, color-mix(in srgb, var(--p3) 62%, #000), color-mix(in srgb, var(--h1) 88%, #000));
+  box-shadow: 0 10px 22px rgba(var(--p3r), 0.2);
+}
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-grupo .stack > .list-item:nth-child(3n + 2) {
+  --obc: linear-gradient(150deg, color-mix(in srgb, var(--p2) 66%, #000), color-mix(in srgb, var(--h4) 90%, #000));
+}
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-grupo .stack > .list-item:nth-child(3n) {
+  --obc: linear-gradient(150deg, color-mix(in srgb, var(--h1) 78%, #fff), var(--h2));
+}
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-grupo #mais-notif > .card,
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-sol {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--p3) 62%, #000), color-mix(in srgb, var(--h1) 88%, #000));
+}
+html[data-layout='orbita'][data-tema='claro']:not([data-paleta='nexos']) .ob-sol {
+  background: radial-gradient(circle at 70% 45%, #ffffff, color-mix(in srgb, var(--p1) 18%, #fff) 72%);
+}
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-dg.c1 {
+  background: color-mix(in srgb, var(--p1) 60%, #fff);
+  color: var(--h3);
+}
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-dg.c2 {
+  background: var(--p1);
+  color: var(--h3);
+}
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-dg.c3 {
+  background: color-mix(in srgb, var(--p1) 55%, var(--p2));
+  color: var(--h3);
+}
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-dg.c4 {
+  background: var(--p2);
+}
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-dg.c5 {
+  background: var(--p3);
+}
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-dg.c6 {
+  background: color-mix(in srgb, var(--p3) 70%, var(--h1));
+}
+html[data-layout='orbita']:not([data-paleta='nexos']) .ob-dg.c7 {
+  background: var(--h1);
+}
+/* o título que encolhe no topo só existe nos temas que o desenham */
+html:not([data-estilo]) .nx-mini,
+html[data-estilo='n2026'] .nx-mini {
+  display: none;
 }
 
 /* ===== Caderno do atleta (aluno) e Dossiê do caderno (equipe) ===== */
