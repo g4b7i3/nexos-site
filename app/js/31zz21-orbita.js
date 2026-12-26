@@ -209,3 +209,47 @@ function orbitaMais() {
   });
   pinta();
 }
+// Evolução: cada tópico abre com uma abertura de uns 4 s (o símbolo se desenha, o título sobe, a cortina abre e os
+// cards entram). Só opacidade e deslocamento, para não pesar no celular; um toque pula. Sem animação se o aparelho pede.
+const ORBITA_TOPICOS = {
+  atividades: 'Atividades',
+  previsoes: 'Previsões de desempenho',
+  relatorio: 'Resumo do mês',
+  treinos: 'Treinos feitos',
+  corrida: 'Corrida',
+  cargas: 'Cargas',
+  avaliacoes: 'Avaliações',
+  fotos: 'Fotos de evolução',
+};
+let orbitaAbT = [];
+function orbitaAbertura(titulo) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  orbitaAbT.forEach(clearTimeout);
+  document.querySelectorAll('.ob-ab').forEach((e) => e.remove());
+  const el = document.createElement('div');
+  el.className = 'ob-ab';
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = `<i class="ob-ab-c c1"></i><i class="ob-ab-c c2"></i>
+    <div class="ob-ab-m"><svg viewBox="${ORBITA_SIMB_VB}"><path class="ob-ab-f" d="${ORBITA_SIMB_D}"/><path class="ob-ab-t" pathLength="1" d="${ORBITA_SIMB_D}"/></svg>
+      <small>sua evolução</small>
+      <b>${titulo
+        .split(' ')
+        .map((w, i) => `<span style="animation-delay:${(1.15 + i * 0.13).toFixed(2)}s">${esc(w)}</span>`)
+        .join(' ')}</b><u></u></div>`;
+  document.body.appendChild(el);
+  const fim = () => {
+    orbitaAbT.forEach(clearTimeout);
+    el.remove();
+    $app.classList.remove('ob-entra');
+  };
+  el.onclick = fim;
+  orbitaAbT = [
+    setTimeout(() => $app.classList.add('ob-entra'), 2750),
+    setTimeout(() => el.remove(), 3450),
+    setTimeout(() => $app.classList.remove('ob-entra'), 4400),
+  ];
+}
+window.addEventListener('hashchange', () => {
+  const m = /^#\/historico\/([a-z]+)/.exec(location.hash);
+  if (m && ORBITA_TOPICOS[m[1]] && orbitaOn()) orbitaAbertura(ORBITA_TOPICOS[m[1]]);
+});

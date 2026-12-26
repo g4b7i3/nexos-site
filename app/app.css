@@ -43083,3 +43083,149 @@ html[data-layout='orbita'] .btn {
     transition: none;
   }
 }
+/* abertura dos tópicos da Evolução (layout Órbita) */
+@keyframes ob-ab-traco {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  75% {
+    stroke-dashoffset: 0.35;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0.35;
+    opacity: 0;
+  }
+}
+@keyframes ob-ab-surge {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ob-ab-sobe {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes ob-ab-linha {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes ob-ab-some {
+  to {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+@keyframes ob-ab-cima {
+  to {
+    transform: translateY(-101%);
+  }
+}
+@keyframes ob-ab-baixo {
+  to {
+    transform: translateY(101%);
+  }
+}
+.ob-ab {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ob-ab-c {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50.5%;
+  background: var(--bg);
+  will-change: transform;
+}
+.ob-ab-c.c1 {
+  top: 0;
+  animation: ob-ab-cima 0.65s cubic-bezier(0.7, 0, 0.3, 1) 2.75s both;
+}
+.ob-ab-c.c2 {
+  bottom: 0;
+  animation: ob-ab-baixo 0.65s cubic-bezier(0.7, 0, 0.3, 1) 2.75s both;
+}
+.ob-ab-m {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 0 24px;
+  text-align: center;
+  color: var(--ink);
+  animation: ob-ab-some 0.35s ease-in 2.45s both;
+}
+.ob-ab-m svg {
+  width: 150px;
+  height: 64px;
+  overflow: visible;
+  margin-bottom: 8px;
+}
+.ob-ab-m path {
+  fill: none;
+  fill-rule: evenodd;
+}
+.ob-ab-t {
+  stroke: var(--ob-traco);
+  stroke-width: 40;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: ob-ab-traco 1.5s linear 0.1s both;
+}
+.ob-ab-m .ob-ab-f {
+  fill: var(--ob-simb);
+  animation: ob-ab-surge 0.5s ease-out 1.05s both;
+}
+.ob-ab-m small {
+  font-family: var(--f-m);
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--mute);
+  animation: ob-ab-surge 0.5s ease-out 1s both;
+}
+.ob-ab-m b {
+  font-family: var(--f-h);
+  font-weight: 800;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  max-width: 300px;
+}
+.ob-ab-m b span {
+  display: inline-block;
+  animation: ob-ab-sobe 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ob-ab-m u {
+  display: block;
+  width: 120px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ob-aceso);
+  transform-origin: left;
+  animation: ob-ab-linha 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 1.6s both;
+}
+.ob-entra > * {
+  animation: ob-ab-sobe 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ob-entra > :nth-child(2) {
+  animation-delay: 0.12s;
+}
+.ob-entra > :nth-child(3) {
+  animation-delay: 0.24s;
+}
+.ob-entra > :nth-child(4) {
+  animation-delay: 0.36s;
+}
+.ob-entra > :nth-child(n + 5) {
+  animation-delay: 0.48s;
+}
