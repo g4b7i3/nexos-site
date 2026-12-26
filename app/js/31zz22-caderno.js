@@ -445,8 +445,16 @@ function cadFoto() {
 }
 
 /* ---------- tela do caderno ---------- */
+// o caderno vale em qualquer tema: no Nexos 2027 ele aparece na tela Hoje; nos outros, pelo item do Mais
+function cadernoOn() {
+  return !!(S.user && S.me && !S.staff && !S.espiar && ORBITA_IDS.includes(S.user.id));
+}
+const cadLinhaHTML = () =>
+  cadernoOn()
+    ? `<a class="list-item" href="#/caderno" style="color:inherit"><span class="ativ-ic">${CAD_IC}</span><div class="grow"><b>Caderno do atleta</b><div class="small muted">Tarefas, hábitos, prioridades do dia e diário</div></div>${I.chev}</a>`
+    : '';
 async function viewCaderno(aba) {
-  if (!orbitaOn()) return void (location.hash = '#/');
+  if (!cadernoOn()) return void (location.hash = '#/');
   if (!CAD.ok || CAD.uid !== S.user.id) loading();
   try {
     await cadCarregar();

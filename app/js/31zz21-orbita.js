@@ -32,6 +32,11 @@ function orbitaOn() {
 function orbitaAplicar() {
   const de = document.documentElement,
     on = orbitaOn();
+  // o carregamento do app já abre no visual certo (lido no começo do index.html)
+  try {
+    if (on) localStorage.setItem('nx-orbita', '1');
+    else localStorage.removeItem('nx-orbita');
+  } catch {}
   if (on === (de.dataset.layout === 'orbita')) return on;
   if (on) de.dataset.layout = 'orbita';
   else delete de.dataset.layout;

@@ -893,7 +893,7 @@ function chatPreparar() {
   }
   if (CHAT.uid !== S.user.id) {
     const cab = CHAT_TELAS_EXTRA.filter((x) =>
-      x[4] === 'F' ? S.me.sexo === 'F' : x[4] === 'orbita' ? orbitaOn() : true,
+      x[4] === 'F' ? S.me.sexo === 'F' : x[4] === 'orbita' ? cadernoOn() : true,
     );
     CHAT.telas = buscaTelasAluno()
       .filter((x) => x[0][0] === '#' && x[0] !== '#/chat')
@@ -1373,7 +1373,7 @@ const CHAT_DADOS = [
   {
     re: /(minhas|meus) (tarefas|habitos|prioridades)|meu caderno|o que falta fazer hoje/,
     fn: () =>
-      orbitaOn()
+      cadernoOn()
         ? {
             p: ['As suas tarefas, hábitos e prioridades de hoje ficam no Caderno do atleta.'],
             ac: [['Abrir o caderno', '#/caderno']],

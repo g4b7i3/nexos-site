@@ -154,6 +154,13 @@ function buscaTelasAluno() {
       'foto dados senha sair tema cores escuro claro face id biometria digital touch id entrar sem senha',
     ],
     [
+      '#/caderno',
+      'Caderno do atleta',
+      'Tarefas, hábitos, prioridades do dia e diário',
+      'caderno diario tarefas habitos prioridades foco anotar',
+      cadernoOn(),
+    ],
+    [
       '#/chat',
       'Chat da Nexos',
       'Pergunte do seu treino, dos seus números e de onde fica cada coisa',

@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261226205749';
+const NX_BUILD = 'v20261226210429';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -62,10 +62,19 @@ const MODO_DO_ESTILO = {
 function sazonalAplicar() {
   const de = document.documentElement,
     d = new Date();
+  // quem já viu a apresentação 2027 não tem mais nada de Natal, em nenhum tema
+  let viu27 = false;
+  try {
+    viu27 = !!localStorage.getItem('nx-apres-2027');
+  } catch {}
   // o layout Órbita (em teste) vale só no visual padrão, sem a época do ano
   // o tema Nexos 2026 é o visual de antes do Natal, então também fica sem a época do ano
   const natal =
-    de.dataset.layout !== 'orbita' && de.dataset.estilo !== 'n2026' && d.getMonth() === 11 && d.getDate() <= 27;
+    !viu27 &&
+    de.dataset.layout !== 'orbita' &&
+    de.dataset.estilo !== 'n2026' &&
+    d.getMonth() === 11 &&
+    d.getDate() <= 27;
   if (natal) de.dataset.sazonal = 'natal';
   else delete de.dataset.sazonal;
   if (natal && d.getDate() === 25) de.dataset.dia25 = '';

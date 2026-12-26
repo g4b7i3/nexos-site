@@ -4,6 +4,8 @@
 
 /* ================= LOGIN ================= */
 function viewLogin() {
+  // na tela de entrar não há conta: o visual em órbita (e a marca dele no aparelho) sai
+  if (typeof orbitaAplicar === 'function') orbitaAplicar();
   $dock.hidden = true;
   layout('bare');
   $app.innerHTML = `
