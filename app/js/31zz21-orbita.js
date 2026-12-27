@@ -62,6 +62,13 @@ const ORBITA_IC = {
   mob: '<circle cx="12" cy="5" r="2"/><path d="M5 10h14M12 10v5M12 15l-4 6M12 15l4 6"/>',
   lazer: '<path d="M4 5h16v12H4zM10 8l5 3-5 3z"/>',
   conta: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-6 8-6s7 1 8 6"/>',
+  // setores e atalhos da área do treinador
+  alunos:
+    '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.7-4 3.500-5.500 6.500-5.500s5.800 1.500 6.500 5.500"/><path d="M16 5.200a3.500 3.500 0 010 6.600M18.500 14.800c1.800.8 2.700 2.400 3 5.200"/>',
+  gestao: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  agenda: '<path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4"/>',
+  agentes: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9.500 16h5"/>',
+  feedback: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8.500 10.500l2.500 2.500 4.500-4.500"/>',
 };
 // contorno do símbolo da Nexos (icons/simbolo.svg), para a luz desenhar
 const ORBITA_SIMB_VB = '58.2 54.5 5528.6 2333.5';
@@ -206,7 +213,17 @@ function orbitaHoje(x) {
 function orbitaMais() {
   if (!orbitaOn() || $app.querySelector('.ob-arco')) return;
   const grupos = [{ n: 'Destaques', ic: 'destaque', nos: [] }];
-  const IC = { treino: 'treino', saúde: 'saude', alongamento: 'mob', entretenimento: 'lazer', conta: 'conta' };
+  const IC = {
+    treino: 'treino',
+    saúde: 'saude',
+    alongamento: 'mob',
+    entretenimento: 'lazer',
+    conta: 'conta',
+    // setores do Mais do treinador
+    acompanhar: 'alunos',
+    equipe: 'conversa',
+    assessoria: 'gestao',
+  };
   let ancora = null;
   [...$app.children].forEach((el) => {
     if (el.matches('.eyebrow, h1, .busca-campo')) return;
@@ -276,6 +293,53 @@ function orbitaMais() {
     pinta();
   });
   pinta();
+}
+// Hoje do treinador: o arco fica logo abaixo da saudação, com os atalhos do dia e o que espera por ele em cada um
+function orbitaStaffHoje(pedem) {
+  if (!orbitaOn() || !S.staff || $app.querySelector('.ob-arco')) return;
+  const ancora = document.getElementById('al-cont');
+  if (!ancora) return;
+  const selo = (h) => {
+    const b = $dock.querySelector(`a[href="${h}"] .badge`);
+    return b && !b.hidden ? b.textContent.trim() : '';
+  };
+  const itens = [
+    ['#/alunos', 'alunos', 'Atletas', selo('#/alunos')],
+    ['#/mensagens', 'conversa', 'Mensagens', selo('#/mensagens')],
+    ['#/contato', 'feedback', 'Feedback dos treinos', S.cache.contatoAtrasados || ''],
+    ['#/agentes', 'agentes', 'Agentes', ''],
+    ['#/agenda', 'agenda', 'Agenda', ''],
+  ];
+  const passo = 26,
+    ini = (-passo * (itens.length - 1)) / 2;
+  const arco = document.createElement('section');
+  arco.className = 'ob-arco ob-arco-eq';
+  arco.setAttribute('aria-label', 'Atalhos de hoje');
+  arco.innerHTML =
+    `<div class="ob-sol"><div><img src="icons/simbolo.svg" alt=""><small>hoje</small><b>${pedem ? `${pedem} ${pedem === 1 ? 'aluno pede' : 'alunos pedem'} atenção` : 'Alunos em dia'}</b></div></div>` +
+    itens
+      .map(([h, ic, n, q], i) => {
+        const [px, py] = orbitaPolar(14, 190, 190, ini + i * passo);
+        return `<a class="ob-pla" href="${h}" style="left:${px.toFixed(0)}px;top:${py.toFixed(0)}px"><span>${orbitaSvg(ORBITA_IC[ic])}<i class="ob-n" data-n="${h}"${q ? '' : ' hidden'}>${q}</i></span><em>${n}</em></a>`;
+      })
+      .join('');
+  ancora.after(arco);
+  ancora.hidden = true;
+  // itens que os agentes deixaram esperando
+  sb.from('nx_agente_itens')
+    .select('id', { count: 'exact', head: true })
+    .eq('org_id', S.org.id)
+    .eq('estado', 'novo')
+    .then(
+      (r) => {
+        const el = arco.querySelector('[data-n="#/agentes"]');
+        if (el && r.count) {
+          el.textContent = r.count;
+          el.hidden = false;
+        }
+      },
+      () => {},
+    );
 }
 // Evolução: cada tópico abre com uma abertura de uns 4 s (o símbolo se desenha, o título sobe, a cortina abre e os
 // cards entram). Só opacidade e deslocamento, para não pesar no celular; um toque pula. Sem animação se o aparelho pede.

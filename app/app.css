@@ -45515,3 +45515,32 @@ div.cd.cd-solto {
 .ta-flut:not(.revisao) .ta-f-parar::after {
   display: none;
 }
+
+/* arco da Hoje do treinador: os planetas são atalhos (links) e mostram quanto espera em cada um */
+a.ob-pla {
+  text-decoration: none;
+}
+a.ob-pla em {
+  color: var(--ink);
+}
+.ob-pla span {
+  position: relative;
+}
+.ob-n {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #ff4d4f;
+  color: #fff;
+  font: 800 0.68rem/1 inherit;
+  font-style: normal;
+}
+.ob-n[hidden] {
+  display: none;
+}

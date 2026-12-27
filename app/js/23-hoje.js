@@ -955,6 +955,7 @@ async function staffHoje() {
     </div>
     <div id="agenda-equipe"></div>`;
   encaixarNumeros($app);
+  orbitaStaffHoje(alMeus.length);
   tarefasHoje(document.getElementById('tarefas-hoje')).catch(() => {});
   ajusteDiaEquipe(document.getElementById('aj-dia'), ativos).catch((e) => console.error(e));
   dadosSugestoes(

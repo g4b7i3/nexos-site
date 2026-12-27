@@ -1937,6 +1937,7 @@ function staffMais() {
       ${it('/treinador/ajuda/', I.ficha, 'Central de ajuda', 'Tutoriais passo a passo da área do treinador')}
       <button class="list-item" id="mais-tour" style="width:100%;text-align:left;color:inherit"><span class="ativ-ic">${I.play}</span><div class="grow"><b>Tour pelo painel</b><div class="small muted">Um passeio rápido por tudo o que o painel do treinador faz</div></div>${I.chev}</button>
     </div>`;
+  orbitaMais();
   cadNovasMais();
   agentesContar().catch(() => {});
   document.getElementById('mais-tour').onclick = () => iniciarTour();
