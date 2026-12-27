@@ -369,8 +369,17 @@ function rcMontar(d) {
       return o;
     }, {}),
   ).map(([id, k]) => ({ id, km: k }));
+  // acelerações de fim de rodagem (repetições de menos de 200 m ou de 45 s) não são sessão de tiros
+  const ehTiro = (e) => {
+    const co = (e.passos || []).find((x) => x.k === 'co');
+    if (!co || !co.v) return true;
+    return !((co.med === 'm' && co.v < 195) || (co.med === 's' && co.v < 45) || (co.med === 'km' && co.v < 0.195));
+  };
   const comSeries = C.filter(
-    (c) => pl(c) && Array.isArray(pl(c).estrutura) && pl(c).estrutura.some((e) => e && e.k === 'rep' && e.n > 1),
+    (c) =>
+      pl(c) &&
+      Array.isArray(pl(c).estrutura) &&
+      pl(c).estrutura.some((e) => e && e.k === 'rep' && e.n > 1 && ehTiro(e)),
   );
   const lidas = new Set(R.tiros.map((b) => b.corrida.id));
   R.faltou = {
@@ -399,8 +408,9 @@ const rcDia = (iso) => {
 function rcBarras(ps, dest) {
   const mx = Math.max(...ps),
     mn = Math.min(...ps),
-    r = mx - mn || 1;
-  return `<div class="rc-bars">${ps.map((p, i) => `<i class="${dest ? dest(i) || '' : ''}" style="height:${Math.round(24 + ((mx - p) / r) * 46)}px"><b>${fmtPace(p).replace('/km', '')}</b></i>`).join('')}</div><div class="rc-eixo">${ps.map((_, i) => `<span>${i + 1}</span>`).join('')}</div>`;
+    r = mx - mn;
+  // ritmos iguais: todas as barras na mesma altura, no meio
+  return `<div class="rc-bars">${ps.map((p, i) => `<i class="${dest ? dest(i) || '' : ''}" style="height:${r ? Math.round(24 + ((mx - p) / r) * 46) : 47}px"><b>${fmtPace(p).replace('/km', '')}</b></i>`).join('')}</div><div class="rc-eixo">${ps.map((_, i) => `<span>${i + 1}</span>`).join('')}</div>`;
 }
 
 /** busca os dados e desenha o relatório dentro de el. previsoes = HTML das previsões de prova (ou '') */
@@ -548,7 +558,7 @@ function rcHTML(R, ctx) {
       const dentro = b.faixa ? b.tiros.filter((t) => t.st === 'dentro').length : null;
       const faixaTxt = b.faixa ? `${fmtPace(Math.min(...b.faixa))} a ${fmtPace(Math.max(...b.faixa))}` : null;
       const linhas = [
-        `${b.tiros.length} de ${b.pedidos} tiros lidos (${b.rot}) · média <b>${fmtPace(b.med)}</b> · do mais lento ao mais rápido, ${fmtPace(Math.max(...b.tiros.map((t) => t.pace)))} a ${fmtPace(Math.min(...b.tiros.map((t) => t.pace)))} (variação de ${f1(b.vari)}%). ${v[2][0].toUpperCase() + v[2].slice(1)}.`,
+        `${b.tiros.length} de ${b.pedidos} tiros lidos (${b.rot}) · média <b>${fmtPace(b.med)}</b> · ${fmtPace(Math.max(...b.tiros.map((t) => t.pace))) === fmtPace(Math.min(...b.tiros.map((t) => t.pace))) ? '' : `do mais lento ao mais rápido, ${fmtPace(Math.max(...b.tiros.map((t) => t.pace)))} a ${fmtPace(Math.min(...b.tiros.map((t) => t.pace)))} (variação de ${f1(b.vari)}%). `}${v[2][0].toUpperCase() + v[2].slice(1)}.`,
         faixaTxt
           ? `Faixa pedida: ${faixaTxt}. <b>${dentro} de ${b.tiros.length}</b> na faixa${b.tiros.some((t) => t.st === 'rapido') ? `, ${b.tiros.filter((t) => t.st === 'rapido').length} mais rápido${b.tiros.filter((t) => t.st === 'rapido').length === 1 ? '' : 's'} que ela` : ''}${b.tiros.some((t) => t.st === 'lento') ? `, ${b.tiros.filter((t) => t.st === 'lento').length} mais lento${b.tiros.filter((t) => t.st === 'lento').length === 1 ? '' : 's'}` : ''}.`
           : '',

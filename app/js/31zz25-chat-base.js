@@ -2477,6 +2477,16 @@ const CN_BASE = [
   },
   {
     c: 'app',
+    q: ['Relatório do mês com o treinador'],
+    k: 'Escolha como receber a análise do mês: por videochamada ou por áudio com o PDF.',
+    x: 'Nos últimos dias do mês, o app mostra um aviso na tela Hoje, uma vez por dia, até você escolher. Você também chega por Evolução › Resumo do mês › Escolher como receber. Para conversar com o treinador, toque em Marcar videochamada, escolha o treinador (quando houver mais de um), o dia e um horário vago, e confirme. O horário entra na sua agenda e na dele. Sem tempo para a chamada? Toque em Receber por áudio e PDF. O treinador grava a análise do seu mês e envia junto com o relatório. Quando o relatório chegar, você recebe uma notificação. Ele abre inteiro em Evolução › Resumo do mês, com o áudio no topo e o botão Baixar PDF. Você pode trocar a escolha ou remarcar a videochamada enquanto o rela',
+    r: 'Escolha como receber a análise do mês: por videochamada ou por áudio com o PDF. Nos últimos dias do mês, o app mostra um aviso na tela Hoje, uma vez por dia, até você escolher. Você também chega por Evolução › Resumo do mês › Escolher como receber. Para conversar com o treinador, toque em Marcar videochamada, escolha o treinador (quando houver mais de um),…',
+    f: '',
+    aj: 'a-relatorio-mensal',
+    h: '#/relatorio-mensal',
+  },
+  {
+    c: 'app',
     q: ['Avaliações físicas e relatório'],
     k: 'Medidas, composição corporal e metas para a sua idade.',
     x: 'Toque em Mais › Avaliações físicas . Abra uma avaliação para ver o relatório completo: composição corporal, valores ideais, metas e o plano para chegar lá. No relatório, o avatar 3D gira e um laser passa de cima a baixo, acendendo cada medida: o valor em centímetros e quanto mudou desde a avaliação anterior. Arraste o boneco para girar do seu jeito. Para medir em casa, use Registrar minhas medidas (fita métrica e balança). O treinador é avisado.',

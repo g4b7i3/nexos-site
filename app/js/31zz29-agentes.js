@@ -14,6 +14,7 @@ const AGT_NOMES = {
   faltas: ['Faltas e sumidos', 'Quem faltou ao treino e quem está sem abrir o app'],
   chat: ['Leitor do Dossiê do chat', 'Perguntas que o chat não soube, com a resposta sugerida'],
   financeiro: ['Financeiro', 'Vencimentos da semana e pagamentos em atraso'],
+  relatorio: ['Dados do relatório', 'O que falta nos dados de cada aluno para o relatório do mês sair completo'],
 };
 const agtNome = (k) => (AGT_NOMES[k] || [k])[0];
 const AGT = { fil: 'todos', pend: true };

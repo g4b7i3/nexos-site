@@ -67,8 +67,8 @@ function relmesPorDia(horarios) {
 }
 /* relmes:puro:fim */
 
-// por enquanto só a conta de aluno do Gabriel (teste); para abrir a todos, esvazie a lista
-const RELMES_TESTE = ['9a921ee2-7964-4a2b-aaa7-cb3d65fd38b8'];
+// lista vazia = aberto a todos os alunos (liberado em 27/12/2026). Para testar só com algumas contas, ponha os ids aqui
+const RELMES_TESTE = [];
 const relmesOn = () =>
   !!(S.user && S.me && !S.staff && !S.espiar && (!RELMES_TESTE.length || RELMES_TESTE.includes(S.user.id)));
 const RELMES_IC = {
