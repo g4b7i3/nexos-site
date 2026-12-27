@@ -200,7 +200,7 @@ async function alunoHistorico(aba) {
     ['atividades', 'Atividades'],
     ['previsoes', 'Previsões'],
     ['relatorio', 'Resumo do mês'],
-    ['treinos', 'Treinos'],
+    ['treinos', 'Musculação'],
     ['corrida', 'Corrida'],
     ['cargas', 'Cargas'],
     ['avaliacoes', 'Avaliações'],
@@ -211,7 +211,11 @@ async function alunoHistorico(aba) {
   const INFO = {
     previsoes: [I.flag, 'Previsões de desempenho', 'Seus tempos estimados para 5K, 10K, meia e maratona'],
     relatorio: [I.ficha, 'Resumo do mês', 'Seus números do mês e a análise do treinador, em PDF'],
-    treinos: [I.feed, 'Treinos feitos', 'Histórico e feedbacks'],
+    treinos: [
+      I.feed,
+      'Treinos de musculação feitos',
+      faz('corrida') ? 'Só musculação: histórico e feedbacks. As corridas ficam em Corrida' : 'Histórico e feedbacks',
+    ],
     corrida: [icCorr(S.me), 'Corrida', 'Volume, pace e corridas'],
     cargas: [I.hist, 'Cargas', 'Quanto você evoluiu em cada exercício'],
     avaliacoes: [I.check, 'Avaliações', 'Composição corporal e relatórios'],

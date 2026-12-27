@@ -347,7 +347,7 @@ const ORBITA_TOPICOS = {
   atividades: 'Atividades',
   previsoes: 'Previsões de desempenho',
   relatorio: 'Resumo do mês',
-  treinos: 'Treinos feitos',
+  treinos: 'Treinos de musculação',
   corrida: 'Corrida',
   cargas: 'Cargas',
   avaliacoes: 'Avaliações',
