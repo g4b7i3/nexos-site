@@ -431,7 +431,8 @@ async function relatorioMes(alunoId, box, staff, m) {
     }`;
   const re = () => relatorioMes(alunoId, box, staff, m);
   // a parte detalhada de corrida entra na folha (e no PDF) assim que os dados chegam
-  if (fC && liberado) relatorioCorridaEm(box.querySelector('#rc-box'), alunoId, m, ini, fim, iniAnt);
+  const rcPronto =
+    fC && liberado ? relatorioCorridaEm(box.querySelector('#rc-box'), alunoId, m, ini, fim, iniAnt) : null;
   if (staff) {
     relmesAudioEditorLigar(box, alunoId, ini, res, re);
     box.querySelectorAll('[data-rm-mes]').forEach((b) => {
@@ -567,6 +568,8 @@ async function relatorioMes(alunoId, box, staff, m) {
       const txt = b.innerHTML;
       b.textContent = 'Gerando…';
       try {
+        // o PDF só sai depois que o relatório de corrida terminou de carregar (senão ele ficaria de fora)
+        if (rcPronto) await rcPronto.catch(() => {});
         if (!window.html2pdf)
           await new Promise((ok, erro) => {
             const sc = document.createElement('script');
@@ -606,34 +609,68 @@ async function relatorioMes(alunoId, box, staff, m) {
         const copia = box.querySelector('#rm-folha').cloneNode(true);
         copia.removeAttribute('id');
         copia.classList.add('rm-print');
-        caixa.appendChild(copia);
+        // Cada parte do relatório vira um desenho separado e entra no PDF em página nova. Um desenho único do
+        // relatório inteiro passa do tamanho que o celular aguenta (no iPhone, 16 milhões de pontos) e o PDF saía
+        // cortado ou em branco.
+        const partes = [copia];
+        const rc = copia.querySelector('.rc');
+        if (rc) {
+          const grupos = [];
+          [...rc.children].forEach((n) => {
+            if (n.classList.contains('rc-abre') || !grupos.length) grupos.push([]);
+            grupos[grupos.length - 1].push(n);
+          });
+          const pe = copia.querySelector('.rm-pe');
+          grupos.forEach((g, k) => {
+            const folha = copia.cloneNode(false),
+              dentro = document.createElement('div');
+            dentro.className = 'rc';
+            g.forEach((n) => {
+              n.classList.remove('rc-quebra');
+              dentro.appendChild(n);
+            });
+            folha.appendChild(dentro);
+            if (k === grupos.length - 1 && pe) folha.appendChild(pe);
+            partes.push(folha);
+          });
+          rc.remove();
+        }
+        partes.forEach((x) => caixa.appendChild(x));
         document.body.appendChild(caixa);
         let blob;
         try {
-          blob = await window
-            .html2pdf()
-            .set({
-              margin: 0,
-              filename: nomeArq,
-              image: { type: 'jpeg', quality: 0.95 },
-              html2canvas: {
-                scale: 2,
-                useCORS: true,
-                backgroundColor: '#ffffff',
-                width: 794,
-                windowWidth: 794,
-                scrollX: 0,
-                scrollY: 0,
-              },
-              jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-              pagebreak: {
-                mode: ['css'],
-                avoid: ['.rx-sec', '.rx-indice', '.rx-kpis', '.rm-sec', '.rm-msg', '.rx-capa', '.rc-sec', '.rc-abre'],
-                before: ['.rc-quebra'],
-              },
-            })
-            .from(copia)
-            .outputPdf('blob');
+          const opc = {
+            margin: 0,
+            filename: nomeArq,
+            image: { type: 'jpeg', quality: 0.95 },
+            html2canvas: {
+              scale: 2,
+              useCORS: true,
+              backgroundColor: '#ffffff',
+              width: 794,
+              windowWidth: 794,
+              scrollX: 0,
+              scrollY: 0,
+            },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak: {
+              mode: ['css'],
+              avoid: ['.rx-sec', '.rx-indice', '.rx-kpis', '.rm-sec', '.rm-msg', '.rx-capa', '.rc-sec', '.rc-abre'],
+            },
+          };
+          let w = window.html2pdf().set(opc).from(partes[0]).toPdf();
+          partes.slice(1).forEach((x) => {
+            w = w
+              .get('pdf')
+              .then((pdf) => {
+                pdf.addPage();
+              })
+              .from(x)
+              .toContainer()
+              .toCanvas()
+              .toPdf();
+          });
+          blob = await w.outputPdf('blob');
         } finally {
           caixa.remove();
         }
