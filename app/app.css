@@ -45573,3 +45573,80 @@ a.ob-pla em {
   opacity: 0.75;
   font-weight: 600;
 }
+
+/* Conferência dos registros (equipe) */
+.cfr-st {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid transparent;
+}
+.cfr-st b {
+  display: block;
+  font-size: 1.15rem;
+}
+.cfr-st .tiny {
+  display: block;
+  margin-top: 6px;
+  opacity: 0.75;
+}
+.cfr-ic {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+}
+.cfr-ic svg {
+  width: 24px;
+  height: 24px;
+}
+.cfr-st.ok {
+  border-color: #16a34a;
+}
+.cfr-st.ok .cfr-ic {
+  background: #16a34a;
+  color: #fff;
+}
+.cfr-st.olhar {
+  border-color: #e0a400;
+}
+.cfr-st.olhar .cfr-ic {
+  background: #e0a400;
+  color: #1c1500;
+}
+.cfr-st.ruim {
+  border-color: var(--err, #ef4444);
+  display: block;
+}
+.cfr-bloco {
+  padding: 14px;
+}
+.cfr-n {
+  display: block;
+  font-size: 1.3rem;
+  margin-bottom: 4px;
+}
+.cfr-n.ok {
+  color: #16a34a;
+}
+.cfr-n.ruim {
+  color: #e0a400;
+}
+.cfr-dif {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line, rgba(128, 128, 128, 0.25));
+}
+.cfr-dif span {
+  display: block;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+.cfr-it {
+  padding: 14px;
+  overflow-wrap: anywhere;
+}

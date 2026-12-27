@@ -259,6 +259,12 @@ function buscaTelasEquipe() {
     ['#/dicas', 'Dicas da Nexos', 'Textos curtos com base científica para os alunos', 'dica texto'],
     ['#/chat', 'Dossiê do chat', 'O que os alunos perguntam ao Chat da Nexos', 'chat perguntas duvidas alunos dossie'],
     [
+      '#/conferencia',
+      'Conferência dos registros',
+      'As contas do app comparadas com o banco',
+      'conferencia auditoria conferir contas registros treinos feitos certo errado duplicada ligacao',
+    ],
+    [
       '#/agentes',
       'Agentes',
       'Relatórios que os agentes preparam para você',
