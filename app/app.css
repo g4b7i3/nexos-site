@@ -46243,3 +46243,15 @@ a.ob-pla em {
   font-size: 0.66rem;
   opacity: 0.8;
 }
+
+/* administração da loja: saldo das vendas */
+.lj-saldo {
+  margin-top: 12px;
+  padding: 14px 16px;
+}
+.lj-saldo .lj-saldo-v {
+  font: 800 1.45rem var(--f-h);
+}
+.lj-saldo p {
+  margin-top: 6px;
+}

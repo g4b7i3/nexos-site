@@ -580,6 +580,21 @@ async function ljFrete(cep, qtd) {
 }
 
 /* ---------- Administração da loja (só equipe) ---------- */
+/** saldo das vendas das camisetas (só a equipe): o que já entrou com pagamento confirmado e o que falta receber */
+async function ljSaldoPintar() {
+  const r = await sb.rpc('nx_loja_saldo', { p_org: S.org.id }).then(
+    (x) => x,
+    () => ({ data: null }),
+  );
+  const el = document.getElementById('lj-saldo'),
+    v = r && r.data;
+  if (!el || !v) return;
+  const cam = +v.recebido - +v.frete;
+  el.innerHTML = `<div class="card lj-saldo"><div class="row between" style="gap:10px;align-items:baseline"><span class="small muted">Saldo das vendas</span><b class="lj-saldo-v">${brl(+v.recebido)}</b></div>
+    <p class="small muted">${ljCam(+v.pecas_vendidas)} ${+v.pecas_vendidas === 1 ? 'vendida' : 'vendidas'} com pagamento confirmado${+v.frete ? `: ${brl(cam)} de camisetas e ${brl(+v.frete)} de frete` : ''}.</p>
+    ${+v.a_receber ? `<p class="small" style="color:var(--warn)">A receber: ${brl(+v.a_receber)} em ${+v.pedidos_a_receber} pedido${+v.pedidos_a_receber === 1 ? '' : 's'} sem pagamento confirmado.</p>` : ''}
+    ${+v.pecas_presente ? `<p class="small muted">${ljCam(+v.pecas_presente)} de presente do plano em pedidos, sem valor.</p>` : ''}</div>`;
+}
 async function viewLojaAdm(dadosProntos) {
   if (!S.staff) return trocarRota(location.pathname + '#/loja');
   let d = dadosProntos;
@@ -647,6 +662,7 @@ async function viewLojaAdm(dadosProntos) {
   const bt = (p, acao, t, cls = '') => `<button class="btn sm ${cls}" data-lj="${p.id}|${acao}">${t}</button>`;
   $app.innerHTML = `<a class="back" href="#/mais">${I.back} Mais</a><p class="eyebrow">Loja</p><h1 class="h1">Administração da loja</h1>
     <div class="fin-tot" style="margin-top:14px"><div class="${f('aguarda', 'avisou').length ? 'err' : ''}"><span>A confirmar</span><b>${f('aguarda', 'avisou').length}</b></div><div><span>A separar</span><b>${f('separar', 'separado').length}</b></div><div class="ok"><span>Em estoque</span><b>${tot}</b></div></div>
+    <div id="lj-saldo"></div>
     <a class="btn ghost block" href="#/loja" style="margin-top:12px">Ver a loja como os alunos veem</a>
     <p class="sec-lbl">Pagamentos a confirmar</p><div class="stack">${lista(
       [...f('avisou'), ...f('aguarda')],
@@ -693,6 +709,7 @@ async function viewLojaAdm(dadosProntos) {
     <button class="btn block" id="lj-frete-ok" style="margin-top:10px">Guardar o token</button>
     <p class="tiny dim" style="margin-top:10px">Gere no Melhor Envio, em Integrações, Permissões de Acesso, marcando só "shipping-calculate". O token fica guardado no servidor e não aparece mais em nenhuma tela.</p></div>
     <p class="sec-lbl">Concluídos</p><div class="stack">${lista(f('entregue'), () => '', 'Nenhum pedido concluído.')}</div>`;
+  ljSaldoPintar();
   $app.querySelectorAll('[data-lj]').forEach(
     (b) =>
       (b.onclick = async () => {
