@@ -45912,3 +45912,68 @@ a.ob-pla em {
   opacity: 0.75;
   font-size: 0.8rem;
 }
+
+/* gravar lendo: a barra fica embaixo e a tela continua rolando */
+.grv.grv-livre {
+  top: auto;
+  background: none;
+  pointer-events: none;
+}
+.grv.grv-livre > * {
+  pointer-events: auto;
+}
+.grv.grv-livre .grv-d {
+  align-self: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(3, 8, 22, 0.82);
+  color: #fff;
+}
+.rmn-meses {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin: 10px 0 2px;
+  padding-bottom: 4px;
+}
+.rmn-meses button {
+  flex: none;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.3));
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+.rmn-meses button.on {
+  background: var(--ink, #0b1834);
+  color: #fff;
+  border-color: transparent;
+}
+.rmn-enx {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 12px;
+  cursor: pointer;
+}
+.rmn-enx input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+.rmn-enx b {
+  display: block;
+  font-size: 0.9rem;
+}
+.rmn-enx small {
+  display: block;
+  font-size: 0.76rem;
+  opacity: 0.78;
+  line-height: 1.35;
+}

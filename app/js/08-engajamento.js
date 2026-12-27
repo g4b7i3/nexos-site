@@ -3311,7 +3311,9 @@ async function audioGravar(cfg) {
   }
   // cfg.limite: tempo máximo em segundos (padrão 2 min). cfg.salvar(pronto): guarda o áudio em outro lugar que não
   // a conversa (por exemplo, o áudio do Resumo do mês); recebe { path, seg, mime } depois do envio do arquivo
-  const LIMITE = cfg.limite || 120,
+  // cfg.limiteM4a: limite maior quando o aparelho grava direto em m4a (arquivo pequeno). cfg.livre: a barra fica
+  // embaixo e o resto da tela continua rolando (gravar lendo o relatório)
+  const LIMITE = (cfg.limiteM4a && /mp4|aac/.test(tipo || '') && cfg.limiteM4a) || cfg.limite || 120,
     partes = [],
     niveis = [],
     faixa = stream.getAudioTracks()[0];
@@ -3324,8 +3326,8 @@ async function audioGravar(cfg) {
     an = null,
     pronto = null; // { blob, mime, ext } já convertido, guardado para tentar de novo
   const el = document.createElement('div');
-  el.className = 'grv';
-  el.innerHTML = `<p class="grv-d" role="status">Gravando. Toque na seta para enviar ou na lixeira para apagar.</p>
+  el.className = 'grv' + (cfg.livre ? ' grv-livre' : '');
+  el.innerHTML = `<p class="grv-d" role="status">${cfg.livre ? 'Gravando. Role a tela e leia o relatório enquanto fala.' : 'Gravando. Toque na seta para enviar ou na lixeira para apagar.'}</p>
     <div class="grv-b" role="dialog" aria-modal="true" aria-label="Gravação de áudio">
       <button type="button" class="grv-x" data-g="apagar" aria-label="Apagar a gravação">${AUDIO_LIXO_IC}</button>
       <div class="grv-m"><span class="grv-pt" aria-hidden="true"></span><b class="grv-t">0:00</b><canvas class="grv-o" aria-hidden="true"></canvas></div>

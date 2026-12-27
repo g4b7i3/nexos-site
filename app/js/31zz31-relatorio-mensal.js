@@ -485,12 +485,54 @@ async function staffRelatoriosMes() {
   };
 }
 
-/** bloco do áudio no editor do Resumo do mês (equipe): gravar, ouvir e apagar. res = linha de nx_resumos (ou null) */
-function relmesAudioEditorHTML(res) {
+/** mês em que o aluno pediu o relatório e ainda não recebeu ('AAAA-MM'), ou null */
+async function relmesMesPendente(alunoId) {
+  const { data: r } = await sb
+    .from('nx_relmes')
+    .select('mes')
+    .eq('aluno_id', alunoId)
+    .order('mes', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!r) return null;
+  const { data: res } = await sb
+    .from('nx_resumos')
+    .select('enviado_em')
+    .eq('aluno_id', alunoId)
+    .eq('mes', r.mes)
+    .maybeSingle();
+  return res && res.enviado_em ? null : String(r.mes).slice(0, 7);
+}
+/** atalhos de mês no Resumo do aluno (equipe): todos os meses desde a entrada dele na Nexos */
+function relmesMesesHTML(m, comp) {
+  const fim = new Date(),
+    ini = m && m.criado_em ? new Date(m.criado_em) : new Date(fim.getFullYear(), fim.getMonth(), 1);
+  const ms = [];
+  for (let d = new Date(fim.getFullYear(), fim.getMonth(), 1); ms.length < 12; d.setMonth(d.getMonth() - 1)) {
+    ms.push(`${d.getFullYear()}-${relmesPad(d.getMonth() + 1)}`);
+    if (
+      d.getFullYear() < ini.getFullYear() ||
+      (d.getFullYear() === ini.getFullYear() && d.getMonth() <= ini.getMonth())
+    )
+      break;
+  }
+  if (ms.length < 2) return '';
+  return `<div class="rmn-meses" aria-label="Meses do aluno">${ms
+    .reverse()
+    .map((k) => {
+      const [a, b] = k.split('-').map(Number);
+      return `<button type="button" data-rm-mes="${k}" class="${k === comp ? 'on' : ''}">${RELMES_MESES[b - 1].slice(0, 3)}${a === fim.getFullYear() ? '' : ' ' + String(a).slice(2)}</button>`;
+    })
+    .join('')}</div>`;
+}
+/** bloco do áudio no editor do Resumo do mês (equipe): gravar lendo o relatório, ouvir, apagar e escolher o PDF enxuto.
+ *  res = linha de nx_resumos (ou null); enxuto = caixa marcada */
+function relmesAudioEditorHTML(res, enxuto) {
   const tem = res && res.audio_path;
   return `<div class="rmn-aud-ed"><div class="row between" style="gap:8px"><b class="small">Áudio da análise</b>${tem ? '<button type="button" class="link-btn small" id="rm-aud-del">Apagar o áudio</button>' : ''}</div>
-    ${tem ? audioBolhaHTML({ audio_path: res.audio_path, audio_seg: res.audio_seg }, true) : '<p class="tiny dim" style="margin-top:4px">Para quem pediu áudio e PDF. Até 3 minutos. O aluno só ouve depois que você tocar em Enviar ao aluno.</p>'}
-    <button type="button" class="btn ghost sm" id="rm-aud-gravar" style="margin-top:8px">${RELMES_IC.mic} ${tem ? 'Gravar de novo' : 'Gravar o áudio'}</button></div>`;
+    ${tem ? audioBolhaHTML({ audio_path: res.audio_path, audio_seg: res.audio_seg }, true) : '<p class="tiny dim" style="margin-top:4px">Para quem pediu áudio e PDF. Enquanto grava, a tela continua livre: role e leia o relatório abaixo, com os números e os textos acima como roteiro. O aluno só ouve depois que você tocar em Enviar ao aluno.</p>'}
+    <button type="button" class="btn ghost sm" id="rm-aud-gravar" style="margin-top:8px">${RELMES_IC.mic} ${tem ? 'Gravar de novo' : 'Gravar lendo o relatório'}</button>
+    ${tem ? `<label class="rmn-enx"><input type="checkbox" id="rm-enxuto" ${enxuto ? 'checked' : ''}><span><b>PDF enxuto</b><small>Vão só os números e os gráficos. Pontos fortes, o que melhorar e metas ficam como o seu roteiro e não entram no PDF, para não repetir o que você disse no áudio.</small></span></label>` : ''}</div>`;
 }
 function relmesAudioEditorLigar(box, alunoId, mesIni, res, depois) {
   const bg = box.querySelector('#rm-aud-gravar');
@@ -508,6 +550,8 @@ function relmesAudioEditorLigar(box, alunoId, mesIni, res, depois) {
       audioGravar({
         alunoId,
         limite: 180,
+        limiteM4a: 300,
+        livre: true,
         salvar: async (pronto) => {
           await gravarLinha({ audio_path: pronto.path, audio_seg: pronto.seg });
           if (res && res.audio_path && res.audio_path !== pronto.path)

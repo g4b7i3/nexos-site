@@ -5,7 +5,20 @@
 /* ---------- relatório mensal do aluno (PDF para mandar no WhatsApp) ---------- */
 async function relatorioMes(alunoId, box, staff, m) {
   const st = S.cache.relM || (S.cache.relM = { comp: compDe(), msg: '' });
+  // o rascunho é de um aluno só: ao abrir outro aluno, os textos e as escolhas do anterior não podem vir junto
+  if (st.aluno !== alunoId) {
+    const veioDaLista = st.aluno === undefined && st.comp !== compDe();
+    st.aluno = alunoId;
+    st.txt = {};
+    st.enxuto = {};
+    // equipe: abre direto no mês que o aluno está esperando (pediu o relatório e ainda não recebeu)
+    if (staff && !veioDaLista && typeof relmesMesPendente === 'function') {
+      const pend = await relmesMesPendente(alunoId).catch(() => null);
+      st.comp = pend || compDe();
+    }
+  }
   st.txt = st.txt || {};
+  st.enxuto = st.enxuto || {};
   const [y, mm] = st.comp.split('-').map(Number);
   const ini = isoDia(new Date(y, mm - 1, 1, 12)),
     fim = isoDia(new Date(y, mm, 0, 12));
@@ -217,6 +230,10 @@ async function relatorioMes(alunoId, box, staff, m) {
     pront,
   });
   const res = resT;
+  // com áudio gravado, o padrão é o PDF enxuto (números e gráficos): o texto não repete o que foi dito no áudio
+  const temAudio = !!(res && res.audio_path);
+  const enxuto = st.enxuto[st.comp] ?? (temAudio && !(res.fortes || res.melhorar || res.metas));
+  const enxutoOn = () => temAudio && (st.enxuto[st.comp] ?? enxuto);
   const tx =
     st.txt[st.comp] ||
     (st.txt[st.comp] =
@@ -301,6 +318,7 @@ async function relatorioMes(alunoId, box, staff, m) {
   box.innerHTML = `
     <div class="rm-bar"><div class="row" style="gap:6px"><button class="icon-btn sm" id="rm-a" aria-label="Mês anterior">${I.back}</button><b class="rm-mes">${nomeMesTxt}</b><button class="icon-btn sm" id="rm-p" aria-label="Próximo mês" style="transform:scaleX(-1)">${I.back}</button></div>
       <div class="row" style="gap:6px">${staff ? `<button class="btn ghost sm" id="rm-apres">Apresentar</button>` : ''}${liberado ? `<button class="btn sm" id="rm-pdf">${I.ficha} ${staff ? 'Gerar PDF' : 'Baixar PDF'}</button>` : ''}</div></div>
+    ${staff && typeof relmesMesesHTML === 'function' ? relmesMesesHTML(m, st.comp) : ''}
     ${
       staff
         ? `<div class="card rm-ed"><div class="row between" style="gap:8px;flex-wrap:wrap"><b>Sua análise do mês</b><span class="tag ${res && res.enviado_em ? 'ok' : ''}" id="rm-st">${res && res.enviado_em ? `Enviado em ${fmtDia(res.enviado_em)}` : res && (res.fortes || res.melhorar || res.recado) ? 'Rascunho salvo' : 'Ainda não enviado'}</span></div>
@@ -310,7 +328,7 @@ async function relatorioMes(alunoId, box, staff, m) {
       <label class="field"><span>Metas para ${nomeMes(somaMes(st.comp, 1)).split(' ')[0]}</span><textarea class="textarea" id="rm-metas-ed" rows="3">${esc(tx.metas)}</textarea></label>
       <label class="field"><span>Mensagem do treinador</span><textarea class="textarea" id="rm-msg" rows="3" placeholder="Ex.: Mês muito consistente! Agora é manter os longões e caprichar no sono.">${esc(tx.recado)}</textarea></label>
       ${sug.fortes.length || sug.melhorar.length ? '<button type="button" class="link-btn small" id="rm-sug">Voltar às sugestões do app</button>' : ''}
-      ${relmesAudioEditorHTML(res)}
+      ${relmesAudioEditorHTML(res, enxuto)}
       <div class="row" style="gap:8px;margin-top:12px"><button class="btn ghost grow" id="rm-salvar">Salvar</button><button class="btn grow" id="rm-enviar">${res && res.enviado_em ? 'Reenviar ao aluno' : 'Enviar ao aluno'}</button></div></div>`
         : ''
     }
@@ -403,8 +421,30 @@ async function relatorioMes(alunoId, box, staff, m) {
         <ul><li>Índice Nexos do mês</li><li>O mês dia a dia e a intensidade dos treinos</li><li>Recordes e previsão de tempos</li><li>Pontos fortes, o que melhorar e as metas do próximo mês</li><li>O PDF para baixar</li></ul>${relmesOn() && relmesCiclo(Date.now()) && relmesCiclo(Date.now()).mes === ini ? '<a class="btn sm" href="#/relatorio-mensal" style="margin-top:12px">Escolher como receber</a>' : ''}</div></div>`
     }`;
   const re = () => relatorioMes(alunoId, box, staff, m);
-  if (staff) relmesAudioEditorLigar(box, alunoId, ini, res, re);
-  else carregarAudios(box);
+  if (staff) {
+    relmesAudioEditorLigar(box, alunoId, ini, res, re);
+    box.querySelectorAll('[data-rm-mes]').forEach((b) => {
+      b.onclick = () => {
+        st.comp = b.dataset.rmMes;
+        re();
+      };
+    });
+    // PDF enxuto: os textos ficam só como roteiro de leitura e saem da folha
+    const cx = box.querySelector('#rm-enxuto');
+    const aplicarEnxuto = () => {
+      ['#rm-fortes', '#rm-melhorar', '#rm-metas'].forEach((sel, i) => {
+        const o = box.querySelector(sel);
+        if (o) o.hidden = enxutoOn() || !linhasTx([tx.fortes, tx.melhorar, tx.metas][i]).length;
+      });
+    };
+    if (cx) {
+      cx.onchange = () => {
+        st.enxuto[st.comp] = cx.checked;
+        aplicarEnxuto();
+      };
+      aplicarEnxuto();
+    }
+  } else carregarAudios(box);
   box.querySelector('#rm-a').onclick = () => {
     st.comp = somaMes(st.comp, -1);
     re();
@@ -424,7 +464,7 @@ async function relatorioMes(alunoId, box, staff, m) {
         o.hidden = !tx.recado.trim();
         o.querySelector('p').textContent = tx.recado;
       } else {
-        o.hidden = !linhasTx(tx[chave]).length;
+        o.hidden = (staff && enxutoOn()) || !linhasTx(tx[chave]).length;
         o.querySelector('ul,ol').innerHTML = listaTx(tx[chave]);
       }
     };
@@ -453,9 +493,9 @@ async function relatorioMes(alunoId, box, staff, m) {
       org_id: S.org.id,
       aluno_id: alunoId,
       mes: ini,
-      fortes: tx.fortes.trim() || null,
-      melhorar: tx.melhorar.trim() || null,
-      metas: tx.metas.trim() || null,
+      fortes: enxutoOn() ? null : tx.fortes.trim() || null,
+      melhorar: enxutoOn() ? null : tx.melhorar.trim() || null,
+      metas: enxutoOn() ? null : tx.metas.trim() || null,
       recado: tx.recado.trim() || null,
       dados: { km: +km.toFixed(2), corridas: corrs.length, forca: sess.length, ader, vistos, dores: dores.length },
       atualizado_em: new Date().toISOString(),
@@ -473,7 +513,8 @@ async function relatorioMes(alunoId, box, staff, m) {
     }
     if (enviar) notificar('resumo', data.id);
     toast(enviar ? `Resumo enviado! ${firstName(m.nome || 'O aluno')} recebeu o aviso no app.` : 'Salvo.');
-    delete st.txt[st.comp];
+    // no PDF enxuto o texto não foi gravado: ele continua na tela como roteiro enquanto o treinador estiver neste aluno
+    if (!enxutoOn()) delete st.txt[st.comp];
     re();
   };
   const bSal = box.querySelector('#rm-salvar'),
