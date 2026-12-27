@@ -581,7 +581,24 @@ async function relatorioMes(alunoId, box, staff, m) {
           });
         // o gerador de PDF não desenha SVG: troca a logo por PNG antes
         for (const im of box.querySelectorAll('#rm-folha img')) {
-          if (!/svg/i.test(im.src)) continue;
+          if (!/svg/i.test(im.src)) {
+            // foto do aluno: entra no PDF como dado embutido (endereço de outro servidor pode sair em branco)
+            if (/^https?:/i.test(im.src) && !im.src.startsWith(location.origin))
+              try {
+                const bl = await (await fetch(im.src)).blob();
+                const du = await new Promise((ok, erro) => {
+                  const fr = new FileReader();
+                  fr.onload = () => ok(fr.result);
+                  fr.onerror = erro;
+                  fr.readAsDataURL(bl);
+                });
+                await new Promise((ok) => {
+                  im.onload = im.onerror = ok;
+                  im.src = du;
+                });
+              } catch {}
+            continue;
+          }
           const w = im.clientWidth || 80,
             h = im.clientHeight || 34,
             cv = document.createElement('canvas');
@@ -601,17 +618,17 @@ async function relatorioMes(alunoId, box, staff, m) {
           im.src = cv.toDataURL('image/png');
         }
         const nomeArq = `Resumo-do-mes-Nexos-${firstName(m.nome || 'aluno')}-${st.comp}.pdf`;
-        // gera a partir de uma cópia com largura de folha A4 (assim fica igual no celular e no computador).
-        // 794 px é a largura do A4 a 96 dpi: é a medida que o html2pdf usa para calcular as quebras de página;
-        // com outra largura, cada página desloca um pouco e os blocos acabam cortados no meio.
+        /* O PDF sai com a mesma cara da folha no celular: largura de tela de celular (as regras de tela pequena do
+           app valem para o desenho) e cada parte numa página comprida, da altura do conteúdo, sem corte no meio.
+           Cada parte é desenhada à parte porque um desenho único do relatório inteiro passa do tamanho que o celular
+           aguenta (no iPhone, 16 milhões de pontos). */
+        const LARG = 430,
+          MM = 25.4 / 96;
         const caixa = document.createElement('div');
-        caixa.style.cssText = 'position:fixed;left:0;top:0;width:794px;z-index:-1;pointer-events:none;opacity:1';
+        caixa.style.cssText = `position:fixed;left:0;top:0;width:${LARG}px;z-index:-1;pointer-events:none;opacity:1`;
         const copia = box.querySelector('#rm-folha').cloneNode(true);
         copia.removeAttribute('id');
-        copia.classList.add('rm-print');
-        // Cada parte do relatório vira um desenho separado e entra no PDF em página nova. Um desenho único do
-        // relatório inteiro passa do tamanho que o celular aguenta (no iPhone, 16 milhões de pontos) e o PDF saía
-        // cortado ou em branco.
+        copia.classList.add('rm-pdf');
         const partes = [copia];
         const rc = copia.querySelector('.rc');
         if (rc) {
@@ -639,38 +656,54 @@ async function relatorioMes(alunoId, box, staff, m) {
         document.body.appendChild(caixa);
         let blob;
         try {
-          const opc = {
-            margin: 0,
-            filename: nomeArq,
-            image: { type: 'jpeg', quality: 0.95 },
-            html2canvas: {
-              scale: 2,
+          let pdf = null;
+          for (const parte of partes) {
+            // desenho mais fino quando a parte é curta; nas compridas a escala cai para caber no limite do aparelho
+            const alt = Math.max(parte.offsetHeight, 400) * (innerWidth > 760 ? 1.8 : 1.1);
+            const escala = Math.max(1.5, Math.min(3, Math.sqrt(13e6 / (LARG * alt))));
+            const h2c = {
+              scale: escala,
               useCORS: true,
               backgroundColor: '#ffffff',
-              width: 794,
-              windowWidth: 794,
+              width: LARG,
+              windowWidth: LARG,
               scrollX: 0,
               scrollY: 0,
-            },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-            pagebreak: {
-              mode: ['css'],
-              avoid: ['.rx-sec', '.rx-indice', '.rx-kpis', '.rm-sec', '.rm-msg', '.rx-capa', '.rc-sec', '.rc-abre'],
-            },
-          };
-          let w = window.html2pdf().set(opc).from(partes[0]).toPdf();
-          partes.slice(1).forEach((x) => {
-            w = w
-              .get('pdf')
-              .then((pdf) => {
-                pdf.addPage();
+            };
+            const tela = await window
+              .html2pdf()
+              .set({
+                margin: 0,
+                html2canvas: h2c,
+                // sem quebra automática: cada parte é uma página só, da altura do conteúdo
+                pagebreak: { mode: 'legacy' },
+                jsPDF: { unit: 'mm', format: [LARG * MM, 297], orientation: 'portrait' },
               })
-              .from(x)
-              .toContainer()
+              .from(parte)
               .toCanvas()
-              .toPdf();
-          });
-          blob = await w.outputPdf('blob');
+              .get('canvas');
+            const w = LARG * MM,
+              h = (tela.height / tela.width) * w;
+            if (!pdf) {
+              // a primeira parte cria o PDF (a biblioteca não entrega o construtor); meio milímetro de folga evita
+              // que o arredondamento abra uma segunda página, e a conferência abaixo apaga se abrir
+              pdf = await window
+                .html2pdf()
+                .set({
+                  margin: 0,
+                  image: { type: 'jpeg', quality: 0.93 },
+                  jsPDF: { unit: 'mm', format: [w, h + 0.5], orientation: 'portrait' },
+                })
+                .from(tela, 'canvas')
+                .toPdf()
+                .get('pdf');
+              while (pdf.getNumberOfPages() > 1) pdf.deletePage(pdf.getNumberOfPages());
+            } else {
+              pdf.addPage([w, h], 'portrait');
+              pdf.addImage(tela.toDataURL('image/jpeg', 0.93), 'JPEG', 0, 0, w, h);
+            }
+          }
+          blob = pdf.output('blob');
         } finally {
           caixa.remove();
         }

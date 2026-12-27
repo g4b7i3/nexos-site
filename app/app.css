@@ -6896,6 +6896,14 @@ html.trava-scroll .subtabs {
     font-size: 1.3rem;
   }
 }
+/* PDF com a cara da folha no celular: largura de tela de celular, sem sombra nem cantos (a página é a própria folha) */
+.rm-folha.rm-pdf {
+  width: 430px;
+  max-width: none;
+  margin: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
 .rm-folha.rm-print {
   width: 794px;
   max-width: none;
