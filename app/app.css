@@ -45650,3 +45650,226 @@ a.ob-pla em {
   padding: 14px;
   overflow-wrap: anywhere;
 }
+
+/* Relatório mensal: aviso, escolha, agenda aberta e telas da equipe */
+.rmn-card {
+  text-align: left;
+}
+.rmn-card h2 {
+  font-size: 1.45rem;
+}
+.rmn-ops {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+.rmn-op {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.07);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.rmn-op.p {
+  background: #fff;
+  color: #0b1834;
+  border-color: #fff;
+}
+.rmn-op b {
+  display: block;
+  font-size: 0.98rem;
+}
+.rmn-op small {
+  display: block;
+  opacity: 0.8;
+  font-size: 0.78rem;
+  margin-top: 2px;
+  line-height: 1.3;
+}
+.rmn-op i {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(120, 160, 255, 0.22);
+}
+.rmn-op.p i {
+  background: #0b1834;
+  color: #fff;
+}
+.rmn-op svg {
+  width: 22px;
+  height: 22px;
+}
+.rmn-ops.tela .rmn-op {
+  border-color: var(--line, rgba(128, 128, 128, 0.3));
+  background: var(--card, rgba(128, 128, 128, 0.08));
+}
+.rmn-ops.tela .rmn-op.p {
+  background: var(--p2, #2f6bff);
+  border-color: transparent;
+  color: #fff;
+}
+.rmn-ops.tela .rmn-op.p i {
+  background: rgba(255, 255, 255, 0.2);
+}
+.rmn-bloco {
+  margin-top: 14px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.rmn-dias {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin-top: 14px;
+  padding-bottom: 4px;
+}
+.rmn-dia {
+  flex: none;
+  min-width: 58px;
+  padding: 9px 6px;
+  border-radius: 14px;
+  text-align: center;
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.3));
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.rmn-dia b {
+  display: block;
+  font-size: 1.15rem;
+}
+.rmn-dia.cheio {
+  opacity: 0.55;
+}
+.rmn-dia.on {
+  background: var(--p2, #2f6bff);
+  color: #fff;
+  border-color: transparent;
+  opacity: 1;
+}
+.rmn-h {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.3));
+  margin-top: 8px;
+}
+.rmn-h time {
+  font-weight: 800;
+  font-size: 1.05rem;
+  min-width: 52px;
+}
+.rmn-h .grow {
+  min-width: 0;
+}
+.rmn-h small {
+  display: block;
+  opacity: 0.75;
+  font-size: 0.78rem;
+}
+.rmn-h.oc {
+  opacity: 0.66;
+}
+.rmn-h.livre {
+  border-color: #16a34a;
+}
+.rmn-aud,
+.rmn-aud-ed {
+  margin-top: 12px;
+}
+.rmn-aud {
+  padding: 14px;
+}
+.rmn-aud .b-audio,
+.rmn-aud-ed .b-audio {
+  margin-top: 8px;
+}
+.rmn-aud-ed {
+  padding-top: 12px;
+  border-top: 1px solid var(--line, rgba(128, 128, 128, 0.25));
+}
+.rmn-aud-ed .btn svg {
+  width: 18px;
+  height: 18px;
+}
+.rmn-nums {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+}
+.rmn-nums b {
+  display: block;
+  font-size: 1.4rem;
+}
+.rmn-nums span {
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+.rmn-ds {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin-top: 10px;
+}
+.rmn-ds button {
+  padding: 9px 0;
+  border-radius: 10px;
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.3));
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rmn-ds button.on {
+  background: var(--ink, #0b1834);
+  color: #fff;
+  border-color: transparent;
+}
+.rmn-ds button i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #16a34a;
+  margin: 3px auto 0;
+}
+.rmn-horas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.rmn-horas button {
+  padding: 9px 0;
+  border-radius: 10px;
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.3));
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+.rmn-horas button.on {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #fff;
+  font-weight: 700;
+}

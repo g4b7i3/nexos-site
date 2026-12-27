@@ -3309,7 +3309,9 @@ async function audioGravar(cfg) {
   } catch {
     rec = new MediaRecorder(stream);
   }
-  const LIMITE = 120,
+  // cfg.limite: tempo máximo em segundos (padrão 2 min). cfg.salvar(pronto): guarda o áudio em outro lugar que não
+  // a conversa (por exemplo, o áudio do Resumo do mês); recebe { path, seg, mime } depois do envio do arquivo
+  const LIMITE = cfg.limite || 120,
     partes = [],
     niveis = [],
     faixa = stream.getAudioTracks()[0];
@@ -3360,7 +3362,8 @@ async function audioGravar(cfg) {
     if (estado === 'gravando') {
       seg = (Date.now() - t0) / 1000;
       $t.textContent = audioTempo(seg);
-      if (seg >= LIMITE) return void revisar('Chegou ao limite de 2 minutos. Envie ou apague.');
+      if (seg >= LIMITE)
+        return void revisar(`Chegou ao limite de ${Math.round(LIMITE / 60)} minutos. Envie ou apague.`);
       if (an && agora - ultimaBarra > 70) {
         ultimaBarra = agora;
         an.getByteTimeDomainData(amostra);
@@ -3472,6 +3475,12 @@ async function audioGravar(cfg) {
           r = await sb.storage.from('nx-audios').upload(path, pronto.blob, { contentType: pronto.mime, upsert: true });
         if (r.error) throw r.error;
         pronto.path = path;
+      }
+      if (cfg.salvar) {
+        await cfg.salvar(pronto);
+        fechar();
+        depois && depois();
+        return;
       }
       const s = pronto.seg,
         base = {

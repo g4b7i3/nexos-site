@@ -1987,6 +1987,7 @@ function staffMais() {
       ${it('#/contato', CONTATO_IC, `Feedback dos treinos${S.cache.contatoAtrasados ? ` <span class="tag warn">${S.cache.contatoAtrasados}</span>` : ''}`, 'Há quantos dias você não dá Visto ou comentário nos treinos de cada aluno')}
       ${it('#/tarefas', TAREFA_IC, `Tarefas${S.cache.tarefasFazer ? ` <span class="tag acc">${S.cache.tarefasFazer}</span>` : ''}`, 'O que você tem para fazer, como as avaliações: para fazer, realizadas e não realizadas')}
       ${it('#/caderno', CAD_IC, 'Dossiê do caderno <span id="cad-novas"></span>', 'O que os alunos registram no caderno do atleta: hábitos, tarefas, foco e as anotações que abriram para você')}
+      ${it('#/relatorios-mes', RELMES_IC.doc, 'Relatórios do mês', 'Quem marcou videochamada, quem pediu áudio e PDF e os seus horários abertos')}
       ${it('#/conferencia', CFR_IC, 'Conferência dos registros <span id="cfr-pontos"></span>', 'As contas do app comparadas com o banco, aluno por aluno, e os registros fora do lugar')}
       ${it('#/agentes', AGT_IC, 'Agentes <span id="agt-novos"></span>', 'Relatórios que os agentes preparam para você: treinos lidos, faltas, revisão da semana, chat e financeiro')}
       ${it('#/chat', CHAT_IC, 'Dossiê do chat', 'O que os alunos perguntam ao Chat da Nexos, como ele respondeu e o que ele ainda não soube')}

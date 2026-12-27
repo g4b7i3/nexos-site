@@ -310,9 +310,11 @@ async function relatorioMes(alunoId, box, staff, m) {
       <label class="field"><span>Metas para ${nomeMes(somaMes(st.comp, 1)).split(' ')[0]}</span><textarea class="textarea" id="rm-metas-ed" rows="3">${esc(tx.metas)}</textarea></label>
       <label class="field"><span>Mensagem do treinador</span><textarea class="textarea" id="rm-msg" rows="3" placeholder="Ex.: Mês muito consistente! Agora é manter os longões e caprichar no sono.">${esc(tx.recado)}</textarea></label>
       ${sug.fortes.length || sug.melhorar.length ? '<button type="button" class="link-btn small" id="rm-sug">Voltar às sugestões do app</button>' : ''}
+      ${relmesAudioEditorHTML(res)}
       <div class="row" style="gap:8px;margin-top:12px"><button class="btn ghost grow" id="rm-salvar">Salvar</button><button class="btn grow" id="rm-enviar">${res && res.enviado_em ? 'Reenviar ao aluno' : 'Enviar ao aluno'}</button></div></div>`
         : ''
     }
+    ${!staff && liberado && res && res.audio_path ? `<div class="card rmn-aud"><b class="small">Áudio do seu treinador</b>${audioBolhaHTML({ audio_path: res.audio_path, audio_seg: res.audio_seg }, true)}</div>` : ''}
     ${
       liberado
         ? `<div class="rm-folha rx" id="rm-folha">
@@ -397,10 +399,12 @@ async function relatorioMes(alunoId, box, staff, m) {
     </div>`
         : `<div class="rm-folha rx rx-previa"><div class="rx-capa"><div class="rx-capa-l"><img class="rx-logo" src="icons/wordmark.svg" alt="Nexos Performance e Saúde"><span class="rx-ey">Resumo do mês</span><b class="rx-mes">${nomeMesTxt}</b></div></div>
       <div class="rx-kpis">${fC ? `<div><span>Distância</span><b>${f1(km)}<small> km</small></b></div>` : ''}<div><span>Treinos</span><b>${corrs.length + sess.length}</b></div><div><span>Dias ativos</span><b>${diasT}</b></div></div>
-      <div class="rx-trava"><div class="rx-trava-ic">${I.ficha}</div><b>O seu resumo completo chega depois da videochamada do mês</b><p>O seu treinador vai mostrar e explicar o mês com você. Depois disso, aparecem aqui:</p>
-        <ul><li>Índice Nexos do mês</li><li>O mês dia a dia e a intensidade dos treinos</li><li>Recordes e previsão de tempos</li><li>Pontos fortes, o que melhorar e as metas do próximo mês</li><li>O PDF para baixar</li></ul></div></div>`
+      <div class="rx-trava"><div class="rx-trava-ic">${I.ficha}</div><b>${relmesOn() ? 'O seu resumo completo chega com a análise do seu treinador' : 'O seu resumo completo chega depois da videochamada do mês'}</b><p>${relmesOn() ? 'Por videochamada ou por áudio e PDF, como você escolher. Depois disso, aparecem aqui:' : 'O seu treinador vai mostrar e explicar o mês com você. Depois disso, aparecem aqui:'}</p>
+        <ul><li>Índice Nexos do mês</li><li>O mês dia a dia e a intensidade dos treinos</li><li>Recordes e previsão de tempos</li><li>Pontos fortes, o que melhorar e as metas do próximo mês</li><li>O PDF para baixar</li></ul>${relmesOn() && relmesCiclo(Date.now()) && relmesCiclo(Date.now()).mes === ini ? '<a class="btn sm" href="#/relatorio-mensal" style="margin-top:12px">Escolher como receber</a>' : ''}</div></div>`
     }`;
   const re = () => relatorioMes(alunoId, box, staff, m);
+  if (staff) relmesAudioEditorLigar(box, alunoId, ini, res, re);
+  else carregarAudios(box);
   box.querySelector('#rm-a').onclick = () => {
     st.comp = somaMes(st.comp, -1);
     re();
