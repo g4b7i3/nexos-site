@@ -90,28 +90,27 @@ const relmesOpcoes = (cls = '') =>
   `<div class="rmn-ops ${cls}"><button type="button" class="rmn-op p" data-rmn="video"><i>${RELMES_IC.cam}</i><span><b>Marcar uma videochamada</b><small>Você escolhe o dia e o horário na agenda do seu treinador.</small></span></button>
    <button type="button" class="rmn-op" data-rmn="audio"><i>${RELMES_IC.mic}</i><span><b>Receber por áudio e PDF</b><small>Sem reunião: o treinador grava a análise e o relatório chega aqui no app.</small></span></button></div>`;
 
-/** o que o aluno já decidiu no ciclo: { escolha, agenda (linha da agenda, se houver), enviado (resumo já chegou) } */
+/** o que o aluno já decidiu no ciclo: { escolha, agendas (videochamadas do relatório que ainda vão acontecer, uma por
+ *  treinador, com o nome dele), enviado (o resumo já chegou) } */
 async function relmesEstado(c) {
-  const [r, res] = await Promise.all([
-    sb
-      .from('nx_relmes')
-      .select('escolha,agenda_id,escolhido_em')
-      .eq('aluno_id', S.user.id)
-      .eq('mes', c.mes)
-      .maybeSingle(),
+  const [r, res, ag, equipe] = await Promise.all([
+    sb.from('nx_relmes').select('escolha,escolhido_em').eq('aluno_id', S.user.id).eq('mes', c.mes).maybeSingle(),
     sb.from('nx_resumos').select('enviado_em,audio_path').eq('aluno_id', S.user.id).eq('mes', c.mes).maybeSingle(),
-  ]);
-  if (r.error) throw r.error;
-  let agenda = null;
-  if (r.data && r.data.agenda_id) {
-    const a = await sb
+    sb
       .from('nx_agenda')
       .select('id,inicio,status,treinador_id')
-      .eq('id', r.data.agenda_id)
-      .maybeSingle();
-    agenda = a.data && a.data.status === 'agendada' ? a.data : null;
-  }
-  return { escolha: r.data ? r.data.escolha : null, agenda, enviado: !!(res.data && res.data.enviado_em) };
+      .eq('aluno_id', S.user.id)
+      .eq('relmes', c.mes)
+      .eq('status', 'agendada')
+      .order('inicio'),
+    carregarEquipe().catch(() => []),
+  ]);
+  if (r.error) throw r.error;
+  const nomes = Object.fromEntries((equipe || []).map((p) => [p.user_id, p.nome]));
+  const agendas = (ag.data || [])
+    .filter((a) => Date.parse(a.inicio) + 30 * 6e4 > Date.now())
+    .map((a) => ({ ...a, nome: nomes[a.treinador_id] || 'seu treinador' }));
+  return { escolha: r.data ? r.data.escolha : null, agendas, enviado: !!(res.data && res.data.enviado_em) };
 }
 
 /** aviso na Hoje: nos 5 dias do ciclo, uma vez por dia, até a pessoa escolher */
@@ -155,12 +154,13 @@ async function relmesPopupTalvez() {
   document.body.appendChild(el);
 }
 
-async function relmesEscolher(c, escolha, inicio) {
+async function relmesEscolher(c, escolha, inicio, treinador) {
   const { data, error } = await sb.rpc('nx_relmes_escolher', {
     p_org: S.org.id,
     p_mes: c.mes,
     p_escolha: escolha,
     p_inicio: inicio || null,
+    p_treinador: treinador || null,
   });
   if (error || !data) return { erro: 'falhou' };
   return data;
@@ -193,7 +193,7 @@ async function viewRelatorioMensal(sub) {
   if (sub === 'audio') {
     $app.innerHTML = `${cab}<h1 class="h1">Receber por áudio e PDF</h1>
       <div class="card rmn-bloco"><p class="small">O seu treinador grava a análise do seu mês e envia com o relatório completo. Tudo chega aqui no aplicativo, com aviso no sininho, e o relatório pode ser baixado em PDF.</p>
-      ${e.agenda ? `<p class="small" style="margin-top:8px">A videochamada marcada para ${relmesQuando(e.agenda.inicio)} será cancelada, e o horário volta a ficar vago.</p>` : ''}
+      ${e.agendas.length ? `<p class="small" style="margin-top:8px">${e.agendas.length === 1 ? `A videochamada marcada para ${relmesQuando(e.agendas[0].inicio)} será cancelada, e o horário volta a ficar vago.` : `As ${e.agendas.length} videochamadas marcadas serão canceladas, e os horários voltam a ficar vagos.`}</p>` : ''}
       <button type="button" class="btn block" id="rmn-ok" style="margin-top:14px">Confirmar: quero por áudio e PDF</button>
       <a class="btn ghost block" href="#/relatorio-mensal" style="margin-top:8px">Voltar</a></div>`;
     document.getElementById('rmn-ok').onclick = async (ev) => {
@@ -212,28 +212,52 @@ async function viewRelatorioMensal(sub) {
   if (sub === 'agenda') {
     const de = hojeISO(),
       ate = somaDias(de, 14);
-    const { data: H, error } = await sb.rpc('nx_relmes_horarios', { p_org: S.org.id, p_de: de, p_ate: ate });
+    // quem tem mais de um treinador (corrida com um, força com outro) escolhe com quem quer falar
+    const st = S.cache.relmesAg || (S.cache.relmesAg = { tr: null, dia: null });
+    const { data: H, error } = await sb.rpc('nx_relmes_horarios', {
+      p_org: S.org.id,
+      p_de: de,
+      p_ate: ate,
+      p_treinador: st.tr || null,
+    });
     if (error || !H) {
       $app.innerHTML = `${cab}<div class="empty" style="margin-top:30px"><div class="h3">Não foi possível abrir a agenda</div><p class="small">Confira a internet e tente de novo.</p></div>`;
       return;
     }
-    const tr = H.treinador ? esc(H.treinador.nome) : 'seu treinador';
+    const trId = H.treinador ? H.treinador.id : null,
+      tr = H.treinador ? esc(H.treinador.nome) : 'seu treinador';
+    const varios = (H.treinadores || []).length > 1;
+    const quem = varios
+      ? `<p class="sec-lbl" style="margin:14px 0 0">Com quem você quer falar?</p><div class="rmn-trs">${H.treinadores.map((t) => `<button type="button" data-tr="${t.id}" class="${t.id === trId ? 'on' : ''}"><b>${esc(firstName(t.nome))}</b><small>${esc(t.papel)}</small></button>`).join('')}</div>`
+      : '';
+    const ligarQuem = () =>
+      $app.querySelectorAll('[data-tr]').forEach((bt) => {
+        bt.onclick = () => {
+          if (bt.dataset.tr === trId) return;
+          st.tr = bt.dataset.tr;
+          st.dia = null;
+          viewRelatorioMensal('agenda');
+        };
+      });
+    const jaCom = e.agendas.find((x) => x.treinador_id === trId);
     const dias = relmesPorDia(H.horarios);
     if (!dias.length) {
-      $app.innerHTML = `${cab}<h1 class="h1">Escolha o seu horário</h1>
+      $app.innerHTML = `${cab}<h1 class="h1">Escolha o seu horário</h1>${quem}
         <div class="card rmn-bloco"><b>${H.abertos ? 'Sem horário vago nos próximos 14 dias' : 'A agenda ainda não tem horários abertos'}</b>
         <p class="small" style="margin-top:6px">${H.abertos ? `Todos os horários de ${tr} neste período já foram marcados.` : `${tr} ainda não abriu os horários de videochamada.`} Você pode pedir o relatório por áudio e PDF ou combinar um horário pela conversa.</p>
         <button type="button" class="btn block" data-rmn="audio" style="margin-top:14px">Receber por áudio e PDF</button>
         <a class="btn ghost block" href="#/conversa" style="margin-top:8px">Falar com o treinador</a></div>`;
       ligar();
+      ligarQuem();
       return;
     }
-    const st = { dia: (dias.find((d) => d.itens.some((h) => h.livre)) || dias[0]).dia };
+    if (!st.dia || !dias.some((d) => d.dia === st.dia))
+      st.dia = (dias.find((d) => d.itens.some((h) => h.livre)) || dias[0]).dia;
     const desenhar = () => {
       const g = dias.find((d) => d.dia === st.dia);
       const dt = dia(st.dia);
       $app.innerHTML = `${cab}<h1 class="h1">Escolha o seu horário</h1>
-        <p class="small muted" style="margin-top:6px">Videochamada de 30 minutos com ${tr}. A agenda é aberta: você vê os horários já marcados e os que estão vagos.</p>
+        <p class="small muted" style="margin-top:6px">Videochamada de 30 minutos com ${tr}. A agenda é aberta: você vê os horários já marcados e os que estão vagos.</p>${quem}
         <div class="rmn-dias">${dias
           .map((d) => {
             const x = dia(d.dia),
@@ -249,25 +273,26 @@ async function viewRelatorioMensal(sub) {
           )
           .join('')}
         <p class="tiny dim" style="margin-top:12px">Ao marcar, você e o treinador recebem o aviso, e o lembrete chega na manhã do dia e 15 minutos antes. A videochamada acontece aqui no app.</p>`;
-      $app.querySelectorAll('[data-dia]').forEach((b) => {
-        b.onclick = () => {
-          st.dia = b.dataset.dia;
+      ligarQuem();
+      $app.querySelectorAll('[data-dia]').forEach((bt) => {
+        bt.onclick = () => {
+          st.dia = bt.dataset.dia;
           desenhar();
         };
       });
-      $app.querySelectorAll('[data-marcar]').forEach((b) => {
-        b.onclick = () => {
-          const ini = b.dataset.marcar;
+      $app.querySelectorAll('[data-marcar]').forEach((bt) => {
+        bt.onclick = () => {
+          const ini = bt.dataset.marcar;
           openSheet(
             `<p class="eyebrow">Relatório de ${c.nome}</p><div class="h2" style="margin-top:4px">Marcar a videochamada?</div>
             <p class="small" style="margin-top:8px">${relmesQuando(ini)}, com ${tr}. Duração de 30 minutos.</p>
-            ${e.agenda ? `<p class="small muted" style="margin-top:6px">O horário anterior (${relmesQuando(e.agenda.inicio)}) será liberado.</p>` : ''}
+            ${jaCom ? `<p class="small muted" style="margin-top:6px">O horário que você tinha com ${tr} (${relmesQuando(jaCom.inicio)}) será liberado.</p>` : ''}
             <button type="button" class="btn block" id="rmn-conf" style="margin-top:14px">Confirmar o horário</button>
             <button type="button" class="btn ghost block" data-close style="margin-top:8px">Voltar</button>`,
             (r) => {
               r.querySelector('#rmn-conf').onclick = async (ev) => {
                 ev.currentTarget.disabled = true;
-                const res = await relmesEscolher(c, 'video', ini);
+                const res = await relmesEscolher(c, 'video', ini, trId);
                 // sem o "voltar" do painel: ele desfaria a troca de tela logo abaixo
                 closeSheet(true);
                 if (!res.ok) {
@@ -275,7 +300,9 @@ async function viewRelatorioMensal(sub) {
                   return viewRelatorioMensal('agenda');
                 }
                 if (S.cache) S.cache.agenda = null;
-                toast('Videochamada marcada. O seu treinador foi avisado.');
+                toast(
+                  `Videochamada marcada. ${H.treinador ? firstName(H.treinador.nome) : 'O seu treinador'} foi avisado.`,
+                );
                 location.replace('#/relatorio-mensal');
               };
             },
@@ -288,15 +315,18 @@ async function viewRelatorioMensal(sub) {
   }
 
   // situação
+  const chamadas = e.agendas
+    .map((x) => `<div class="rmn-ch"><b>${relmesQuando(x.inicio)}</b><small>com ${esc(x.nome)}</small></div>`)
+    .join('');
   let corpo;
   if (e.enviado)
     corpo = `<h1 class="h1">O seu relatório chegou.</h1><div class="card rmn-bloco"><p class="small">A análise do seu treinador está no Resumo do mês, com o relatório completo e o PDF para baixar.</p>
-      <a class="btn block" href="#/historico/relatorio" style="margin-top:14px">Abrir o relatório</a>${e.agenda ? '' : '<button type="button" class="btn ghost block" data-rmn="video" style="margin-top:8px">Quero conversar: marcar videochamada</button>'}</div>
-      ${e.agenda ? `<div class="card rmn-bloco"><b>Videochamada marcada</b><p class="small" style="margin-top:6px">${relmesQuando(e.agenda.inicio)}.</p><a class="btn ghost block" href="#/agenda" style="margin-top:12px">Abrir a agenda</a></div>` : ''}`;
-  else if (e.escolha === 'video' && e.agenda)
-    corpo = `<h1 class="h1">Videochamada marcada.</h1><div class="card rmn-bloco"><b>${relmesQuando(e.agenda.inicio)}</b>
-      <p class="small" style="margin-top:6px">O seu treinador apresenta o relatório de ${c.nome} e conversa com você sobre o mês. O lembrete chega na manhã do dia e 15 minutos antes.</p>
-      <a class="btn block" href="#/agenda" style="margin-top:14px">Abrir a agenda</a><button type="button" class="btn ghost block" data-rmn="video" style="margin-top:8px">Trocar o horário</button></div>
+      <a class="btn block" href="#/historico/relatorio" style="margin-top:14px">Abrir o relatório</a>${e.agendas.length ? '' : '<button type="button" class="btn ghost block" data-rmn="video" style="margin-top:8px">Quero conversar: marcar videochamada</button>'}</div>
+      ${e.agendas.length ? `<div class="card rmn-bloco"><b>${e.agendas.length === 1 ? 'Videochamada marcada' : 'Videochamadas marcadas'}</b>${chamadas}<a class="btn ghost block" href="#/agenda" style="margin-top:12px">Abrir a agenda</a></div>` : ''}`;
+  else if (e.escolha === 'video' && e.agendas.length)
+    corpo = `<h1 class="h1">${e.agendas.length === 1 ? 'Videochamada marcada.' : 'Videochamadas marcadas.'}</h1><div class="card rmn-bloco">${chamadas}
+      <p class="small" style="margin-top:10px">O treinador apresenta o relatório de ${c.nome} e conversa com você sobre o mês. O lembrete chega na manhã do dia e 15 minutos antes.</p>
+      <a class="btn block" href="#/agenda" style="margin-top:14px">Abrir a agenda</a><button type="button" class="btn ghost block" data-rmn="video" style="margin-top:8px">Trocar o horário ou marcar com outro treinador</button></div>
       <div class="card rmn-bloco"><b>Ficou sem tempo?</b><p class="small" style="margin-top:6px">Você pode trocar a videochamada pelo relatório por áudio e PDF.</p><button type="button" class="btn ghost block" data-rmn="audio" style="margin-top:12px">Receber por áudio e PDF</button></div>`;
   else if (e.escolha === 'audio')
     corpo = `<h1 class="h1">Combinado, ${esc(firstName(S.me.nome))}.</h1><div class="card rmn-bloco"><b>Você vai receber por áudio e PDF</b>
@@ -337,10 +367,11 @@ async function staffRelatoriosMes() {
       .then((r) => r.data || []),
     sb
       .from('nx_agenda')
-      .select('id,inicio,status')
+      .select('id,aluno_id,treinador_id,inicio,status')
       .eq('org_id', S.org.id)
-      .eq('categoria', 'video_mensal')
-      .gte('inicio', c.ini + 'T00:00:00')
+      .eq('relmes', c.mes)
+      .eq('status', 'agendada')
+      .order('inicio')
       .then((r) => r.data || []),
     sb
       .from('nx_resumos')
@@ -355,16 +386,20 @@ async function staffRelatoriosMes() {
       .eq('treinador_id', S.user.id)
       .then((r) => r.data || []),
   ]);
+  // entram todos os alunos que eu atendo: como responsável, na corrida ou na força
   const alunos = mem.filter(
-    (m) => m.ativo && m.aprovacao !== 'pendente' && m.aprovacao !== 'recusado' && ehMeuResponsavel(m),
+    (m) => m.ativo && m.aprovacao !== 'pendente' && m.aprovacao !== 'recusado' && ehMeuAluno(m),
   );
+  const equipe = await carregarEquipe().catch(() => []);
+  const nomeEq = Object.fromEntries((equipe || []).map((p) => [p.user_id, firstName(p.nome)]));
   const porAl = Object.fromEntries(rel.map((r) => [r.aluno_id, r])),
-    porAg = Object.fromEntries(ags.map((a) => [a.id, a])),
+    agDe = (id) => ags.filter((a) => a.aluno_id === id),
     porRes = Object.fromEntries(res.map((r) => [r.aluno_id, r]));
   const linha = (m) => {
     const r = porAl[m.user_id],
       rs = porRes[m.user_id],
-      ag = r && r.agenda_id ? porAg[r.agenda_id] : null;
+      minhas = agDe(m.user_id).filter((a) => a.treinador_id === S.user.id),
+      outras = agDe(m.user_id).filter((a) => a.treinador_id !== S.user.id);
     let tag, sub, ord;
     if (rs && rs.enviado_em) {
       tag = '<span class="tag ok">Enviado</span>';
@@ -374,14 +409,20 @@ async function staffRelatoriosMes() {
       tag = `<span class="tag warn">${rs && rs.audio_path ? 'Falta enviar' : 'Falta gravar'}</span>`;
       sub = 'Pediu áudio e PDF ' + quando(r.escolhido_em);
       ord = 0;
-    } else if (r && r.escolha === 'video' && ag && ag.status === 'agendada') {
+    } else if (minhas.length) {
       tag = '<span class="tag acc">Videochamada</span>';
-      sub = relmesQuando(ag.inicio);
+      sub =
+        relmesQuando(minhas[0].inicio) +
+        (outras.length ? ` (e com ${nomeEq[outras[0].treinador_id] || 'outro treinador'})` : '');
       ord = 1;
+    } else if (outras.length) {
+      tag = `<span class="tag">Com ${esc(nomeEq[outras[0].treinador_id] || 'outro treinador')}</span>`;
+      sub = 'Videochamada: ' + relmesQuando(outras[0].inicio);
+      ord = 2;
     } else {
       tag = '<span class="tag">Sem resposta</span>';
       sub = r ? 'A videochamada foi cancelada' : 'Ainda não escolheu';
-      ord = 2;
+      ord = 2.5;
     }
     return {
       m,
@@ -396,14 +437,14 @@ async function staffRelatoriosMes() {
   const DS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   $app.innerHTML = `${back}<p class="eyebrow">Só a equipe vê</p><h1 class="h1">Relatórios do mês</h1>
     <p class="small muted" style="margin-top:6px">Relatório de ${c.nome}. O aviso aparece para o aluno de ${fmtCurto(c.ini)} a ${fmtCurto(c.fim)}, uma vez por dia, até ele escolher.${RELMES_TESTE.length ? ' <b>Em teste:</b> por enquanto só a conta de aluno do Gabriel recebe o aviso.' : ''}</p>
-    <div class="cfr-bloco card rmn-nums"><div><b>${n(0)}</b><span>pediram áudio e PDF</span></div><div><b>${n(1)}</b><span>videochamadas marcadas</span></div><div><b>${n(2)}</b><span>sem resposta</span></div><div><b>${n(3)}</b><span>enviados</span></div></div>
+    <div class="cfr-bloco card rmn-nums"><div><b>${n(0)}</b><span>pediram áudio e PDF</span></div><div><b>${n(1)}</b><span>videochamadas com você</span></div><div><b>${n(2.5)}</b><span>sem resposta</span></div><div><b>${n(3)}</b><span>enviados</span></div></div>
     <div class="section"><div class="section-h"><h2 class="h2">Seus horários de videochamada</h2></div>
       ${abertos.size ? '' : '<p class="rel-aviso">Você ainda não abriu horários. Sem isso, o aluno que escolher videochamada não encontra vaga e a tela sugere áudio e PDF.</p>'}
       <p class="small muted">Toque nos horários em que você atende em cada dia da semana. Cada horário vale 30 minutos e se repete toda semana. O aluno vê os vagos e os já marcados.</p>
       <div class="rmn-ds">${DS.map((d, i) => `<button type="button" data-ds="${i}" class="${st.dsem === i ? 'on' : ''}">${d}${[...abertos].some((k) => k.startsWith(i + '|')) ? '<i></i>' : ''}</button>`).join('')}</div>
       <div class="rmn-horas">${RELMES_HORAS.map((h) => `<button type="button" data-hora="${h}" class="${abertos.has(st.dsem + '|' + h) ? 'on' : ''}">${h}</button>`).join('')}</div></div>
     <div class="section"><div class="section-h"><h2 class="h2">Aluno por aluno</h2></div>
-      <p class="small muted">Toque no aluno para abrir o Resumo do mês dele: lá você escreve a análise, grava o áudio e envia.</p>
+      <p class="small muted">Todos os alunos que você atende, como responsável, na corrida ou na força. Toque no aluno para abrir o Resumo do mês dele: lá você escreve a análise, grava o áudio e envia.</p>
       <div class="stack" style="margin-top:10px" id="rmn-l">${ls.map((l) => l.html).join('') || '<p class="small muted">Nenhum aluno sob a sua responsabilidade.</p>'}</div></div>`;
   // abrir o Resumo do mês já no mês do ciclo
   document.getElementById('rmn-l').onclick = (ev) => {

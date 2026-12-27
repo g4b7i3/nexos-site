@@ -45873,3 +45873,42 @@ a.ob-pla em {
   color: #fff;
   font-weight: 700;
 }
+
+.rmn-trs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.rmn-trs button {
+  flex: 1 1 120px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line, rgba(128, 128, 128, 0.3));
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rmn-trs button small {
+  display: block;
+  font-size: 0.74rem;
+  opacity: 0.75;
+}
+.rmn-trs button.on {
+  background: var(--p2, #2f6bff);
+  border-color: transparent;
+  color: #fff;
+}
+.rmn-ch {
+  padding: 8px 0;
+}
+.rmn-ch + .rmn-ch {
+  border-top: 1px solid var(--line, rgba(128, 128, 128, 0.25));
+}
+.rmn-ch small {
+  display: block;
+  opacity: 0.75;
+  font-size: 0.8rem;
+}
