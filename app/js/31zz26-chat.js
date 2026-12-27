@@ -1875,7 +1875,7 @@ async function chatEnviar(texto) {
     rs = [{ p: ['Não consegui responder agora. Tente de novo em instantes.'] }];
   }
   CHAT.ocupado = false;
-  chatRegistrar(texto, rs[0]);
+  chatRegistrar(texto, rs[0], rs);
   rs.forEach((r) => CHAT.msgs.push({ r }));
   if (CHAT.msgs.length > 60) CHAT.msgs.splice(0, CHAT.msgs.length - 60);
   try {
@@ -1889,7 +1889,21 @@ async function chatEnviar(texto) {
   chatRolar();
 }
 // cada pergunta vai para o Dossiê do chat da equipe. Se falhar, a conversa segue igual.
-function chatRegistrar(texto, r) {
+/** a resposta como o aluno viu, em texto corrido, para o Dossiê: parágrafos, números, fonte e botões de cada resposta */
+function chatTextoInteiro(rs) {
+  return rs
+    .filter(Boolean)
+    .map((r) => {
+      const l = (r.p || []).slice();
+      if (r.tiles && r.tiles.length) l.push('Números: ' + r.tiles.map(([v, t]) => `${v} ${t}`).join(' | '));
+      if (r.ps) l.push(r.ps);
+      if (r.f) l.push('Fonte: ' + r.f);
+      if (r.ac && r.ac.length) l.push('Botões: ' + r.ac.map(([t]) => t).join(' | '));
+      return l.join('\n');
+    })
+    .join('\n\n');
+}
+function chatRegistrar(texto, r, todas) {
   if (!chatOn() || !r) return;
   const id = String(r.id || '');
   const tipo =
@@ -1912,7 +1926,7 @@ function chatRegistrar(texto, r) {
       aluno_id: S.user.id,
       texto: texto.slice(0, 300),
       tipo,
-      resposta: String((r.p && r.p[0]) || '').slice(0, 160) || null,
+      resposta: chatTextoInteiro(todas || [r]).slice(0, 3000) || null,
     })
     .then(
       (x) => x && x.error && console.error(x.error),
@@ -2116,7 +2130,7 @@ async function staffChatDossie(alunoId) {
                   cab = dd !== dia ? `<p class="sec-lbl" style="margin:10px 0 0">${dd}</p>` : '',
                   t = CHAT_TIPOS[x.tipo] || CHAT_TIPOS.base;
                 dia = dd;
-                return `${cab}<div class="card chd-it"><div class="row between" style="gap:8px"><span class="small muted">${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${alunoId ? '' : ` · <a href="#/chat/${x.aluno_id}">${esc(nomes[x.aluno_id] || 'Aluno')}</a>`}</span><span class="tag ${t[1]}">${t[0]}</span></div><p class="chd-q">${esc(x.texto)}</p>${x.resposta ? `<p class="small muted chd-r">${esc(x.resposta)}${x.resposta.length >= 160 ? '…' : ''}</p>` : ''}</div>`;
+                return `${cab}<div class="card chd-it"><div class="row between" style="gap:8px"><span class="small muted">${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}${alunoId ? '' : ` · <a href="#/chat/${x.aluno_id}">${esc(nomes[x.aluno_id] || 'Aluno')}</a>`}</span><span class="tag ${t[1]}">${t[0]}</span></div><p class="chd-q">${esc(x.texto)}</p>${x.resposta ? `<p class="small muted chd-r">${esc(x.resposta)}</p>` : ''}</div>`;
               })
               .join('')
           : `<div class="empty"><p class="small">${todas.length ? 'Nenhuma pergunta deste tipo.' : 'Ainda não há perguntas. Elas aparecem aqui assim que os alunos usarem o chat.'}</p></div>`

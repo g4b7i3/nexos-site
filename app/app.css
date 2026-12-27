@@ -44682,6 +44682,8 @@ div.cd.cd-solto {
 }
 .chd-r {
   margin-top: 4px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 380px) {
   .chd-nums {
