@@ -43141,6 +43141,11 @@ html:not([data-layout='orbita']) .ob-bol {
     color: var(--ob-barra-tx);
     font-size: 0.64rem;
   }
+  /* barra do treinador tem 7 itens: letra menor para "Mensagens" e "Laboratório" caberem inteiras */
+  html[data-layout='orbita'] .dock.d7 a {
+    font-size: 0.52rem;
+    letter-spacing: -0.01em;
+  }
   html[data-layout='orbita'] .dock a.on {
     color: var(--ob-barra-on);
   }

@@ -69,7 +69,7 @@ function estiloDaConta(m) {
 
 /* ---------- Perfil › Aparência ---------- */
 // quem já recebeu o tema novo escolhe entre Nexos 2027 e Nexos 2026
-const tema2027On = () => !!(S.user && !S.staff && !S.espiar && n27Liberado());
+const tema2027On = () => !!(S.user && !S.espiar && (S.staff || n27Liberado()));
 function estilosHTML() {
   const d = document.documentElement.dataset;
   return `<p class="small muted" style="margin-top:16px">Temas</p>

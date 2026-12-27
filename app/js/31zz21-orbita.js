@@ -75,7 +75,8 @@ const orbitaPolar = (cx, cy, r, g) => [cx + r * Math.cos((g * Math.PI) / 180), c
 // Quem escolhe outro tema (o Nexos 2026 também) fica com o visual dele
 function orbitaOn() {
   const d = document.documentElement.dataset;
-  return !!(S.user && !S.staff && !S.espiar && n27Liberado() && !d.estilo);
+  // a equipe já usa o visual novo; o aluno recebe pelo vídeo ou em 31/12
+  return !!(S.user && !S.espiar && (S.staff || n27Liberado()) && !d.estilo);
 }
 // liga ou desliga a camada (e, com ela, a época do ano: o layout novo não tem tema de Natal)
 function orbitaAplicar() {
