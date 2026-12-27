@@ -391,6 +391,84 @@ function rcMontar(d) {
   };
   return R;
 }
+/** leitura de UM treino para o Chat da Nexos ("como foi meu treino?"): ficou dentro da faixa de ritmo pedida?
+ *  Não usa frequência cardíaca. c: corrida { distancia_m, duracao_s, parciais, voltas }; p: treino da planilha ligado
+ *  a ela (ou null); d: { paces, etapas }. Treino bom = pelo menos 80% dos tiros (ou dos quilômetros) dentro da faixa.
+ *  modo: 'tiros' (tiro por tiro), 'continuo' (km por km), 'media' (corrida curta, pelo ritmo médio) ou 'simples'
+ *  (sem faixa para comparar; semLeitura quando era treino de tiros e as voltas não vieram). */
+function rcLeituraTreino(c, p, d) {
+  const ZT = {
+    rodagem: 'leve',
+    longao: 'leve',
+    regenerativo: 'leve',
+    ritmo: 'limiar',
+    intervalado: 'intervalado',
+    tiros: 'tiros',
+  };
+  const faixaDe = (z) => (d && d.paces && z && d.paces[z]) || null;
+  const est = p && Array.isArray(p.estrutura) ? p.estrutura : [];
+  const reps = est.filter((e) => e && e.k === 'rep' && e.n > 1);
+  const conta = (sts) => ({
+    total: sts.length,
+    dentro: sts.filter((x) => x === 'dentro').length,
+    rapidos: sts.filter((x) => x === 'rapido').length,
+    lentos: sts.filter((x) => x === 'lento').length,
+  });
+  let eraTiros = false;
+  if (reps.length && c.voltas && d && d.etapas) {
+    const E = d.etapas(c.voltas, reps);
+    const tiros = [];
+    let zona = null,
+      faixa = null;
+    ((E && E.blocos) || []).forEach((b) => {
+      const co = (b.repPl.passos || []).find((x) => x.k === 'co') || {};
+      const esf = (b.esf || []).filter((e) => e.pace);
+      if (esf.length < 2) return;
+      // acelerações de fim de rodagem não são sessão de tiros
+      if (rcMedia(esf.map((e) => e.d || 0)) < 195 && rcMedia(esf.map((e) => e.seg)) < 45) return;
+      const f = faixaDe(co.z);
+      if (!zona) {
+        zona = co.z || null;
+        faixa = f;
+      }
+      esf.forEach((e) => tiros.push({ pace: e.pace, st: rcNaFaixa(e.pace, f) }));
+    });
+    if (tiros.length >= 2) {
+      const v = rcVeredito(tiros.map((t) => t.pace));
+      const comFaixa = tiros.every((t) => t.st);
+      const n = comFaixa
+        ? conta(tiros.map((t) => t.st))
+        : { total: tiros.length, dentro: null, rapidos: null, lentos: null };
+      return {
+        modo: 'tiros',
+        zona,
+        faixa,
+        ...n,
+        med: v.med,
+        veredito: v.tipo,
+        otimo: comFaixa ? n.dentro / n.total >= 0.8 : null,
+      };
+    }
+  }
+  // repetições de verdade (não aceleração) que não deu para ler: não julga o treino pelo ritmo médio
+  reps.forEach((r) => {
+    const co = (r.passos || []).find((x) => x.k === 'co') || {};
+    if (!((co.med === 'm' && co.v < 195) || (co.med === 's' && co.v < 45) || (co.med === 'km' && co.v < 0.195)))
+      eraTiros = true;
+  });
+  const cos = est.filter((e) => e && e.k === 'co' && e.z);
+  const zona = (p && (p.zona || (cos.length === 1 && cos[0].z) || ZT[p.tipo])) || null;
+  const faixa = eraTiros ? null : faixaDe(zona);
+  const vazio = { total: null, dentro: null, rapidos: null, lentos: null, otimo: null };
+  if (!faixa) return { modo: 'simples', zona, faixa: null, ...vazio, semLeitura: eraTiros };
+  const k = rcContinuo(c, faixa);
+  if (k) {
+    const n = { total: k.ps.length, dentro: k.dentro, rapidos: k.rapidos, lentos: k.lentos };
+    return { modo: 'continuo', zona, faixa, ...n, otimo: n.dentro / n.total >= 0.8, metades: k.metades };
+  }
+  const st = rcNaFaixa(rcPace(c.duracao_s, c.distancia_m), faixa);
+  return { modo: 'media', zona, faixa, ...conta([st]), otimo: st === 'dentro' };
+}
 /* relcorr:puro:fim */
 
 const RC_VER = {

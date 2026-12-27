@@ -14,7 +14,7 @@ const V = new Function(
 )();
 const R = new Function(
   pega('31zz32-relatorio-corrida.js', '/* relcorr:puro:inicio */', '/* relcorr:puro:fim */') +
-    ';return {rcVeredito,rcNaFaixa,rcContinuo,rcMontar,rcKms};',
+    ';return {rcVeredito,rcNaFaixa,rcContinuo,rcMontar,rcKms,rcLeituraTreino};',
 )();
 const ok = (c, m) => {
   if (!c) {
@@ -182,4 +182,86 @@ ok(
   'distribuição de intensidade',
 );
 ok(!M.faltou.semSeries.length && !M.faltou.semFaixas, 'nada faltou');
+// leitura de um treino para o chat ("como foi meu treino?"): dentro da faixa pedida, sem frequência cardíaca
+{
+  const paces = { leve: [380, 430], limiar: [300, 315], intervalado: [270, 285] };
+  const kms = (l) => l.map((seg, i) => ({ km: i + 1, seg, fc: 150 }));
+  const longo = {
+    distancia_m: 10510,
+    duracao_s: 4173,
+    parciais: kms([416, 402, 396, 393, 392, 397, 389, 390, 395, 399]),
+  };
+  const plLongo = { tipo: 'longao', zona: 'leve', estrutura: [{ k: 'co', v: 10.5, z: 'leve', med: 'km' }] };
+  let L = R.rcLeituraTreino(longo, plLongo, { paces });
+  ok(
+    L.modo === 'continuo' && L.total === 10 && L.dentro === 10 && L.otimo === true,
+    'chat: longão todo na faixa é ótimo',
+  );
+  L = R.rcLeituraTreino({ ...longo, parciais: kms([350, 352, 349, 355, 351, 348, 395, 399, 352, 350]) }, plLongo, {
+    paces,
+  });
+  ok(L.otimo === false && L.rapidos === 8 && L.dentro === 2, 'chat: leve feito rápido demais não é ótimo');
+  L = R.rcLeituraTreino({ ...longo, parciais: kms([440, 445, 450, 441, 399, 452, 447, 444, 449, 446]) }, plLongo, {
+    paces,
+  });
+  ok(L.otimo === false && L.lentos === 9, 'chat: mais lento que a faixa');
+  L = R.rcLeituraTreino(longo, plLongo, { paces: null });
+  ok(L.modo === 'simples' && L.otimo === null && !L.semLeitura, 'chat: sem faixa de ritmo não julga');
+  L = R.rcLeituraTreino(longo, null, { paces });
+  ok(L.modo === 'simples' && L.otimo === null, 'chat: corrida sem treino da planilha não julga');
+  L = R.rcLeituraTreino(
+    { distancia_m: 3000, duracao_s: 1200, parciais: kms([400, 400, 400]) },
+    { tipo: 'rodagem', zona: 'leve', estrutura: [] },
+    { paces },
+  );
+  ok(L.modo === 'media' && L.otimo === true, 'chat: corrida curta vale pelo ritmo médio');
+  const plTiros = {
+    tipo: 'intervalado',
+    zona: null,
+    estrutura: [
+      {
+        k: 'rep',
+        n: 5,
+        passos: [
+          { k: 'co', v: 500, med: 'm', z: 'intervalado' },
+          { k: 'rec', v: 90, med: 's' },
+        ],
+      },
+    ],
+  };
+  L = R.rcLeituraTreino(
+    { distancia_m: 7660, duracao_s: 2822, parciais: kms([396, 396, 349, 334, 362, 363, 379]) },
+    plTiros,
+    { paces },
+  );
+  ok(
+    L.modo === 'simples' && L.semLeitura === true && L.otimo === null,
+    'chat: tiros sem voltas não são julgados pela média',
+  );
+  const esf = (l) => ({
+    blocos: [{ repPl: plTiros.estrutura[0], esf: l.map((pace) => ({ pace, seg: 140, d: 500 })), rec: [] }],
+  });
+  L = R.rcLeituraTreino({ distancia_m: 7660, duracao_s: 2822, voltas: [1], parciais: [] }, plTiros, {
+    paces,
+    etapas: () => esf([280, 278, 276, 282, 275]),
+  });
+  ok(L.modo === 'tiros' && L.total === 5 && L.dentro === 5 && L.otimo === true, 'chat: tiros todos na faixa');
+  L = R.rcLeituraTreino({ distancia_m: 7660, duracao_s: 2822, voltas: [1], parciais: [] }, plTiros, {
+    paces,
+    etapas: () => esf([280, 250, 252, 255, 249]),
+  });
+  ok(L.otimo === false && L.rapidos === 4, 'chat: tiros rápidos demais');
+  const plAcel = {
+    tipo: 'rodagem',
+    zona: 'leve',
+    estrutura: [
+      { k: 'co', v: 5, z: 'leve', med: 'km' },
+      { k: 'rep', n: 6, passos: [{ k: 'co', v: 80, med: 'm', z: 'tiros' }] },
+    ],
+  };
+  L = R.rcLeituraTreino({ distancia_m: 5600, duracao_s: 2300, parciais: kms([400, 402, 398, 401, 399]) }, plAcel, {
+    paces,
+  });
+  ok(L.modo === 'continuo' && L.otimo === true, 'chat: rodagem com acelerações é lida pelos quilômetros');
+}
 console.log('Relatório de corrida: contas conferidas.');

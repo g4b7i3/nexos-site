@@ -962,7 +962,7 @@ async function chatDados() {
     q(
       sb
         .from('nx_corridas')
-        .select('id,data,tipo,titulo,distancia_m,duracao_s,fc_media,plano_id,avulsa,tenis_id')
+        .select('id,data,tipo,titulo,distancia_m,duracao_s,plano_id,avulsa,tenis_id,parciais,voltas:analise->voltas')
         .eq('aluno_id', u)
         .gte('data', isoDia(Date.now() - 180 * 864e5))
         .order('data', { ascending: false }),
@@ -1054,6 +1054,117 @@ const chatSemDado = (oQue, rota, rotulo) => ({
   p: [`Ainda não há ${oQue} no seu app. Assim que tiver, eu mostro aqui.`],
   ac: rota ? [[rotulo, rota]] : null,
 });
+/** "Como foi meu treino?": lê o treino feito (hoje, ontem ou o último) contra a faixa de ritmo pedida na planilha.
+ *  Regra do treinador: não fala de frequência cardíaca; treino dentro da faixa é ótimo treino. As contas ficam em
+ *  rcLeituraTreino (testada em scripts/testes/relatorio-corrida.test.js). */
+function chatComoFoiTreino(d) {
+  const t = CHAT.agora || '';
+  const ontem = /\bontem\b/.test(t),
+    hojeQ = /\bhoje\b/.test(t);
+  const alvo = ontem ? isoDia(new Date(d.hoje + 'T12:00:00').getTime() - 864e5) : d.hoje;
+  const feitas = d.corridas.filter((x) => x.distancia_m > 0 && x.duracao_s > 0);
+  let c = feitas.find((x) => isoDia(x.data) === alvo);
+  if (!c && !ontem && !hojeQ) c = feitas[0];
+  const quando = (iso) =>
+    iso === d.hoje
+      ? 'de hoje'
+      : iso === isoDia(new Date(d.hoje + 'T12:00:00').getTime() - 864e5)
+        ? 'de ontem'
+        : `de ${chatDiaNome(iso)}, dia ${iso.slice(8)}/${iso.slice(5, 7)}`;
+  if (!c) {
+    const forca = (d.sess || []).find((x) => x.iniciado_em && isoDia(x.iniciado_em) === alvo);
+    if (forca)
+      return {
+        p: [
+          `O seu treino de força ${quando(alvo)} está registrado${forca.treino_titulo ? ` (${forca.treino_titulo})` : ''}. Treino feito é treino que conta.`,
+          'Quem lê a execução e as cargas é o seu treinador, na resposta dele ao treino.',
+        ],
+        ac: [['Abrir a Evolução', '#/historico']],
+      };
+    const dia = d.plano.filter((p) => p.data === alvo);
+    if (dia.length && dia.every((p) => p.tipo === 'folga'))
+      return {
+        p: [
+          `Não recebi nenhum treino ${quando(alvo)}, e na sua planilha ${ontem ? 'era' : 'é'} dia de descanso. O descanso faz parte do treino.`,
+          'Se você treinou, espere o relógio sincronizar e me pergunte de novo.',
+        ],
+        ac: [['Abrir a planilha', '#/planilha']],
+      };
+    return {
+      p: [
+        `Ainda não recebi o seu treino ${quando(alvo)}.`,
+        'Se você já fez, espere o relógio sincronizar (ou registre o treino pelo app) e me pergunte de novo.',
+      ],
+      ac: [['Abrir a Hoje', '#/']],
+    };
+  }
+  const dia = isoDia(c.data);
+  const p = (c.plano_id && d.plano.find((x) => x.id === c.plano_id)) || null;
+  const perfil = typeof perfilCorrida === 'function' ? perfilCorrida(S.me) : null;
+  const L = rcLeituraTreino(c, p, {
+    paces: perfil && perfil.paces ? perfil.paces : null,
+    etapas: typeof etapasDasSeries === 'function' ? etapasDasSeries : null,
+  });
+  const nome = (p && p.titulo) || c.titulo || 'treino';
+  const pace = c.duracao_s / (c.distancia_m / 1000);
+  const NZ = {
+    leve: 'leve',
+    maratona: 'de ritmo de maratona',
+    limiar: 'de limiar',
+    intervalado: 'de intervalado',
+    tiros: 'de tiros',
+  };
+  const fx = L.faixa ? `a faixa ${NZ[L.zona] || 'pedida'} da sua planilha (${faixaPace(L.faixa)})` : '';
+  const un = L.modo === 'tiros' ? ['tiro', 'tiros'] : ['quilômetro', 'quilômetros'];
+  const qt = (n) => `${n} ${n === 1 ? un[0] : un[1]}`;
+  const ps = [];
+  if (L.otimo === true) {
+    ps.push(`O seu ${nome} ${quando(dia)} foi um ótimo treino, ${chatNome()}.`);
+    ps.push(
+      L.modo === 'media'
+        ? `Você correu ${fmtKm(c.distancia_m)} a ${fmtPace(pace)} de média, dentro d${fx}.`
+        : `${L.dentro === L.total ? `Os ${qt(L.total)} ficaram` : `${L.dentro} de ${qt(L.total)} ficaram`} dentro d${fx}.`,
+    );
+    ps.push('Ficar dentro da faixa é o que faz o treino cumprir o papel dele. Continue assim.');
+  } else if (L.otimo === false) {
+    ps.push(
+      `Treino feito, ${chatNome()}: ${nome} ${quando(dia)}, ${fmtKm(c.distancia_m)} a ${fmtPace(pace)} de média.`,
+    );
+    const maisRap = L.rapidos >= L.lentos;
+    ps.push(
+      L.modo === 'media'
+        ? `O ritmo médio ficou ${maisRap ? 'mais rápido' : 'mais lento'} que ${fx}.`
+        : L.dentro === 0 && (L.rapidos === L.total || L.lentos === L.total)
+          ? `Os ${qt(L.total)} saíram mais ${maisRap ? 'rápidos' : 'lentos'} que ${fx}.`
+          : `${L.dentro} de ${qt(L.total)} ficaram dentro d${fx}; ${maisRap ? `${L.rapidos} ${L.rapidos === 1 ? 'saiu' : 'saíram'} mais ${L.rapidos === 1 ? 'rápido' : 'rápidos'}` : `${L.lentos} ${L.lentos === 1 ? 'saiu' : 'saíram'} mais ${L.lentos === 1 ? 'lento' : 'lentos'}`} que ela.`,
+    );
+    ps.push(
+      maisRap
+        ? 'O treino rende mais quando fica dentro da faixa. No próximo, segure o ritmo no começo e deixe o relógio guiar você.'
+        : 'Acontece em dia de calor, de cansaço ou de percurso com subida. Conte para o seu treinador como você se sentiu, que ele ajusta se for preciso.',
+    );
+  } else {
+    ps.push(
+      `Treino feito, ${chatNome()}: ${nome} ${quando(dia)}, ${fmtKm(c.distancia_m)} em ${fmtDur(c.duracao_s)}, a ${fmtPace(pace)} de média.`,
+    );
+    ps.push(
+      L.semLeitura
+        ? 'As voltas dos tiros não vieram separadas do relógio, então não consigo conferir tiro por tiro. O seu treinador vê os detalhes na análise.'
+        : L.modo === 'tiros'
+          ? `Li ${qt(L.total)}, com média de ${fmtPace(L.med)}. O seu treinador confere os detalhes na análise.`
+          : 'Treino cumprido é o que constrói a sua evolução. O seu treinador vê os detalhes na análise.',
+    );
+  }
+  return {
+    p: ps,
+    tiles: [
+      [fmtKm(c.distancia_m), 'distância'],
+      [fmtDur(c.duracao_s), 'tempo'],
+      [fmtPace(pace), 'ritmo médio'],
+    ],
+    ac: [['Ver a análise', '#/corrida/' + c.id]],
+  };
+}
 const CHAT_PESSOAL =
   /\b(meu|minha|meus|minhas|eu|mim|comigo|sou|estou|to|tenho|fiz|corri|bebi|dormi|ultimo|ultima|hoje|amanha|quanto|quantos|quanta|quando|como (esta|foi|estou|vai))\b/;
 // perguntas sobre os dados do aluno. Tom: começa pelo que está bom, mostra o número real e aponta o próximo passo
@@ -1314,6 +1425,12 @@ const CHAT_DADOS = [
     },
   },
   {
+    // "como foi meu treino hoje?": pergunta sobre um treino já feito, não sobre o que está na planilha
+    re: /como (foi|fui|me sai|ficou) .*(treino|corrida|longao|rodagem|tiros?|hoje|ontem)|(treino|corrida|longao|rodagem|tiros?) (de hoje |de ontem |hoje |ontem )?(foi|ficou) (bom|boa|bem|otimo|otima|legal|ruim|certo)|fui bem (no treino|na corrida|no longao|nos tiros|hoje|ontem)|mandei bem|fiquei (dentro )?(na|da) (zona|faixa)|(avalia|avalie|analisa|analise) (o )?meu treino/,
+    solto: true,
+    fn: (d) => chatComoFoiTreino(d),
+  },
+  {
     re: /treino (de |do dia de )?hoje|o que (eu )?(faco|tenho|vou fazer) hoje|qual (e )?(o )?(meu )?treino\b/,
     fn: (d) => {
       const dia = d.plano.filter((p) => p.data === d.hoje);
@@ -1542,20 +1659,7 @@ const CHAT_DADOS = [
   },
   {
     re: /ultim[ao] (corrida|treino(?! de forca))|como foi (a|o|minha|meu)/,
-    fn: (d) => {
-      const c = d.corridas.find((x) => x.distancia_m);
-      if (!c) return chatSemDado('nenhuma corrida registrada', '#/planilha', 'Abrir a planilha');
-      const v = [[fmtKm(c.distancia_m), 'distância']];
-      if (c.duracao_s) v.push([fmtDur(c.duracao_s), 'tempo'], [fmtPace(c.duracao_s / (c.distancia_m / 1000)), 'ritmo']);
-      if (c.fc_media) v.push([String(Math.round(c.fc_media)), 'FC média']);
-      return {
-        p: [
-          `A sua última corrida foi ${c.titulo ? c.titulo + ', ' : ''}${chatDiaNome(isoDia(c.data))}, dia ${isoDia(c.data).slice(8)}/${isoDia(c.data).slice(5, 7)}.`,
-        ],
-        tiles: v,
-        ac: [['Ver a análise', '#/corrida/' + c.id]],
-      };
-    },
+    fn: (d) => chatComoFoiTreino(d),
   },
   {
     re: /quanto (de agua|eu bebi|bebi)|agua (de )?hoje|meta de agua|falta beber|preciso beber hoje|bebi (pouca|muita|bastante) agua/,
