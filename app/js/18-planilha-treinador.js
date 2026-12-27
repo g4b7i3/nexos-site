@@ -30,7 +30,7 @@ async function relatorioMes(alunoId, box, staff, m) {
     sb
       .from('nx_corridas')
       .select(
-        'data,tipo,distancia_m,duracao_s,plano_id,dor,dor_local,visto_treinador,comentario_treinador,rpe,fc_media',
+        'data,tipo,distancia_m,duracao_s,plano_id,dor,dor_local,visto_treinador,comentario_treinador,rpe,fc_media,avulsa',
       )
       .eq('aluno_id', alunoId)
       .gte('data', ini)
@@ -117,6 +117,13 @@ async function relatorioMes(alunoId, box, staff, m) {
       .then((r) => (r.data || [])[0] || null)
       .catch(() => null),
   ]);
+  // aluno de corrida com outro treinador na musculação: este resumo é só de corrida (a força fica no do treinador dela)
+  const soCorrida =
+    faz('corrida', m) && !!m.treinador_forca_id && m.treinador_forca_id !== (m.treinador_corrida_id || m.treinador_id);
+  if (soCorrida) {
+    sess.length = 0;
+    sessAnt.length = 0;
+  }
   // entrou na Nexos com o mês anterior já andando (mais de 7 dias): a comparação com ele não vale, e sai da tela
   const entrou = m && m.criado_em ? isoDia(m.criado_em) : null,
     entrouTxt = entrou ? fmtCurto(entrou + 'T12:00:00') : '';
@@ -138,9 +145,10 @@ async function relatorioMes(alunoId, box, staff, m) {
     kmAnt = corrsAnt.reduce((a, c) => a + c.distancia_m, 0) / 1000;
   const diasT = new Set([...corrs.map((c) => isoDia(c.data)), ...sess.map((x) => isoDia(x.iniciado_em))]).size;
   const diasAnt = new Set([...corrsAnt.map((c) => isoDia(c.data)), ...sessAnt.map((x) => isoDia(x.iniciado_em))]).size;
-  // previstos só até hoje (no mês atual os dias que ainda não chegaram não contam); feito = corrida ligada ao treino ou no mesmo dia
+  // previstos só até hoje (no mês atual os dias que ainda não chegaram não contam). Feito segue a regra única do app
+  // (planilhaFeitos): corrida ligada ao treino ou, sem ligação, corrida não avulsa no mesmo dia
   const planoAte = plano.filter((p) => p.data <= hojeISO());
-  const feitosPl = planoAte.filter((p) => corrs.some((c) => c.plano_id === p.id || isoDia(c.data) === p.data)).length;
+  const feitosPl = planilhaFeitos(planoAte, corrs, isoDia).length;
   const ader = planoAte.length ? Math.round((feitosPl / planoAte.length) * 100) : null;
   // km e pace por semana do mês
   const semanas = [];
@@ -211,7 +219,7 @@ async function relatorioMes(alunoId, box, staff, m) {
   const sug = resumoSugestoes({
     leve: inten ? inten.leve : null,
     fC: faz('corrida', m),
-    fM: faz('musculacao', m),
+    fM: faz('musculacao', m) && !soCorrida,
     km,
     kmAnt,
     corridas: corrs.length,
@@ -314,7 +322,7 @@ async function relatorioMes(alunoId, box, staff, m) {
   const rpeM = rpes.length >= 3 ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null;
   const nomeMesTxt = nomeMes(st.comp);
   const fC = faz('corrida', m),
-    fM = faz('musculacao', m);
+    fM = faz('musculacao', m) && !soCorrida;
   box.innerHTML = `
     <div class="rm-bar"><div class="row" style="gap:6px"><button class="icon-btn sm" id="rm-a" aria-label="Mês anterior">${I.back}</button><b class="rm-mes">${nomeMesTxt}</b><button class="icon-btn sm" id="rm-p" aria-label="Próximo mês" style="transform:scaleX(-1)">${I.back}</button></div>
       <div class="row" style="gap:6px">${staff ? `<button class="btn ghost sm" id="rm-apres">Apresentar</button>` : ''}${liberado ? `<button class="btn sm" id="rm-pdf">${I.ficha} ${staff ? 'Gerar PDF' : 'Baixar PDF'}</button>` : ''}</div></div>
@@ -366,7 +374,7 @@ async function relatorioMes(alunoId, box, staff, m) {
         inten
           ? `<div class="rx-sec"><h3>Intensidade do treino</h3><div class="rx-int"><i class="i-leve" style="width:${inten.leve}%"></i><i class="i-mod" style="width:${inten.mod}%"></i><i class="i-forte" style="width:${inten.forte}%"></i><span class="rx-int-ref" style="left:80%"></span></div>
         <div class="rx-int-leg"><span><i class="i-leve"></i>Leve <b>${inten.leve}%</b></span><span><i class="i-mod"></i>Moderado <b>${inten.mod}%</b></span><span><i class="i-forte"></i>Forte <b>${inten.forte}%</b></span></div>
-        <p class="rx-nota">Pelo tempo de corrida. A marca mostra os 80% leves que corredores de resistência bem treinados costumam fazer (Seiler, 2010).</p></div>`
+        <p class="rx-nota">Cada corrida conta inteira, pelo tipo do treino e pelo esforço relatado. A marca mostra os 80% leves que corredores de resistência bem treinados costumam fazer (Seiler, 2010).</p></div>`
           : ''
       }
       ${
@@ -413,6 +421,7 @@ async function relatorioMes(alunoId, box, staff, m) {
         <div class="rm-sec rm-ana" id="rm-metas" ${linhasTx(tx.metas).length ? '' : 'hidden'}><h3>Metas para ${nomeMes(somaMes(st.comp, 1)).split(' ')[0]}</h3><ol class="rx-metas">${listaTx(tx.metas)}</ol></div>
       </div>
       <div class="rm-msg" id="rm-msg-out" ${tx.recado ? '' : 'hidden'}><span>Mensagem do seu treinador</span><p>${esc(tx.recado)}</p>${treinador ? `<b>${esc(treinador.nome)}</b>` : ''}</div>
+      ${fC ? '<div id="rc-box"></div>' : ''}
       <div class="rm-pe">Nexos Performance e Saúde · ${esc(CONTATO.insta)} · São Luís–MA<br><span>Índice Nexos: planilha cumprida (40%), semanas com 3 treinos ou mais (30%), prontidão (15%) e treinos sem dor (15%). Intensidade pelo tipo do treino, pela percepção de esforço ou pela FC média.</span></div>
     </div>`
         : `<div class="rm-folha rx rx-previa"><div class="rx-capa"><div class="rx-capa-l"><img class="rx-logo" src="icons/wordmark.svg" alt="Nexos Performance e Saúde"><span class="rx-ey">Resumo do mês</span><b class="rx-mes">${nomeMesTxt}</b></div></div>
@@ -421,6 +430,8 @@ async function relatorioMes(alunoId, box, staff, m) {
         <ul><li>Índice Nexos do mês</li><li>O mês dia a dia e a intensidade dos treinos</li><li>Recordes e previsão de tempos</li><li>Pontos fortes, o que melhorar e as metas do próximo mês</li><li>O PDF para baixar</li></ul>${relmesOn() && relmesCiclo(Date.now()) && relmesCiclo(Date.now()).mes === ini ? '<a class="btn sm" href="#/relatorio-mensal" style="margin-top:12px">Escolher como receber</a>' : ''}</div></div>`
     }`;
   const re = () => relatorioMes(alunoId, box, staff, m);
+  // a parte detalhada de corrida entra na folha (e no PDF) assim que os dados chegam
+  if (fC && liberado) relatorioCorridaEm(box.querySelector('#rc-box'), alunoId, m, ini, fim, iniAnt);
   if (staff) {
     relmesAudioEditorLigar(box, alunoId, ini, res, re);
     box.querySelectorAll('[data-rm-mes]').forEach((b) => {
@@ -587,9 +598,11 @@ async function relatorioMes(alunoId, box, staff, m) {
           im.src = cv.toDataURL('image/png');
         }
         const nomeArq = `Resumo-do-mes-Nexos-${firstName(m.nome || 'aluno')}-${st.comp}.pdf`;
-        // gera a partir de uma cópia com largura de folha A4 (assim fica igual no celular e no computador)
+        // gera a partir de uma cópia com largura de folha A4 (assim fica igual no celular e no computador).
+        // 794 px é a largura do A4 a 96 dpi: é a medida que o html2pdf usa para calcular as quebras de página;
+        // com outra largura, cada página desloca um pouco e os blocos acabam cortados no meio.
         const caixa = document.createElement('div');
-        caixa.style.cssText = 'position:fixed;left:0;top:0;width:760px;z-index:-1;pointer-events:none;opacity:1';
+        caixa.style.cssText = 'position:fixed;left:0;top:0;width:794px;z-index:-1;pointer-events:none;opacity:1';
         const copia = box.querySelector('#rm-folha').cloneNode(true);
         copia.removeAttribute('id');
         copia.classList.add('rm-print');
@@ -607,15 +620,16 @@ async function relatorioMes(alunoId, box, staff, m) {
                 scale: 2,
                 useCORS: true,
                 backgroundColor: '#ffffff',
-                width: 760,
-                windowWidth: 760,
+                width: 794,
+                windowWidth: 794,
                 scrollX: 0,
                 scrollY: 0,
               },
               jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
               pagebreak: {
                 mode: ['css'],
-                avoid: ['.rx-sec', '.rx-indice', '.rx-kpis', '.rm-sec', '.rm-msg', '.rx-capa'],
+                avoid: ['.rx-sec', '.rx-indice', '.rx-kpis', '.rm-sec', '.rm-msg', '.rx-capa', '.rc-sec', '.rc-abre'],
+                before: ['.rc-quebra'],
               },
             })
             .from(copia)

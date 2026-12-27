@@ -59,7 +59,7 @@ function resumoSugestoes(r) {
     melhorar.push('Poucos treinos registrados no app. Registrar todos ajuda a acompanhar a evolução de perto.');
   if (r.fC && r.leve != null && r.leve < 65)
     melhorar.push(
-      `Só ${r.leve}% do tempo de corrida foi em ritmo leve. Os treinos leves precisam ser leves de verdade, num ritmo em que dá para conversar.`,
+      `Só ${r.leve}% do tempo de corrida foi em treinos leves (pelo tipo do treino e pelo esforço relatado). Os treinos leves precisam ser leves de verdade, num ritmo em que dá para conversar.`,
     );
   // metas do próximo mês: poucas e medíveis
   const metas = [];
