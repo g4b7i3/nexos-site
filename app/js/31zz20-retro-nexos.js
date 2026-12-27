@@ -177,8 +177,10 @@ function retroCalc(d, hoje) {
   const presc = (d.planos || []).filter(
     (p) => RN_TIPOS_PLANO.includes(p.tipo) && p.liberado !== false && naJanela(rnDia(p.data)) && rnDia(p.data) >= ini,
   );
+  // feito = corrida ligada ao treino ou, sem ligação, corrida no mesmo dia (a "por fora" não conta); igual às telas da equipe
   const feitos = new Set(C.map((c) => c.plano_id).filter(Boolean));
-  const nFeitos = presc.filter((p) => feitos.has(p.id)).length;
+  const diasSoltos = new Set(C.filter((c) => !c.plano_id && !c.avulsa).map((c) => +c.dia));
+  const nFeitos = presc.filter((p) => feitos.has(p.id) || diasSoltos.has(+rnDia(p.data))).length;
   R.planilha = presc.length >= 5 && nFeitos / presc.length >= 0.8 ? { feitos: nFeitos, total: presc.length } : null;
 
   /* corrida: distância, tempo, subida */
@@ -1575,7 +1577,7 @@ async function retroCarregar(alunoId) {
           ),
     q(
       'nx_corridas',
-      'id,data,titulo,tipo,distancia_m,duracao_s,elevacao_m,fc_media,cadencia,plano_id,tenis_id,est,resumo_rel,voltas:analise->voltas',
+      'id,data,titulo,tipo,distancia_m,duracao_s,elevacao_m,fc_media,cadencia,plano_id,avulsa,tenis_id,est,resumo_rel,voltas:analise->voltas',
       (r) => r.order('data').limit(3000),
     ),
     q('nx_plano_corrida', 'id,data,tipo,titulo,estrutura,zona,distancia_km,duracao_min,liberado', (r) => r.limit(3000)),

@@ -962,7 +962,7 @@ async function chatDados() {
     q(
       sb
         .from('nx_corridas')
-        .select('id,data,tipo,titulo,distancia_m,duracao_s,fc_media,plano_id,tenis_id')
+        .select('id,data,tipo,titulo,distancia_m,duracao_s,fc_media,plano_id,avulsa,tenis_id')
         .eq('aluno_id', u)
         .gte('data', isoDia(Date.now() - 180 * 864e5))
         .order('data', { ascending: false }),
@@ -1411,7 +1411,12 @@ const CHAT_DADOS = [
       const r = d.res,
         seq = chatSemanas(d.corr.map((c) => c.data).concat(d.sess.map((s) => s.iniciado_em)), d.hoje),
         prev = d.plano.filter((p) => p.data < d.hoje && p.tipo !== 'folga' && !semCorrida(p)),
-        feitos = prev.filter((p) => d.corr.some((c) => c.plano_id === p.id)).length,
+        // mesma regra das telas da equipe: corrida ligada ao treino ou, sem ligação, corrida no mesmo dia
+        feitos = prev.filter(
+          (p) =>
+            d.corr.some((c) => c.plano_id === p.id) ||
+            d.corr.some((c) => !c.plano_id && !c.avulsa && ehCorr(c) && isoDia(c.data) === p.data),
+        ).length,
         nome = chatNome();
       const tiles = [];
       if (seq) tiles.push([seq + ' sem', 'em sequência']);
