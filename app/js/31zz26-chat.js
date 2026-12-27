@@ -2090,6 +2090,52 @@ async function viewChat() {
     toast(on ? 'O balão volta a aparecer nas outras telas.' : 'Balão desligado. O chat continua em Mais.');
   };
   chatRolar();
+  chatRecados();
+}
+/** recados da Nexos para o aluno dentro do chat (por exemplo, a correção de uma resposta). São avisos do sininho com
+ *  a marca "novidade-chat": cada um entra na conversa uma vez, como fala do chat. Quem escreve é a equipe. */
+async function chatRecados() {
+  const u = S.user && S.user.id;
+  if (!u || S.staff || S.espiar) return;
+  let vistos = [];
+  try {
+    vistos = JSON.parse(localStorage.getItem('nx-chat-recados') || '[]');
+  } catch {}
+  const { data } = await sb
+    .from('nx_notificacoes')
+    .select('id,corpo,criado_em')
+    .eq('user_id', u)
+    .like('tag', 'novidade-chat%')
+    .gte('criado_em', new Date(Date.now() - 14 * 864e5).toISOString())
+    .order('criado_em')
+    .limit(5)
+    .then(
+      (r) => r,
+      () => ({ data: null }),
+    );
+  const novos = (data || []).filter((n) => n.corpo && !vistos.includes(n.id));
+  if (!novos.length) return;
+  novos.forEach((n) => CHAT.msgs.push({ r: { p: String(n.corpo).split(/\n+/).filter(Boolean), sei: 1 } }));
+  try {
+    localStorage.setItem('nx-chat-recados', JSON.stringify(vistos.concat(novos.map((n) => n.id)).slice(-40)));
+    sessionStorage.setItem('nx-chat', JSON.stringify({ u, m: CHAT.msgs.slice(-40), x: CHAT.ultima }));
+  } catch {}
+  const conv = document.getElementById('ch-conv');
+  if (conv) {
+    conv.innerHTML = CHAT.msgs.map(chatMsgHTML).join('');
+    chatRolar();
+  }
+  sb.from('nx_notificacoes')
+    .update({ lida_em: new Date().toISOString() })
+    .in(
+      'id',
+      novos.map((n) => n.id),
+    )
+    .is('lida_em', null)
+    .then(
+      () => {},
+      () => {},
+    );
 }
 const chatLinhaHTML = () =>
   chatOn()
