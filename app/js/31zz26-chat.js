@@ -1045,7 +1045,11 @@ function chatTreinoTxt(p) {
   }
   return { t, km };
 }
-const chatNome = () => firstName(S.me.apelido || S.me.nome || '') || 'atleta';
+// nome cadastrado todo em maiúsculas ("JANAINA") sai como "Janaina"
+const chatNome = () => {
+  const n = firstName(S.me.apelido || S.me.nome || '') || 'atleta';
+  return n.length > 2 && n === n.toUpperCase() ? n[0] + n.slice(1).toLowerCase() : n;
+};
 const chatSemDado = (oQue, rota, rotulo) => ({
   p: [`Ainda não há ${oQue} no seu app. Assim que tiver, eu mostro aqui.`],
   ac: rota ? [[rotulo, rota]] : null,
@@ -1445,7 +1449,10 @@ const CHAT_DADOS = [
       const p2 =
         prev.length && feitos < prev.length
           ? `O próximo passo para os números andarem é cumprir os treinos da semana no ritmo que o seu treinador passou: nas últimas 4 semanas foram ${feitos} dos ${prev.length}. Cada treino a mais conta.`
-          : 'Os seus números estão estáveis, o que é comum nesta fase. Seguindo a planilha no ritmo que o seu treinador passou, eles voltam a andar.';
+          : prev.length
+            ? // cumpriu tudo: o elogio vem com os números, sem falar em "estável" (quem começou há pouco nem tem mês anterior para comparar)
+              `Você cumpriu os ${prev.length} treinos de corrida da planilha nas últimas 4 semanas${r.km4 ? `, somando ${chatKm(r.km4)}` : ''}. É essa regularidade que faz o ritmo e o fôlego melhorarem. Continue no ritmo que o seu treinador passou.`
+            : 'Os seus números estão estáveis, o que é comum nesta fase. Seguindo a planilha no ritmo que o seu treinador passou, eles voltam a andar.';
       return { p: [p1, p2], tiles, ac: ac.concat([['Falar com o treinador', '#/conversa']]) };
     },
   },
