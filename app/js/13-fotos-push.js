@@ -497,6 +497,13 @@ const podeRecarregar = () => {
   const a = document.activeElement;
   return !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 };
+// na troca de tela o painel aberto fecha e o campo em foco some junto com a tela antiga: só treino pelo GPS, gravação
+// de áudio e vídeo em andamento seguram a atualização
+const podeRecarregarNaTroca = () => {
+  const gps = store.get('nx-gps', null);
+  if (gps && (gps.estado === 'correndo' || gps.estado === 'pausado')) return false;
+  return !document.querySelector('.grv, .replay, .retro');
+};
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') saiuEm = Date.now();
   else if (versaoNova && saiuEm && Date.now() - saiuEm > 30 * 60000 && podeRecarregar()) location.reload();
@@ -514,7 +521,9 @@ async function checarVersao(forcar) {
     const r = await fetch(new URL('/app/versao.json?t=' + Date.now(), location.href), { cache: 'no-store' });
     const { v, n } = await r.json();
     // página velha guardada (lista antiga de arquivos) aberta com o código novo: falta arquivo e alguma tela quebra
-    const nAberta = [...document.scripts].filter((x) => /\/js\/\d\d[a-z]?-/.test(x.src)).length;
+    // conta todo arquivo de app/js (os nomes novos, como 31zz32-..., ficavam de fora e a conta nunca batia: o app
+    // baixava tudo de novo e recarregava a cada abertura)
+    const nAberta = [...document.scripts].filter((x) => /\/js\/\d/.test(x.src)).length;
     const misturada = !!n && nAberta > 0 && nAberta !== n;
     if (!v || (v === aberta && !misturada)) return;
     let tentou = '';
@@ -530,9 +539,9 @@ async function checarVersao(forcar) {
     try {
       sessionStorage.setItem('nx-versao-tentou', chave);
     } catch {}
-    // cópia misturada quebra telas: recarrega já (se nada estiver sendo editado). Versão nova normal: entra sozinha na
-    // próxima troca de tela, sem uma segunda tela de carregamento logo na abertura
-    if (!misturada || !podeRecarregar()) {
+    // a conferência roda ao abrir o app e ao voltar para ele: se nada estiver sendo editado, a versão nova entra já.
+    // Se estiver, entra na próxima troca de tela
+    if (!podeRecarregar()) {
       versaoNova = true;
       return;
     }

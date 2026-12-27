@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261227154014';
+const NX_BUILD = 'v20261227154900';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -1222,7 +1222,12 @@ document.addEventListener(
 async function router() {
   telaEditando = false;
   // versão nova esperando: a troca de tela é o momento seguro de atualizar
-  if (typeof versaoNova !== 'undefined' && versaoNova && typeof podeRecarregar === 'function' && podeRecarregar()) {
+  if (
+    typeof versaoNova !== 'undefined' &&
+    versaoNova &&
+    typeof podeRecarregarNaTroca === 'function' &&
+    podeRecarregarNaTroca()
+  ) {
     location.reload();
     return;
   }
