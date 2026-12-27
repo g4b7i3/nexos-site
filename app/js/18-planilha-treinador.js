@@ -104,6 +104,23 @@ async function relatorioMes(alunoId, box, staff, m) {
       .then((r) => (r.data || [])[0] || null)
       .catch(() => null),
   ]);
+  // entrou na Nexos com o mês anterior já andando (mais de 7 dias): a comparação com ele não vale, e sai da tela
+  const entrou = m && m.criado_em ? isoDia(m.criado_em) : null,
+    entrouTxt = entrou ? fmtCurto(entrou + 'T12:00:00') : '';
+  const semAnt = !!entrou && entrou > somaDias(iniAnt, 7);
+  if (semAnt) {
+    corrsAnt.length = 0;
+    sessAnt.length = 0;
+  }
+  const avisoEntrada = !entrou
+    ? ''
+    : entrou > fim
+      ? `Este mês é anterior à entrada na Nexos (${entrouTxt}).`
+      : entrou >= ini
+        ? `Primeiro mês na Nexos (entrada em ${entrouTxt}): os números contam a partir desse dia e não há mês anterior para comparar.`
+        : semAnt
+          ? `Sem comparação com o mês anterior: a entrada na Nexos foi em ${entrouTxt}, com aquele mês já andando.`
+          : '';
   const km = corrs.reduce((a, c) => a + c.distancia_m, 0) / 1000,
     kmAnt = corrsAnt.reduce((a, c) => a + c.distancia_m, 0) / 1000;
   const diasT = new Set([...corrs.map((c) => isoDia(c.data)), ...sess.map((x) => isoDia(x.iniciado_em))]).size;
@@ -308,6 +325,7 @@ async function relatorioMes(alunoId, box, staff, m) {
         <div class="rx-partes">${idx.partes.map((p) => `<div><span>${p.nome}</span><i><em style="width:${p.v}%"></em></i><b>${p.v}</b></div>`).join('')}</div></div></div>`
           : ''
       }
+      ${avisoEntrada ? `<p class="rx-aviso">${esc(avisoEntrada)}</p>` : ''}
       <div class="rx-kpis">
         ${fC ? `<div><span>Distância</span><b>${f1(km)}<small> km</small></b>${delta(km, kmAnt, 'km')}</div>` : ''}
         <div><span>Tempo treinando</span><b>${fmtDur(tempoTot)}</b></div>

@@ -44,7 +44,9 @@ const dashQuando = (ms, agora) => {
 
 /** junta os dados da semana em números do topo e uma linha por aluno.
  *  d = { agora (ms), alunos [{id,nome,foto_url,ultimo_acesso}], plano [{aluno_id,data,tipo,liberado}],
- *        forca [{aluno_id,semana}], treinos [{aluno_id,quando (ms),km,dor}] } */
+ *        forca [{aluno_id,semana}], treinos [{aluno_id,quando (ms),km,dor,corr,plano}] }
+ *  corr = é corrida que conta para a planilha (sem o campo, vale ter km). Corrida da planilha feita =
+ *  treino de corrida liberado com corrida do aluno no mesmo dia; treino de força não entra nessa conta. */
 function dashMontar(d) {
   const seg = dashSegunda(d.agora),
     dom = dashSoma(seg, 6),
@@ -61,7 +63,14 @@ function dashMontar(d) {
     const proxLib = prox.some((p) => p.liberado !== false) || fs.some((f) => f.semana === segProx);
     const tr = d.treinos.filter((t) => t.aluno_id === a.id);
     const naSemana = tr.filter((t) => dashDia(t.quando) >= seg && dashDia(t.quando) <= dom);
-    const previstos = libC.filter((p) => !['folga', 'forca', 'bike', 'caminhada'].includes(p.tipo)).length;
+    const prevL = libC.filter((p) => !['folga', 'forca', 'bike', 'caminhada', 'alongamento'].includes(p.tipo));
+    const previstos = prevL.length;
+    // corrida ligada ao treino (mesmo feita em outro dia) ou, sem ligação, corrida no dia do treino
+    const ligados = new Set(tr.map((t) => t.plano).filter(Boolean));
+    const diasCorr = new Set(
+      naSemana.filter((t) => !t.plano && (t.corr == null ? t.km > 0 : t.corr)).map((t) => dashDia(t.quando)),
+    );
+    const feitosPl = prevL.filter((p) => (p.id && ligados.has(p.id)) || diasCorr.has(p.data)).length;
     const ult = tr.reduce((m, t) => Math.max(m, t.quando), 0);
     const viu = a.ultimo_acesso ? Date.parse(a.ultimo_acesso) : 0;
     return {
@@ -73,6 +82,7 @@ function dashMontar(d) {
       liberada: corrida === 'liberada' || forca,
       prox: proxLib,
       feitos: naSemana.length,
+      feitosPl,
       previstos,
       km: naSemana.reduce((s, t) => s + (t.km || 0), 0),
       dor: naSemana.some((t) => t.dor),
@@ -83,7 +93,7 @@ function dashMontar(d) {
   });
   const soma = (f) => linhas.reduce((s, l) => s + f(l), 0);
   const prevTot = soma((l) => l.previstos),
-    feitosDaPlanilha = soma((l) => Math.min(l.feitos, l.previstos));
+    feitosDaPlanilha = soma((l) => l.feitosPl);
   return {
     seg,
     dom,
@@ -256,7 +266,7 @@ function dashHTML(M, { demo = false, n = 0, link = true, campoQtd = true } = {})
   const av = (l) =>
     `<span class="av sm${l.foto_url ? ' com-foto' : ''}">${l.foto_url ? `<img src="${dashEsc(l.foto_url)}" alt="" loading="lazy">` : dashEsc(dashIniciais(l.nome))}</span>`;
   const linha = (l) => {
-    const pct = l.previstos ? Math.min(100, Math.round((l.feitos / l.previstos) * 100)) : l.feitos ? 100 : 0;
+    const pct = l.previstos ? Math.min(100, Math.round((l.feitosPl / l.previstos) * 100)) : l.feitos ? 100 : 0;
     const chips = [
       l.corrida === 'liberada'
         ? `<span class="db-c ok">${DASH_IC.ok}Corrida</span>`
@@ -271,8 +281,8 @@ function dashHTML(M, { demo = false, n = 0, link = true, campoQtd = true } = {})
     const tag = link && !demo ? 'a' : 'div';
     return `<${tag} class="db-l" data-db-l="${l.liberada ? 'lib' : 'pend'}" data-nome="${dashEsc(l.nome.toLowerCase())}"${tag === 'a' ? ` href="#/aluno/${l.id}"` : ''}>
       ${av(l)}<div class="db-l-m"><b class="db-l-n">${dashEsc(l.nome)}</b><div class="db-chips">${chips}</div>
-      <div class="db-bar" title="Treinos feitos na semana"><i style="width:${pct}%"></i></div>
-      <div class="db-l-s">${l.feitos} treino${l.feitos === 1 ? '' : 's'} feito${l.feitos === 1 ? '' : 's'}${l.previstos ? ` de ${l.previstos} de corrida na planilha` : ''}${l.km ? ` · ${dashFmt(l.km, 1)} km` : ''} · viu o app ${dashQuando(l.viu, M.agora)}</div></div>${tag === 'a' ? DASH_IC.chev : ''}</${tag}>`;
+      <div class="db-bar" title="${l.previstos ? 'Corridas da planilha feitas na semana' : 'Treinos feitos na semana'}"><i style="width:${pct}%"></i></div>
+      <div class="db-l-s">${l.feitos ? `${l.feitos} treino${l.feitos === 1 ? '' : 's'} feito${l.feitos === 1 ? '' : 's'}` : 'Nenhum treino registrado na semana'}${l.previstos ? ` · ${l.feitosPl} de ${l.previstos} corrida${l.previstos === 1 ? '' : 's'} da planilha` : ''}${l.km ? ` · ${dashFmt(l.km, 1)} km` : ''} · viu o app ${dashQuando(l.viu, M.agora)}</div></div>${tag === 'a' ? DASH_IC.chev : ''}</${tag}>`;
   };
   const pend = k.ativos - k.liberadas;
   return `${demo ? `<div class="db-selo" role="note"><b>Demonstração</b><span>Todos os alunos desta tela são fictícios, gerados só para mostrar como o painel funciona.</span></div>` : ''}
@@ -490,7 +500,7 @@ async function staffDashboard(modo) {
         .eq('papel', 'aluno'),
       sb
         .from('nx_plano_corrida')
-        .select('aluno_id,data,tipo,liberado')
+        .select('id,aluno_id,data,tipo,liberado')
         .eq('org_id', S.org.id)
         .gte('data', seg)
         .lte('data', fim)
@@ -505,7 +515,7 @@ async function staffDashboard(modo) {
         .limit(5000),
       sb
         .from('nx_corridas')
-        .select('aluno_id,data,tipo,distancia_m,dor')
+        .select('aluno_id,data,tipo,distancia_m,dor,avulsa,plano_id')
         .eq('org_id', S.org.id)
         .gte('data', iniTs)
         .limit(5000),
@@ -528,6 +538,8 @@ async function staffDashboard(modo) {
           quando: Date.parse(x.data),
           km: ehCorr(x) ? (x.distancia_m || 0) / 1000 : 0,
           dor: !!x.dor,
+          corr: ehCorr(x) && !x.avulsa,
+          plano: x.plano_id || null,
         })),
       ],
     });

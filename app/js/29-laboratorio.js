@@ -12,6 +12,49 @@ const LAB_PER = [
   [12, '12 semanas'],
   [26, '6 meses'],
 ];
+/* periodo:puro:inicio */
+const PER_SEM = 7 * 864e5;
+/** quanto do período pedido o aluno já tem de Nexos.
+ *  desde = entrada do aluno (ms); t0 = começo do período; tA = começo do período anterior; t1 = agora.
+ *  completo: estava na Nexos o período inteiro. comparar: estava também o período anterior inteiro. */
+function periodoCobertura(desde, t0, tA, t1) {
+  const d = desde > 0 ? desde : 0,
+    folga = PER_SEM / 2; // quem entrou até meia semana depois do começo conta como período inteiro
+  const pedidas = Math.max(1, Math.round((t1 - t0) / PER_SEM));
+  const completo = d <= t0 + folga;
+  return {
+    pedidas,
+    semanas: completo ? pedidas : Math.min(Math.max(1, pedidas - 1), Math.max(1, Math.round((t1 - d) / PER_SEM))),
+    completo,
+    comparar: d <= tA + folga,
+  };
+}
+const PER_CORR = ['corrida', 'trail', 'esteira', 'caminhada'];
+/** treinos de corrida da planilha que foram feitos: tem corrida ligada ao treino ou, sem ligação nenhuma,
+ *  uma corrida do aluno no mesmo dia (a marcada como "por fora" não conta). diaDe(data) devolve AAAA-MM-DD */
+function planilhaFeitos(planos, corridas, diaDe) {
+  const lig = new Set(),
+    dias = new Set();
+  (corridas || []).forEach((c) => {
+    if (c.plano_id) lig.add(c.plano_id);
+    else if (!c.avulsa && (!c.tipo || PER_CORR.includes(c.tipo))) dias.add(c.aluno_id + '|' + diaDe(c.data));
+  });
+  return (planos || []).filter((p) => lig.has(p.id) || dias.has(p.aluno_id + '|' + p.data));
+}
+/** treinos de força que vieram do relógio (atividade do tipo força) em dias sem treino de força feito no app */
+function forcaDoRelogio(ativs, sessoes, diaDe) {
+  const noApp = new Set((sessoes || []).map((x) => x.aluno_id + '|' + diaDe(x.iniciado_em)));
+  return (ativs || []).filter((c) => c.tipo === 'forca' && !noApp.has(c.aluno_id + '|' + diaDe(c.data)));
+}
+/** frase do aviso de período. nome = primeiro nome; desdeTxt = data de entrada; rot = "12 semanas" */
+function periodoAviso(cob, nome, desdeTxt, rot) {
+  if (!cob || cob.comparar) return '';
+  const sem = (n) => `${n} semana${n === 1 ? '' : 's'}`;
+  return cob.completo
+    ? `Sem comparação com o período anterior: ${nome} entrou na Nexos em ${desdeTxt} e ainda não tem as ${rot} anteriores completas.`
+    : `${nome} está na Nexos há ${sem(cob.semanas)} (entrou em ${desdeTxt}). O período de ${rot} ainda não está completo: os números abaixo são ${cob.semanas === 1 ? 'dessa' : 'dessas'} ${sem(cob.semanas)} e não há comparação com o período anterior.`;
+}
+/* periodo:puro:fim */
 const repsNum = (r) => {
   const m = /\d+/.exec(String(r || ''));
   return m ? Math.min(100, +m[0]) : null;
@@ -217,7 +260,7 @@ async function staffDossie(alunoId, semSel) {
         ),
       sb
         .from('nx_corridas')
-        .select('id,data,tipo,distancia_m,duracao_s,fc_media,fc_max,rpe,dor,dor_local,plano_id,parciais,titulo')
+        .select('id,data,tipo,distancia_m,duracao_s,fc_media,fc_max,rpe,dor,dor_local,plano_id,avulsa,parciais,titulo')
         .eq('aluno_id', alunoId)
         .gte('data', iso(tA - 56 * 864e5))
         .order('data')
@@ -360,8 +403,10 @@ async function staffDossie(alunoId, semSel) {
   const fC = faz('corrida', m),
     fM = faz('musculacao', m),
     perfil = perfilCorrida(m);
+  // quanto do período pedido o aluno já tem de Nexos: sem o período anterior inteiro, não há comparação
+  const cob = periodoCobertura(Date.parse(m.criado_em) || 0, t0, tA, t1);
   const noP = (t) => t > t0 && t <= t1,
-    noA = (t) => t > tA && t <= t0;
+    noA = (t) => cob.comparar && t > tA && t <= t0;
   const corr = corrT.filter((c) => ehCorrHist(c)),
     cP = corr.filter((c) => noP(Date.parse(c.data))),
     cA = corr.filter((c) => noA(Date.parse(c.data)));
@@ -413,7 +458,7 @@ async function staffDossie(alunoId, semSel) {
   const distT = dist.leve + dist.mod + dist.forte;
   // previsões
   const pv1 = fC ? previsaoEm(corrT, perfil, t1) : null,
-    pv0 = fC ? previsaoEm(corrT, perfil, t0) : null;
+    pv0 = fC && cob.comparar ? previsaoEm(corrT, perfil, t0) : null;
   // recordes no período
   const best = (lista) => {
     const o = {};
@@ -434,9 +479,20 @@ async function staffDossie(alunoId, semSel) {
   const longao = cP.reduce((a, c) => Math.max(a, (+c.distancia_m || 0) / 1000), 0);
   // adesão
   const plP = plano.filter((p) => noP(Date.parse(p.data + 'T12:00:00')) && !semCorrida(p) && p.liberado !== false);
-  const diasCorr = new Set(corr.map((c) => isoDia(c.data))),
-    feitosIds = new Set(corr.map((c) => c.plano_id).filter(Boolean));
-  const plFeito = (p) => feitosIds.has(p.id) || diasCorr.has(p.data);
+  const feitosIds = new Set(
+    planilhaFeitos(
+      plano.map((p) => ({ ...p, aluno_id: alunoId })),
+      corrT.map((c) => ({ ...c, aluno_id: alunoId })),
+      isoDia,
+    ).map((p) => p.id),
+  );
+  const plFeito = (p) => feitosIds.has(p.id);
+  // força que veio do relógio em dias sem treino feito no app
+  const fRel = forcaDoRelogio(
+    corrT.filter((c) => noP(Date.parse(c.data))).map((c) => ({ ...c, aluno_id: alunoId })),
+    sessT.map((x) => ({ ...x, aluno_id: alunoId })),
+    isoDia,
+  ).length;
   const aderC = plP.length ? (plP.filter(plFeito).length / plP.length) * 100 : null;
   const plA = plano.filter((p) => noA(Date.parse(p.data + 'T12:00:00')) && !semCorrida(p) && p.liberado !== false);
   const aderCA = plA.length ? (plA.filter(plFeito).length / plA.length) * 100 : null;
@@ -516,9 +572,9 @@ async function staffDossie(alunoId, semSel) {
     frases.push(
       `Correu ${f1(kmP)} km em ${cP.length} corrida${cP.length === 1 ? '' : 's'}${kmA ? `, ${kmP >= kmA ? 'alta' : 'queda'} de ${Math.abs(Math.round(varPct(kmP, kmA)))}% em relação às ${N} semanas anteriores` : ''}.`,
     );
-  if (fM && sP.length)
+  if (fM && (sP.length || fRel))
     frases.push(
-      `Fez ${sP.length} treino${sP.length === 1 ? '' : 's'} de força${sA.length ? ` (${sA.length} no período anterior)` : ''}${faseAt && FASES_F[faseAt] ? ` e está na fase de ${FASES_F[faseAt].n.toLowerCase()}` : ''}.`,
+      `Fez ${sP.length} treino${sP.length === 1 ? '' : 's'} de força no app${fRel ? ` e ${fRel} registrado${fRel === 1 ? '' : 's'} pelo relógio` : ''}${sA.length ? ` (${sA.length} no período anterior)` : ''}${faseAt && FASES_F[faseAt] ? ` e está na fase de ${FASES_F[faseAt].n.toLowerCase()}` : ''}.`,
     );
   if (pv1 && pv0 && pv0.tempos[1] - pv1.tempos[1] >= 5)
     frases.push(
@@ -553,24 +609,31 @@ async function staffDossie(alunoId, semSel) {
     frases.push(`Gordura corporal de ${f1(avIni.r.gordura)}% para ${f1(avFim.r.gordura)}% desde a primeira avaliação.`);
   const treinador = (await equipeLab()).find((x) => x.user_id === m.treinador_id) || null;
   const nomeT = treinador ? treinador.nome : S.me.nome;
-  const iniTxt = fmtCurto(isoDia(new Date(t0 + 864e5)) + 'T12:00:00'),
+  const iniTxt = fmtCurto((cob.completo ? isoDia(new Date(t0 + 864e5)) : isoDia(m.criado_em)) + 'T12:00:00'),
     fimTxt = fmtCurto(hj + 'T12:00:00');
   const sec = (t, corpo, cls = '') => `<section class="lab-sec ${cls}"><h2 class="lab-h">${t}</h2>${corpo}</section>`;
+  const avisoPer = periodoAviso(
+    cob,
+    firstName(m.nome),
+    fmtCurto(isoDia(m.criado_em) + 'T12:00:00'),
+    LAB_PER.find((x) => x[0] === N)[1],
+  );
   const idade = m.nascimento ? Math.floor((agora - Date.parse(m.nascimento + 'T12:00:00')) / (365.25 * 864e5)) : null;
   $app.innerHTML = `<div class="no-print"><a class="back" href="#/laboratorio">${I.back} Laboratório Nexos</a>
       <div class="row between" style="gap:10px;flex-wrap:wrap;margin-top:8px"><div class="cic-modo lab-per">${LAB_PER.map(([n, l]) => `<a href="#/laboratorio/dossie/${alunoId}/${n}" class="${n === N ? 'on' : ''}">${l}</a>`).join('')}</div>
       <button class="btn sm" id="lab-pdf">${I.ficha} Salvar em PDF</button></div></div>
     <article class="lab-doc">
       <header class="lab-cab"><div class="lab-cab-l"><img src="icons/simbolo.svg" alt="" class="lab-logo"><div><p class="lab-marca">Laboratório Nexos</p><h1 class="lab-tit">Dossiê de desempenho</h1></div></div>
-        <div class="lab-at">${avAluno(m)}<div><b>${esc(m.nome)}</b><span>${[idade && idade + ' anos', [fC && 'corrida', fM && 'força'].filter(Boolean).join(' e ')].filter(Boolean).join(' · ')}</span><span>${iniTxt} a ${fimTxt} · ${N} semanas · treinador: ${esc(nomeT || '')}</span></div></div></header>
+        <div class="lab-at">${avAluno(m)}<div><b>${esc(m.nome)}</b><span>${[idade && idade + ' anos', [fC && 'corrida', fM && 'força'].filter(Boolean).join(' e ')].filter(Boolean).join(' · ')}</span><span>${iniTxt} a ${fimTxt} · ${cob.completo ? `${N} semanas` : `${cob.semanas} de ${N} semanas`} · treinador: ${esc(nomeT || '')}</span></div></div></header>
+      ${avisoPer ? `<p class="lab-aviso">${esc(avisoPer)}</p>` : ''}
       ${sec('Resumo executivo', frases.length ? `<ul class="lab-res">${frases.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : '<p class="small muted">Ainda não há dados suficientes neste período.</p>', 'lab-resumo')}
       ${sec(
         'Números do período',
         `<div class="lab-kpis">
         ${fC ? kpi('Km corridos', f1(kmP), labDelta(varPct(kmP, kmA))) : ''}
         ${fC ? kpi('Tempo correndo', fmtDurLongo(horas(cP) * 3600).replace(/:\d\d$/, '') + ' h') : ''}
-        ${fM ? kpi('Treinos de força', sP.length, labDelta(varPct(sP.length, sA.length))) : ''}
-        ${kpi('Semanas ativas', `${semAtiv}<small>/${N}</small>`)}
+        ${fM ? kpi('Treinos de força', sP.length + fRel, labDelta(varPct(sP.length, sA.length)), fRel ? `${sP.length} no app e ${fRel} pelo relógio` : '') : ''}
+        ${kpi('Semanas ativas', `${semAtiv}<small>/${cob.semanas}</small>`, '', cob.completo ? '' : `de ${N} pedidas`)}
         ${aderC != null ? kpi('Planilha de corrida', Math.round(aderC) + '%', labDelta(aderCA != null ? aderC - aderCA : null, true, aderCA != null ? Math.abs(Math.round(aderC - aderCA)) + ' p.p.' : '')) : ''}
         ${aderF != null ? kpi('Treinos de força feitos', Math.round(aderF) + '%') : ''}
         ${fC && paceP ? kpi('Pace médio', fmtPace(paceP).replace('/km', ''), paceA ? labDelta(paceA - paceP, true, Math.abs(Math.round(paceP - paceA)) + 's') : '', 'corridas de 3 km ou mais') : ''}
@@ -1159,7 +1222,7 @@ async function staffRelatorios() {
     todasAsLinhas(() =>
       sb
         .from('nx_corridas')
-        .select('id,aluno_id,data,tipo,distancia_m,duracao_s,fc_media,fc_max,rpe,dor,plano_id')
+        .select('id,aluno_id,data,tipo,distancia_m,duracao_s,fc_media,fc_max,rpe,dor,plano_id,avulsa')
         .eq('org_id', S.org.id)
         .gte('data', iso(tA - 42 * 864e5))
         .order('data'),
@@ -1187,16 +1250,23 @@ async function staffRelatorios() {
     (m) => ehMeuAluno(m) && m.ativo && m.aprovacao !== 'pendente' && m.aprovacao !== 'recusado',
   );
   const vis = new Set(alunos.map((m) => m.user_id));
-  const corr = corrT.filter((c) => vis.has(c.aluno_id) && ehCorr(c)),
+  const ativ = corrT.filter((c) => vis.has(c.aluno_id)), // tudo o que chegou: corrida, força do relógio, bike, natação
+    corr = ativ.filter((c) => ehCorr(c)),
     sess = sessT.filter((x) => vis.has(x.aluno_id));
   const plano = planoT.filter((p) => vis.has(p.aluno_id) && !semCorrida(p) && p.liberado !== false);
-  const feitos = new Set(corr.map((c) => c.plano_id).filter(Boolean));
+  // feito = corrida ligada ao treino ou corrida no mesmo dia (igual ao Dossiê e ao Resumo do mês)
+  const feitos = new Set(planilhaFeitos(plano, ativ, isoDia).map((p) => p.id));
+  const relF = forcaDoRelogio(ativ, sess, isoDia);
   const noPer = (t, a, b) => t > a && t <= b;
   const linhas = alunos.map((m) => {
     const cs = corr.filter((c) => c.aluno_id === m.user_id),
       ss = sess.filter((x) => x.aluno_id === m.user_id);
+    const cob = periodoCobertura(Date.parse(m.criado_em) || 0, t0, tA, t1);
     const cP = cs.filter((c) => noPer(Date.parse(c.data), t0, t1)),
-      cA = cs.filter((c) => noPer(Date.parse(c.data), tA, t0));
+      cA = cob.comparar ? cs.filter((c) => noPer(Date.parse(c.data), tA, t0)) : [];
+    const as = ativ.filter((c) => c.aluno_id === m.user_id);
+    const fRel = relF.filter((c) => c.aluno_id === m.user_id && noPer(Date.parse(c.data), t0, t1)).length,
+      outras = as.filter((c) => !ehCorr(c) && c.tipo !== 'forca' && noPer(Date.parse(c.data), t0, t1)).length;
     const km = cP.reduce((a, c) => a + c.distancia_m, 0) / 1000,
       kmA = cA.reduce((a, c) => a + c.distancia_m, 0) / 1000;
     const paceM = (l) => {
@@ -1204,14 +1274,15 @@ async function staffRelatorios() {
       const d = x.reduce((a, c) => a + c.distancia_m, 0);
       return d ? x.reduce((a, c) => a + c.duracao_s, 0) / (d / 1000) : null;
     };
-    const forca = ss.filter((x) => noPer(Date.parse(x.iniciado_em), t0, t1)).length,
-      forcaA = ss.filter((x) => noPer(Date.parse(x.iniciado_em), tA, t0)).length;
+    const forcaApp = ss.filter((x) => noPer(Date.parse(x.iniciado_em), t0, t1)).length,
+      forca = forcaApp + fRel,
+      forcaA = cob.comparar ? ss.filter((x) => noPer(Date.parse(x.iniciado_em), tA, t0)).length : 0;
     const pl = plano.filter((p) => p.aluno_id === m.user_id),
       plF = pl.filter((p) => feitos.has(p.id)).length;
     const perfil = perfilCorrida(m);
     const pv1 = faz('corrida', m) ? previsaoEm(cs, perfil, t1) : null,
-      pv0 = faz('corrida', m) ? previsaoEm(cs, perfil, t0) : null;
-    const ult = [...cs.map((c) => Date.parse(c.data)), ...ss.map((x) => Date.parse(x.iniciado_em))].reduce(
+      pv0 = faz('corrida', m) && cob.comparar ? previsaoEm(cs, perfil, t0) : null;
+    const ult = [...as.map((c) => Date.parse(c.data)), ...ss.map((x) => Date.parse(x.iniciado_em))].reduce(
       (a, b) => Math.max(a, b),
       0,
     );
@@ -1226,10 +1297,14 @@ async function staffRelatorios() {
     if (kmA >= 10 && km < kmA * 0.6) alertas.push(`Volume caiu ${Math.round((1 - km / kmA) * 100)}%`);
     return {
       m,
+      cob,
       km,
       kmA,
       corridas: cP.length,
       forca,
+      forcaApp,
+      fRel,
+      outras,
       forcaA,
       ader,
       plTot: pl.length,
@@ -1255,6 +1330,23 @@ async function staffRelatorios() {
     plF = soma('plF'),
     treinando = linhas.filter((l) => l.parado != null && l.parado < 7).length;
   const pct = (a, b) => (b ? Math.round(((a - b) / b) * 100) : null);
+  // a variação da equipe compara só quem já estava na Nexos no período anterior inteiro
+  const comp = linhas.filter((l) => l.cob.comparar),
+    somaC = (k) => comp.reduce((a, l) => a + (l[k] || 0), 0);
+  const parciais = linhas.filter((l) => !l.cob.completo).length;
+  const perRot = REL_PER.find((p) => p[0] === st.per)[1],
+    perDobro = { '4s': '8 semanas', '3m': '6 meses', '6m': '1 ano' }[st.per];
+  const relAvisoTxt =
+    (!comp.length
+      ? `Ainda sem comparação com o período anterior: nenhum aluno tem ${perDobro} de Nexos.`
+      : comp.length < linhas.length
+        ? `A comparação com o período anterior (▲ ▼) aparece só para ${comp.length === 1 ? 'o aluno que já tem' : `os ${comp.length} alunos que já têm`} ${perDobro} de Nexos.`
+        : `Comparação com o período anterior do mesmo tamanho (${perRot}).`) +
+    (!parciais
+      ? ''
+      : parciais === linhas.length
+        ? ` Nenhum aluno tem ${perRot} de Nexos ainda: os números somam só o que há registrado, e o tempo de Nexos de cada um está escrito ao lado do nome.`
+        : ` ${parciais === 1 ? '1 aluno tem' : `${parciais} alunos têm`} menos de ${perRot} de Nexos: para ${parciais === 1 ? 'ele' : 'eles'}, os números somam só o que há registrado, e o tempo de Nexos está escrito ao lado do nome.`);
   const dTag = (v, inverso) =>
     v == null || !isFinite(v) || v === 0
       ? ''
@@ -1297,13 +1389,14 @@ async function staffRelatorios() {
   dockStaff();
   $app.innerHTML = `
     <a class="back" href="#/laboratorio">${I.back} Laboratório Nexos</a><p class="eyebrow">Laboratório Nexos</p><h1 class="h1">Evolução dos seus alunos</h1>
-    <p class="muted small" style="margin-top:6px">${alunos.length} aluno${alunos.length === 1 ? '' : 's'} ativo${alunos.length === 1 ? '' : 's'} sob a sua responsabilidade. Comparação com as ${per} anteriores.</p>
+    <p class="muted small" style="margin-top:6px">${alunos.length} aluno${alunos.length === 1 ? '' : 's'} ativo${alunos.length === 1 ? '' : 's'} sob a sua responsabilidade.</p>
+    <p class="rel-aviso">${relAvisoTxt}</p>
     <div class="row between" style="gap:10px;flex-wrap:wrap;margin-top:14px"><div class="seg rel-per">${REL_PER.map(([k, l]) => `<button type="button" data-per="${k}" class="${st.per === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <button type="button" class="btn ghost sm" id="rel-csv">${I.ficha} Baixar planilha (CSV)</button></div>
     <div class="rel-kpis">
-      <div><span>Km corridos</span><b>${f1(kmT, 0)}</b>${dTag(pct(kmT, kmTA))}</div>
+      <div><span>Km corridos</span><b>${f1(kmT, 0)}</b>${dTag(pct(somaC('km'), kmTA))}</div>
       <div><span>Corridas</span><b>${corT}</b></div>
-      <div><span>Treinos de força</span><b>${forT}</b>${dTag(pct(forT, forTA))}</div>
+      <div><span>Treinos de força</span><b>${forT}</b>${dTag(pct(somaC('forcaApp'), forTA))}</div>
       <div><span>Planilha cumprida</span><b>${plTot ? Math.round((plF / plTot) * 100) + '%' : '–'}</b><small>${plF} de ${plTot} treinos</small></div>
       <div><span>Treinaram na última semana</span><b>${treinando}<small>/${alunos.length}</small></b></div>
       <div class="${atencao.length ? 'alerta' : ''}"><span>Precisam de atenção</span><b>${atencao.length}</b></div>
@@ -1330,7 +1423,7 @@ async function staffRelatorios() {
           .map(([k, l]) => `<option value="${k}" ${st.ord === k ? 'selected' : ''}>${l}</option>`)
           .join('')}</select></div>
       <div class="rel-tab" id="rel-tab"></div></div>
-    <p class="tiny dim" style="margin-top:14px">Km e pace contam só corridas. Pace médio considera corridas de 3 km ou mais. A previsão dos 10 km usa as equações de Jack Daniels com as corridas das 6 semanas anteriores a cada data. Planilha cumprida: treinos liberados até hoje que têm corrida ligada.</p>`;
+    <p class="tiny dim" style="margin-top:14px">Km e pace contam só corridas. Pace médio considera corridas de 3 km ou mais. A previsão dos 10 km usa as equações de Jack Daniels com as corridas das 6 semanas anteriores a cada data. Planilha cumprida: treinos de corrida liberados até hoje que têm corrida ligada ou corrida no mesmo dia (a marcada como "por fora" não conta). Força soma os treinos feitos no app e os treinos de força que vieram do relógio em dias sem treino no app. Outras atividades: bike, natação e o que mais o relógio mandou.</p>`;
   const linhaHTML = (l) => {
     const dKm = l.kmA ? pct(l.km, l.kmA) : null,
       dPace = l.pace && l.paceA ? Math.round(l.pace - l.paceA) : null,
@@ -1340,10 +1433,10 @@ async function staffRelatorios() {
         ? ''
         : `<em class="rel-d ${v < 0 ? 'bom' : 'ruim'}">${v < 0 ? '▼' : '▲'} ${txt}</em>`;
     return `<a class="rel-row" href="#/aluno/${l.m.user_id}">
-      <div class="rel-c rel-nome">${avAluno(l.m, 'sm')}<div style="min-width:0"><b class="ellip" style="display:block">${esc(l.m.nome)}</b><small>${l.parado == null ? 'sem treinos' : l.parado === 0 ? 'treinou hoje' : `último treino ${quando(new Date(l.ult).toISOString())}`}</small></div></div>
+      <div class="rel-c rel-nome">${avAluno(l.m, 'sm')}<div style="min-width:0"><b class="ellip" style="display:block">${esc(l.m.nome)}</b><small>${l.parado == null ? 'sem treinos registrados' : l.parado === 0 ? 'treinou hoje' : `último treino ${quando(new Date(l.ult).toISOString())}`}${l.outras ? ` · ${l.outras} outra${l.outras === 1 ? ' atividade' : 's atividades'}` : ''}</small>${l.cob.completo ? '' : `<small class="rel-parc">${l.cob.semanas} de ${l.cob.pedidas} semanas de Nexos</small>`}</div></div>
       <div class="rel-c"><span>Km</span><b>${f1(l.km)}</b>${dKm != null ? `<em class="rel-d ${dKm >= 0 ? 'bom' : 'ruim'}">${dKm >= 0 ? '▲' : '▼'} ${Math.abs(dKm)}%</em>` : ''}</div>
       <div class="rel-c"><span>Corridas</span><b>${l.corridas}</b></div>
-      <div class="rel-c"><span>Força</span><b>${l.forca}</b></div>
+      <div class="rel-c"><span>Força</span><b>${l.forca}</b>${l.fRel ? `<small class="rel-sub">${l.fRel} pelo relógio</small>` : ''}</div>
       <div class="rel-c"><span>Planilha</span><b>${l.ader != null ? l.ader + '%' : '–'}</b>${l.ader != null ? `<i class="rel-bar"><i style="width:${l.ader}%"></i></i>` : ''}</div>
       <div class="rel-c"><span>Pace médio</span><b>${l.pace ? fmtPace(l.pace).replace('/km', '') : '–'}</b>${seta(dPace, Math.abs(dPace) + 's')}</div>
       <div class="rel-c"><span>10 km previsto</span><b>${l.p10 ? fmtDurLongo(l.p10) : '–'}</b>${seta(d10, d10 ? difTxt(d10) : '')}</div>
@@ -1386,8 +1479,11 @@ async function staffRelatorios() {
       'Aluno',
       'Km',
       'Km período anterior',
+      'Semanas de Nexos no período',
       'Corridas',
-      'Treinos de força',
+      'Treinos de força (app + relógio)',
+      'Força pelo relógio',
+      'Outras atividades',
       'Planilha cumprida (%)',
       'Pace médio (min/km)',
       'Pace anterior (min/km)',
@@ -1408,8 +1504,11 @@ async function staffRelatorios() {
           l.m.nome,
           f1(l.km),
           f1(l.kmA),
+          `${l.cob.semanas} de ${l.cob.pedidas}`,
           l.corridas,
           l.forca,
+          l.fRel,
+          l.outras,
           l.ader ?? '',
           l.pace ? fmtPace(l.pace).replace('/km', '') : '',
           l.paceA ? fmtPace(l.paceA).replace('/km', '') : '',

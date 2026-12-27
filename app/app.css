@@ -45546,3 +45546,30 @@ a.ob-pla em {
 .ob-n[hidden] {
   display: none;
 }
+
+/* avisos de período: quando o aluno ainda não tem o tempo de Nexos que o período pede */
+.rel-aviso,
+.lab-aviso,
+.rx-aviso {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #e9c45a;
+  background: #fff6d6;
+  color: #3a2c00;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.rel-nome small.rel-parc {
+  display: block;
+  margin-top: 2px;
+  font-weight: 700;
+  color: var(--warn, #b98900);
+}
+.rel-c small.rel-sub {
+  display: block;
+  font-size: 0.68rem;
+  opacity: 0.75;
+  font-weight: 600;
+}
