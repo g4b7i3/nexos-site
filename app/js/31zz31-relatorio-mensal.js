@@ -113,15 +113,21 @@ async function relmesEstado(c) {
   return { escolha: r.data ? r.data.escolha : null, agendas, enviado: !!(res.data && res.data.enviado_em) };
 }
 
-/** aviso na Hoje: nos 5 dias do ciclo, uma vez por dia, até a pessoa escolher */
+/* "Decidir depois" vale só para a abertura atual do app: fica na memória, não no aparelho. Ao abrir o app de novo
+   (ou voltar a ele depois de 5 minutos fora), o aviso reaparece, até a pessoa escolher ou o ciclo fechar. */
+let relmesAdiado = '';
+let relmesSaiu = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) relmesSaiu = Date.now();
+  else if (relmesSaiu && Date.now() - relmesSaiu > 5 * 6e4) relmesAdiado = '';
+});
+
+/** aviso na Hoje: nos 5 dias do ciclo, toda vez que a pessoa abre o app, até ela escolher */
 async function relmesPopupTalvez() {
   if (!relmesOn()) return;
   const c = relmesCiclo(Date.now());
   if (!c || !c.aberto) return;
-  const chave = c.mes + '|' + hojeISO();
-  try {
-    if (localStorage.getItem('nx-relmes-depois') === chave) return;
-  } catch {}
+  if (relmesAdiado === c.mes) return;
   let e;
   try {
     e = await relmesEstado(c);
@@ -144,9 +150,7 @@ async function relmesPopupTalvez() {
     if (!b) return;
     el.remove();
     if (b.dataset.rmn === 'depois') {
-      try {
-        localStorage.setItem('nx-relmes-depois', chave);
-      } catch {}
+      relmesAdiado = c.mes;
       return;
     }
     location.hash = '#/relatorio-mensal/' + (b.dataset.rmn === 'video' ? 'agenda' : 'audio');
@@ -436,7 +440,7 @@ async function staffRelatoriosMes() {
   const abertos = new Set(hor.map((h) => h.dsem + '|' + String(h.hora).slice(0, 5)));
   const DS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   $app.innerHTML = `${back}<p class="eyebrow">Só a equipe vê</p><h1 class="h1">Relatórios do mês</h1>
-    <p class="small muted" style="margin-top:6px">Relatório de ${c.nome}. O aviso aparece para o aluno de ${fmtCurto(c.ini)} a ${fmtCurto(c.fim)}, uma vez por dia, até ele escolher.${RELMES_TESTE.length ? ' <b>Em teste:</b> por enquanto só a conta de aluno do Gabriel recebe o aviso.' : ''}</p>
+    <p class="small muted" style="margin-top:6px">Relatório de ${c.nome}. O aviso aparece para o aluno de ${fmtCurto(c.ini)} a ${fmtCurto(c.fim)}, toda vez que ele abrir o app, até escolher.${RELMES_TESTE.length ? ' <b>Em teste:</b> por enquanto só a conta de aluno do Gabriel recebe o aviso.' : ''}</p>
     <div class="cfr-bloco card rmn-nums"><div><b>${n(0)}</b><span>pediram áudio e PDF</span></div><div><b>${n(1)}</b><span>videochamadas com você</span></div><div><b>${n(2.5)}</b><span>sem resposta</span></div><div><b>${n(3)}</b><span>enviados</span></div></div>
     <div class="section"><div class="section-h"><h2 class="h2">Seus horários de videochamada</h2></div>
       ${abertos.size ? '' : '<p class="rel-aviso">Você ainda não abriu horários. Sem isso, o aluno que escolher videochamada não encontra vaga e a tela sugere áudio e PDF.</p>'}
