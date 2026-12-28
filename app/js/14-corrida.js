@@ -883,6 +883,9 @@ const CARD_STATS = [
   ['data', 'Data'],
   ['logo', 'Logo Nexos'],
   ['slogan', 'Slogan'],
+  ['nome', 'Meu nome'],
+  ['treino', 'Nome do treino'],
+  ['faixa', 'Faixa do treino'],
 ];
 // modelos do card (inspirados nos stickers de corrida, com a cara da Nexos)
 const CARD_LAYOUTS = [
@@ -2967,6 +2970,9 @@ async function desenharCard(cv, c, o) {
         .join('  ·  ');
     txt(linhaS, W / 2, yb + 100, `800 36px ${FB}`, tx, 'center', 4);
     logo(W / 2, yb + 170, 180);
+  } else if (L.startsWith('n_')) {
+    // modelos novos (31zz33-cards-novos.js)
+    await cnCardDesenhar({ ctx, W, H, post, o, c, V, txt, larg, tx, sub, AC, branco, FB, FH, FM, logo, corta });
   } else if (L.startsWith('hx_')) {
     // card de Hyrox (31zz24-hyrox-card.js)
     hxCardDesenhar({ ctx, W, H, post, o, c, V, txt, larg, tx, AC, branco, FB, FH, logoTexto, dataTxt, yTopo, cabe });
@@ -3698,6 +3704,8 @@ async function cardContexto(c) {
     i--;
   }
   if (n >= 3) X.const = { n, treinos, sem: cont.slice(-16) };
+  // Meu ano, Capítulo e Meu pódio (31zz33-cards-novos.js)
+  if (ehCorrida) Object.assign(X, cnContexto(c, hist, corre));
   // mesmo percurso: a corrida mais recente no mesmo trajeto em que ela foi mais devagar
   if (c.tipo !== 'esteira' && c.rota && c.rota.length > 5 && c.duracao_s) {
     const cand = antes
@@ -3870,7 +3878,7 @@ async function abrirCardCorrida(c, plano) {
       st.stats || {},
     ),
   };
-  if (!CARD_LAYOUTS.some(([k]) => k === o.layout)) o.layout = 'classico';
+  if (!CARD_LAYOUTS.some(([k]) => k === o.layout) && !(o.layout.startsWith('n_') && cnLigado())) o.layout = 'classico';
   if (c._bike) {
     // pedal: começa com distância, velocidade e tempo; a bike indoor (sem mapa) com tempo, FC, calorias, cadência e potência
     const Vb = cardValores(c),
@@ -3928,6 +3936,9 @@ async function abrirCardCorrida(c, plano) {
     c._forca || c._ativ || c._bike || c._hxm
       ? {}
       : await Promise.race([cardContexto(c).catch(() => ({})), new Promise((res) => setTimeout(() => res({}), 5000))]);
+  cnPreparar(c, plano);
+  // opções dos modelos novos começam ligadas (a escolha do atleta fica guardada com as outras)
+  if (!c._hxm) CN_CHAVES.forEach((k) => o.stats[k] == null && (o.stats[k] = true));
   // corrida com recorde abre direto no card do recorde
   if (c._x.recorde) o.layout = 'recorde';
   const temParc = (c.parciais || []).length >= 2;
@@ -3978,6 +3989,8 @@ async function abrirCardCorrida(c, plano) {
               (k !== 'velocidade' || !!cardVel(c)) &&
               (k !== 'gigante' || !!V.dist),
           );
+  // modelos novos (em teste): entram no começo da galeria
+  if (modelos.length && modelos[0][0] !== 'atividade' && !c._hxm) modelos.unshift(...cnModelos(c, V));
   if (!c._hxm && !c._x.recorde && temTiros && c._serie.rep) o.layout = 'tiros';
   if (!modelos.some(([k]) => k === o.layout))
     o.layout = modelos.some(([k]) => k === 'classico') ? 'classico' : modelos[0][0];
@@ -3986,15 +3999,17 @@ async function abrirCardCorrida(c, plano) {
   const disponivel0 = (k) =>
     c._hxm
       ? hxCardDisp(k, V)
-      : c._ativ
-        ? ['dist', 'tempo', 'fc', 'kcal', 'data', 'logo'].includes(k) && (k === 'data' || k === 'logo' || !!V[k])
-        : c._forca
-          ? k === 'logo' || k === 'data' || (k === 'tempo' && !!V.tempo)
-          : k === 'rota'
-            ? c.rota && c.rota.length > 1
-            : k === 'data' || k === 'logo'
-              ? true
-              : !!V[k];
+      : CN_CHAVES.includes(k)
+        ? modelos.some(([m]) => m.startsWith('n_')) && cnDisp(k, c)
+        : c._ativ
+          ? ['dist', 'tempo', 'fc', 'kcal', 'data', 'logo'].includes(k) && (k === 'data' || k === 'logo' || !!V[k])
+          : c._forca
+            ? k === 'logo' || k === 'data' || (k === 'tempo' && !!V.tempo)
+            : k === 'rota'
+              ? c.rota && c.rota.length > 1
+              : k === 'data' || k === 'logo'
+                ? true
+                : !!V[k];
   openSheet(
     `<p class="eyebrow">Compartilhar</p><div class="h2" style="margin-top:4px">${c._forca || c._ativ ? 'Card do treino' : c._bike ? (ehBikeIndoor(c) ? 'Card da bike indoor' : 'Card do pedal') : 'Card da corrida'}</div>
     <div class="card-prev ${o.fundo === 'transparente' ? 'xadrez' : ''}" id="cd-prev"><canvas id="cd-cv"></canvas></div>
