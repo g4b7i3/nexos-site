@@ -310,7 +310,7 @@ function orbitaRoleta(arco, passo, ini) {
   if (n < 2) return;
   let off = 0;
   try {
-    off = +sessionStorage.getItem('nx-orbita-giro') || 0;
+    off = +sessionStorage.getItem('nx-orbita-giro2') || 0;
   } catch {}
   const pinta = () => {
     its.forEach((el, i) => {
@@ -328,7 +328,7 @@ function orbitaRoleta(arco, passo, ini) {
   };
   const guarda = () => {
     try {
-      sessionStorage.setItem('nx-orbita-giro', String(Math.round(off)));
+      sessionStorage.setItem('nx-orbita-giro2', String(Math.round(off)));
     } catch {}
   };
   let quadro = 0;
@@ -449,13 +449,14 @@ function orbitaStaffHoje(pedem) {
     return b && !b.hidden ? b.textContent.trim() : '';
   };
   const itens = [
+    // seis aparecem de início; o sétimo (Mensagens, que também está na barra de baixo) aparece ao girar
     ['#/alunos', 'alunos', 'Atletas', selo('#/alunos')],
-    ['#/mensagens', 'conversa', 'Mensagens', selo('#/mensagens')],
     ['#/contato', 'feedback', 'Feedback dos treinos', S.cache.contatoAtrasados || ''],
-    ['#/agentes', 'agentes', 'Agentes', ''],
-    ['#/agenda', 'agenda', 'Agenda', ''],
     ['#/relatorios', 'evolucao', 'Evolução dos alunos', ''],
     ['#/volume', 'volume', 'Volume de corrida', ''],
+    ['#/agentes', 'agentes', 'Agentes', ''],
+    ['#/agenda', 'agenda', 'Agenda', ''],
+    ['#/mensagens', 'conversa', 'Mensagens', selo('#/mensagens')],
   ];
   const passo = 21,
     ini = -52.5;
