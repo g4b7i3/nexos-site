@@ -1497,8 +1497,9 @@ async function desenharCard(cv, c, o) {
       ctx.stroke(new Path2D(P));
       ctx.restore();
     }
-    // sem as faixas quando o card já tem localização no alto ou a fita da medalha, para não poluir
-    if (c.tipo !== 'bike' && !o.local && L !== 'recibo')
+    // as três faixas saíram dos cards de corrida (não fazem parte da marca); ficam só nos de força e de outros treinos.
+    // Sem as faixas também quando o card já tem localização no alto, para não poluir
+    if ((c._forca || c._ativ) && c.tipo !== 'bike' && !o.local && L !== 'recibo')
       [0, 1, 2].forEach((k) => {
         ctx.globalAlpha = 1 - k * 0.32;
         ctx.fillStyle = AC;
