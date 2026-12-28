@@ -3580,7 +3580,7 @@ async function cardContexto(c) {
   const [hist, ses, memb, vo2] = await Promise.all([
     sb
       .from('nx_corridas')
-      .select('id,data,tipo,distancia_m,duracao_s,parciais')
+      .select('id,data,tipo,distancia_m,duracao_s,parciais,plano_id,avulsa')
       .eq('aluno_id', c.aluno_id)
       .lt('data', fimSem.toISOString())
       .order('data', { ascending: false })
@@ -3705,7 +3705,7 @@ async function cardContexto(c) {
   }
   if (n >= 3) X.const = { n, treinos, sem: cont.slice(-16) };
   // Meu ano, Capítulo e Meu pódio (31zz33-cards-novos.js)
-  if (ehCorrida) Object.assign(X, cnContexto(c, hist, corre));
+  if (ehCorrida) Object.assign(X, cnContexto(c, hist, corre), await cnContextoMais(c, hist, corre).catch(() => ({})));
   // mesmo percurso: a corrida mais recente no mesmo trajeto em que ela foi mais devagar
   if (c.tipo !== 'esteira' && c.rota && c.rota.length > 5 && c.duracao_s) {
     const cand = antes
@@ -3936,7 +3936,7 @@ async function abrirCardCorrida(c, plano) {
     c._forca || c._ativ || c._bike || c._hxm
       ? {}
       : await Promise.race([cardContexto(c).catch(() => ({})), new Promise((res) => setTimeout(() => res({}), 5000))]);
-  cnPreparar(c, plano);
+  await cnPreparar(c, plano);
   // opções dos modelos novos começam ligadas (a escolha do atleta fica guardada com as outras)
   if (!c._hxm) CN_CHAVES.forEach((k) => o.stats[k] == null && (o.stats[k] = true));
   // corrida com recorde abre direto no card do recorde
@@ -3991,6 +3991,8 @@ async function abrirCardCorrida(c, plano) {
           );
   // modelos novos (em teste): entram no começo da galeria
   if (modelos.length && modelos[0][0] !== 'atividade' && !c._hxm) modelos.unshift(...cnModelos(c, V));
+  // Na chuva guardado de outra corrida: nesta, só depois de o atleta confirmar que choveu
+  if (o.layout === 'n_chuva' && cnChuvaResp(c) !== 's') o.layout = 'classico';
   if (!c._hxm && !c._x.recorde && temTiros && c._serie.rep) o.layout = 'tiros';
   if (!modelos.some(([k]) => k === o.layout))
     o.layout = modelos.some(([k]) => k === 'classico') ? 'classico' : modelos[0][0];
@@ -4127,6 +4129,7 @@ async function abrirCardCorrida(c, plano) {
       r.querySelector('#cd-gal').onclick = (e) => {
         const b = e.target.closest('[data-lay]');
         if (!b) return;
+        if (b.dataset.lay === 'n_chuva' && cnChuvaResp(c) !== 's') return cnChuvaPerguntar(r, c, () => b.click());
         o.layout = b.dataset.lay;
         r.querySelectorAll('#cd-gal [data-lay]').forEach((x) => x.classList.toggle('on', x === b));
         const mf = r.querySelector('#cd-musc-f');

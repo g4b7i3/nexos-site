@@ -46324,3 +46324,212 @@ html.nx-demo:not(.com-rolar) body {
 .cg-it[hidden] {
   display: none;
 }
+
+/* card Na chuva: pergunta de confirmação antes de usar o modelo */
+.cd-chuva-q {
+  margin: 8px 0 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line, rgba(11, 24, 52, 0.14));
+  background: color-mix(in srgb, var(--acc, #0b62d6) 7%, transparent);
+}
+.cd-chuva-q p {
+  margin-top: 4px;
+}
+
+/* aviso em slides dos cards novos (#/novidade-cards): fundo azul da marca, uma tela por vez, de lado */
+.nvc {
+  position: relative;
+  margin: -6px -16px 0;
+  height: calc(100dvh - 150px - env(safe-area-inset-bottom));
+  min-height: 520px;
+  border-radius: 22px;
+  overflow: hidden;
+  color: #eef3fb;
+  background: linear-gradient(160deg, #0d2a5e, #040a18 62%);
+}
+.nvc-trilho {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.nvc-trilho::-webkit-scrollbar {
+  display: none;
+}
+.nvc-sl {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 44px 22px 70px;
+}
+.nvc-barras {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 46px;
+  display: flex;
+  gap: 3px;
+  z-index: 2;
+}
+.nvc-barras i {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.28);
+}
+.nvc-barras i.on {
+  background: #fff;
+}
+.nvc-x {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 18px;
+  text-decoration: none;
+}
+.nvc-nav {
+  position: absolute;
+  bottom: 14px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 14px;
+  z-index: 2;
+}
+.nvc-nav button {
+  font: 700 14px var(--f-b, inherit);
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border: 0;
+  border-radius: 99px;
+  padding: 10px 16px;
+}
+.nvc-nav button:disabled {
+  opacity: 0.3;
+}
+.nvc h1 {
+  font-family: var(--f-h, inherit);
+  font-weight: 800;
+  font-size: clamp(24px, 7.6vw, 34px);
+  line-height: 1.12;
+  color: #fff;
+}
+.nvc-sobre {
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #46d6ff;
+  margin-bottom: 10px;
+}
+.nvc-lead {
+  margin-top: 12px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: #d5deee;
+}
+.nvc-lead.nvc-peq {
+  font-size: 13.5px;
+  color: #9fb0cc;
+}
+.nvc-passe {
+  margin-top: 22px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #9fb0cc;
+}
+.nvc-leque {
+  position: relative;
+  height: 36%;
+  min-height: 170px;
+  margin-bottom: 26px;
+}
+.nvc-leque img {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  width: auto;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  transform-origin: 50% 120%;
+}
+.nvc-leque img:nth-child(1) {
+  transform: translateX(-50%) rotate(-13deg) translateX(-34%);
+}
+.nvc-leque img:nth-child(3) {
+  transform: translateX(-50%) rotate(13deg) translateX(34%);
+}
+.nvc-leque img:nth-child(2) {
+  transform: translateX(-50%);
+  z-index: 1;
+}
+.nvc-g {
+  display: grid;
+  gap: 14px;
+}
+.nvc-g2 {
+  grid-template-columns: 1fr 1fr;
+}
+.nvc-g3 {
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+.nvc-g1 figure {
+  width: 74%;
+  margin: 0 auto;
+}
+.nvc figure {
+  min-width: 0;
+  margin: 0;
+}
+.nvc figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+}
+.nvc figcaption {
+  margin-top: 9px;
+}
+.nvc figcaption b {
+  display: block;
+  font-family: var(--f-h, inherit);
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.2;
+  color: #fff;
+}
+.nvc figcaption span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.38;
+  color: #c6d1e6;
+}
+.nvc-g3 figcaption b {
+  font-size: 12px;
+}
+.nvc-g3 figcaption span {
+  font-size: 11.5px;
+}
+.nvc-g1 figcaption b {
+  font-size: 18px;
+}
+.nvc-g1 figcaption span {
+  font-size: 14.5px;
+}

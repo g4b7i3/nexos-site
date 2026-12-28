@@ -4,10 +4,13 @@
 
 // em teste: por enquanto só a conta de aluno do Gabriel Vinícius vê os modelos novos. Lista vazia = todos.
 const CN_TESTE = ['9a921ee2-7964-4a2b-aaa7-cb3d65fd38b8'];
+// liberação para todos: 2 de janeiro de 2027 (meia-noite do aparelho). A partir daí a lista de teste não vale mais.
+const CN_DIA = new Date(2027, 0, 2).getTime();
 const cnLigado = () => {
   try {
     if (localStorage.getItem('nx-cn') === '1') return true;
   } catch {}
+  if (Date.now() >= CN_DIA) return true;
   // a demonstração pública usa uma cópia da conta de teste: enquanto os modelos estão em teste, ela não mostra
   return !CN_TESTE.length || (!window.NX_DEMO && !!(S.user && CN_TESTE.includes(S.user.id)));
 };
@@ -26,6 +29,16 @@ const CN_LAYOUTS = [
   ['n_telem', 'Telemetria'],
   ['n_pista', 'Na pista'],
   ['n_placa', 'Placa'],
+  ['n_marco', 'Marco na Nexos'],
+  ['n_mes', 'Mês fechado'],
+  ['n_antes', 'Antes e agora'],
+  ['n_metade', 'Segunda metade mais forte'],
+  ['n_semana', 'Semana da planilha'],
+  ['n_faltam', 'Faltam tantos dias'],
+  ['n_clube5', 'Clube das 5'],
+  ['n_chuva', 'Na chuva'],
+  ['n_tenis', 'Meu tênis'],
+  ['n_andares', 'Subida em andares'],
 ];
 // opções de "O que aparece" que só valem nos modelos novos
 const CN_CHAVES = ['nome', 'treino', 'faixa', 'slogan'];
@@ -143,6 +156,153 @@ function cnKmDosPontos(rota, nKm) {
   const tot = d[d.length - 1] || 1;
   return d.map((x) => Math.min(nKm - 1, Math.floor((x / tot) * nKm)));
 }
+/** duas metades da corrida: vs = ritmo de cada km (s/km). Devolve { a, b, dif, desde } quando a segunda metade foi
+    pelo menos 3 s/km mais rápida; senão null. Com número ímpar de km, o do meio fica fora das duas. */
+function cnMetades(vs) {
+  const n = (vs || []).length;
+  if (n < 4) return null;
+  const m = Math.floor(n / 2),
+    med = (x) => x.reduce((p, q) => p + q, 0) / x.length,
+    a = med(vs.slice(0, m)),
+    b = med(vs.slice(n - m));
+  const dif = Math.round(a) - Math.round(b);
+  return dif >= 3 ? { a: Math.round(a), b: Math.round(b), dif, desde: n - m + 1 } : null;
+}
+/** antes e agora: a corrida mais antiga de distância parecida (até 10% de diferença), feita pelo menos 60 dias antes
+    e mais lenta que a de agora por 3 s/km ou mais. corridas = [{ data, distancia_m, duracao_s }] */
+function cnAntes(corridas, c) {
+  if (!c || !c.distancia_m || !c.duracao_s) return null;
+  const t = Date.parse(c.data),
+    agora = c.duracao_s / (c.distancia_m / 1000);
+  const cand = (corridas || [])
+    .filter(
+      (h) =>
+        h &&
+        h.distancia_m > 0 &&
+        h.duracao_s > 0 &&
+        Math.abs(h.distancia_m / c.distancia_m - 1) <= 0.1 &&
+        t - Date.parse(h.data) >= 60 * 864e5,
+    )
+    .sort((x, y) => Date.parse(x.data) - Date.parse(y.data));
+  if (!cand.length) return null;
+  const h = cand[0],
+    antes = h.duracao_s / (h.distancia_m / 1000);
+  // ritmo impossível (erro de GPS) não serve de comparação
+  if (antes < 150 || antes > 900) return null;
+  const dif = Math.round(antes) - Math.round(agora);
+  return dif >= 3
+    ? {
+        antes: Math.round(antes),
+        agora: Math.round(agora),
+        dif,
+        data: h.data,
+        meses: Math.max(2, Math.round((t - Date.parse(h.data)) / (30.44 * 864e5))),
+      }
+    : null;
+}
+/** o mês da corrida até ela: só nos 3 últimos dias do mês e com 4 corridas ou mais.
+    corridas = [{ id, data, distancia_m, duracao_s }]; P(data) devolve { ano, mes, dia } na hora do atleta */
+function cnMes(corridas, c, P) {
+  const eu = P(c.data),
+    ult = new Date(eu.ano, eu.mes + 1, 0).getDate(),
+    lim = Date.parse(c.data);
+  if (eu.dia < ult - 2) return null;
+  const dias = new Set(),
+    vistas = new Set();
+  let km = 0,
+    seg = 0,
+    n = 0,
+    longa = 0;
+  [...(corridas || []), c].forEach((h) => {
+    if (!h || !h.distancia_m || vistas.has(h.id) || Date.parse(h.data) > lim) return;
+    const q = P(h.data);
+    if (q.ano !== eu.ano || q.mes !== eu.mes) return;
+    vistas.add(h.id);
+    dias.add(q.dia);
+    km += h.distancia_m / 1000;
+    seg += h.duracao_s || 0;
+    longa = Math.max(longa, h.distancia_m / 1000);
+    n++;
+  });
+  if (n < 4) return null;
+  return {
+    ano: eu.ano,
+    mes: eu.mes,
+    dia: eu.dia,
+    ult,
+    km,
+    seg,
+    n,
+    longa,
+    dias: [...dias].sort((x, y) => x - y),
+    sem0: (new Date(eu.ano, eu.mes, 1).getDay() + 6) % 7,
+  };
+}
+/** marco de quilômetros: o maior marco (100, 250, 500, 1.000 e depois a cada 500) cruzado nesta corrida, ou null */
+function cnMarco(kmAntes, kmDepois) {
+  if (!(kmDepois > kmAntes)) return null;
+  const marcos = [100, 250, 500];
+  for (let m = 1000; m <= kmDepois; m += 500) marcos.push(m);
+  const ok = marcos.filter((m) => kmAntes < m && kmDepois >= m);
+  return ok.length ? ok[ok.length - 1] : null;
+}
+/** chuva pelo código do tempo (padrão da Organização Meteorológica): devolve o nome da chuva ou null.
+    Garoa fraca (51) fica de fora: é o caso em que o registro mais erra. */
+function cnChuva(cod) {
+  if (cod == null) return null;
+  const T = {
+    53: 'garoa',
+    55: 'garoa forte',
+    61: 'chuva fraca',
+    63: 'chuva moderada',
+    65: 'chuva forte',
+    80: 'pancadas de chuva',
+    81: 'pancadas de chuva',
+    82: 'pancadas fortes',
+    95: 'chuva com trovoada',
+    96: 'chuva com trovoada',
+    99: 'chuva com trovoada',
+  };
+  return T[cod] || null;
+}
+/** subida em andares de prédio (3 m por andar); menos de 5 andares não vira card */
+function cnAndares(m) {
+  const n = Math.round((+m || 0) / 3);
+  return n >= 5 ? n : 0;
+}
+/** semana da planilha: planos = treinos de corrida da semana [{ id, data: 'AAAA-MM-DD', titulo }],
+    corridas = corridas da semana [{ id, data, plano_id, avulsa }], diaDe(data) = 'AAAA-MM-DD'.
+    Um treino conta como feito com corrida ligada a ele ou com corrida no dia, sem ser avulsa (a regra do app). */
+function cnSemanaPl(planos, corridas, c, diaDe) {
+  const lig = new Set(),
+    dias = new Set();
+  [...(corridas || []), c].forEach((h) => {
+    if (!h) return;
+    if (h.plano_id) lig.add(h.plano_id);
+    else if (!h.avulsa) dias.add(diaDe(h.data));
+  });
+  const itens = (planos || [])
+    .slice()
+    .sort((x, y) => (x.data < y.data ? -1 : x.data > y.data ? 1 : 0))
+    .map((p) => ({
+      data: p.data,
+      titulo: p.titulo || '',
+      feito: lig.has(p.id) || dias.has(p.data),
+      hoje: !!c.plano_id && p.id === c.plano_id,
+    }));
+  if (itens.length < 2 || !itens.some((i) => i.hoje)) return null;
+  return { itens, total: itens.length, feitos: itens.filter((i) => i.feito).length, hoje: itens.find((i) => i.hoje) };
+}
+/** dias que faltam para a próxima prova da planilha (até 200 dias à frente).
+    provas = [{ data: 'AAAA-MM-DD', titulo, distancia_km }]; dia = dia da corrida 'AAAA-MM-DD' */
+function cnFaltam(provas, dia) {
+  const d0 = Date.parse(dia + 'T12:00:00Z');
+  const prox = (provas || [])
+    .map((p) => ({ ...p, dias: Math.round((Date.parse(p.data + 'T12:00:00Z') - d0) / 864e5) }))
+    .filter((p) => p.dias >= 1 && p.dias <= 200)
+    .sort((x, y) => x.dias - y.dias)[0];
+  return prox ? { dias: prox.dias, titulo: prox.titulo || '', km: +prox.distancia_km || 0, data: prox.data } : null;
+}
 /* cardsnovos:puro:fim */
 
 /** dados de outras corridas para Meu ano, Capítulo e Meu pódio (chamado dentro de cardContexto) */
@@ -166,12 +326,115 @@ function cnContexto(c, hist, corre) {
       const p = cnPodio(tempos, m[d], c.data);
       if (p) X.podio = { ...p, d, nome };
     }
+    const lim = dt.getTime(),
+      todas = hist.filter(corre);
+    X.antes = cnAntes(
+      todas.filter((h) => h.id !== c.id),
+      c,
+    );
+    X.mes = cnMes(todas, c, (d) => {
+      const x = new Date(d);
+      return { ano: x.getFullYear(), mes: x.getMonth(), dia: x.getDate() };
+    });
+    // marco: quilômetros somados no app até antes desta corrida e depois dela
+    const kmAntes = todas
+      .filter((h) => h.id !== c.id && new Date(h.data).getTime() < lim)
+      .reduce((p, h) => p + h.distancia_m / 1000, 0);
+    // com o histórico cortado no limite da busca, a soma ficaria menor que a real: sem marco
+    if (hist.length < 800) X.marco = cnMarco(kmAntes, kmAntes + c.distancia_m / 1000);
   } catch {}
   return X;
 }
-/** leitura do treino da planilha (só para a corrida do próprio atleta, que é quem tem as faixas no perfil) */
-function cnPreparar(c, plano) {
+/** dados que pedem outras buscas: a semana da planilha, a próxima prova e o tênis da corrida */
+async function cnContextoMais(c, hist, corre) {
+  const X = {};
+  if (!cnLigado() || !corre(c)) return X;
+  const dt = new Date(c.data),
+    ini = inicioSemana(dt);
+  ini.setHours(0, 0, 0, 0);
+  const dia = isoDia(dt),
+    fimS = isoDia(new Date(ini.getTime() + 6 * 864e5)),
+    ate = isoDia(new Date(dt.getTime() + 200 * 864e5));
+  const [pl, tn] = await Promise.all([
+    sb
+      .from('nx_plano_corrida')
+      .select('id,data,tipo,titulo,distancia_km,liberado')
+      .eq('aluno_id', c.aluno_id)
+      .gte('data', isoDia(ini))
+      .lte('data', ate)
+      .then(
+        (r) => r.data || [],
+        () => [],
+      ),
+    c.tenis_id && typeof tnCarregar === 'function' ? tnCarregar(c.aluno_id).catch(() => []) : Promise.resolve([]),
+  ]);
+  try {
+    const libs = pl.filter((p) => p.liberado !== false);
+    // treinos de corrida da semana (folga, força e os extras ficam de fora)
+    const FORA = ['folga', 'forca', 'alongamento', 'mobilidade', 'descanso', 'yoga', 'caminhada'];
+    const sem = libs.filter((p) => p.data >= isoDia(ini) && p.data <= fimS && !FORA.includes(p.tipo));
+    const corrS = hist.filter((h) => corre(h) && new Date(h.data) >= ini && isoDia(h.data) <= fimS);
+    X.semPl = cnSemanaPl(sem, corrS, c, isoDia);
+    X.faltam = cnFaltam(
+      libs.filter((p) => p.tipo === 'prova'),
+      dia,
+    );
+    const t = tn.find((x) => x.id === c.tenis_id);
+    if (t && t.km > 0) X.tenis = { nome: t.nome || '', km: t.km };
+  } catch {}
+  return X;
+}
+/** resposta do atleta à pergunta "estava chovendo mesmo?" nesta corrida: 's', 'n' ou '' (ainda não respondeu) */
+const cnChuvaResp = (c) => {
+  try {
+    return localStorage.getItem('nx-card-chuva-' + c.id) || '';
+  } catch {
+    return '';
+  }
+};
+/** o card Na chuva só é escolhido depois de o atleta confirmar que choveu: o registro do tempo pode errar */
+function cnChuvaPerguntar(r, c, depois) {
+  const gal = r.querySelector('#cd-gal');
+  let q = r.querySelector('#cd-chuva-q');
+  if (!q) {
+    q = document.createElement('div');
+    q.id = 'cd-chuva-q';
+    q.className = 'cd-chuva-q';
+    gal.after(q);
+  }
+  q.innerHTML = `<b>Estava chovendo mesmo?</b><p class="small">O registro do tempo marcou ${esc(c._cn.chuva)} na hora e no lugar da sua corrida. Ele pode errar, então confirme antes de usar este card.</p><div class="row" style="gap:8px;margin-top:10px"><button type="button" class="btn sm grow" data-ch="s">Sim, estava</button><button type="button" class="btn ghost sm grow" data-ch="n">Não estava</button></div>`;
+  q.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  q.onclick = (e) => {
+    const b = e.target.closest('[data-ch]');
+    if (!b) return;
+    try {
+      localStorage.setItem('nx-card-chuva-' + c.id, b.dataset.ch);
+    } catch {}
+    q.remove();
+    if (b.dataset.ch === 's') return depois();
+    const bt = gal.querySelector('[data-lay="n_chuva"]');
+    if (bt) bt.remove();
+    toast('Certo. Tirei o card Na chuva desta corrida.');
+  };
+}
+/** leitura do treino da planilha (só para a corrida do próprio atleta, que é quem tem as faixas no perfil)
+    e o tempo na hora da corrida (para o card Na chuva) */
+async function cnPreparar(c, plano) {
   c._cn = {};
+  try {
+    if (cnLigado() && cnChuvaResp(c) !== 'n' && !c._bike && !c._ativ && !c._forca) {
+      // no máximo 2,5 s de espera pelo registro do tempo (corrida vinda da Garmin não consulta o tempo fora do app)
+      const cl = await Promise.race([
+        climaDe(c).catch(() => null),
+        new Promise((res) => setTimeout(() => res(null), 2500)),
+      ]);
+      const ch = cl && cl.fonte === 'clima' ? cnChuva(cl.cod) : null;
+      if (ch) {
+        c._cn.chuva = ch;
+        c._cn.temp = cl.temp;
+      }
+    }
+  } catch {}
   try {
     if (!cnLigado() || !plano || !S.user || c.aluno_id !== S.user.id) return;
     const perfil = typeof perfilCorrida === 'function' ? perfilCorrida(S.me) : null;
@@ -211,6 +474,19 @@ function cnModelos(c, V) {
     n_telem: true,
     n_pista: km >= 0.4,
     n_placa: km >= 1,
+    n_marco: !!X.marco,
+    n_mes: !!X.mes,
+    n_antes: !!X.antes,
+    n_metade: !!cnMetades(parcKm(c).map((p) => p.v)),
+    n_semana: !!X.semPl,
+    n_faltam: !!X.faltam,
+    n_clube5: (() => {
+      const h = new Date(c.data).getHours();
+      return h === 4 || h === 5;
+    })(),
+    n_chuva: !!(c._cn && c._cn.chuva),
+    n_tenis: !!X.tenis,
+    n_andares: c.tipo !== 'esteira' && cnAndares(c.elevacao_m) > 0,
   };
   return CN_LAYOUTS.filter(([k]) => pode[k]);
 }
@@ -219,7 +495,9 @@ const cnDisp = (k, c) =>
     ? true
     : k === 'nome'
       ? !!(S.me && S.me.nome && S.user && c.aluno_id === S.user.id)
-      : !!(c._cn && c._cn.leit);
+      : k === 'treino'
+        ? !!((c._cn && c._cn.leit) || (c._x && c._x.semPl))
+        : !!(c._cn && c._cn.leit);
 
 // continentes: os contornos (app/dados/terra.json) são pintados uma vez numa folha plana de 1440 × 720
 // (4 pontos por grau) e consultados ponto a ponto na hora de desenhar o globo
@@ -1067,5 +1345,410 @@ async function cnCardDesenhar(K) {
       );
     marca();
   }
+  // texto em arco, centrado no alto de um círculo
+  const arcoTxt = (str, cx, cy, R, f, cor, esp) => {
+    const ws = [...str].map((ch) => larg(ch, f) + esp),
+      tot = ws.reduce((p, q) => p + q, 0);
+    let ang = -tot / 2 / R;
+    [...str].forEach((ch, i) => {
+      ang += ws[i] / 2 / R;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      txt(ch, 0, -R, f, cor, 'center');
+      ctx.restore();
+      ang += ws[i] / 2 / R;
+    });
+  };
+  const pilula = (rot, x, y) => {
+    const wr = larg(rot, fb(10), 2.2) + 26;
+    caixa(x, y, wr, 28, 14, branco ? 'rgba(70,214,255,.2)' : 'rgba(11,98,214,.12)', AC, 1.2);
+    txt(rot, x + wr / 2 + 1, y + 18.5, fb(10), AC, 'center', 2.2);
+  };
+  const tracoP = (d, cor, lw, fill) => {
+    if (!window.Path2D) return;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    const pp = new Path2D(d);
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill(pp);
+    }
+    ctx.strokeStyle = cor;
+    ctx.lineWidth = lw;
+    ctx.stroke(pp);
+    ctx.restore();
+  };
+  const MESES = [
+    'janeiro',
+    'fevereiro',
+    'março',
+    'abril',
+    'maio',
+    'junho',
+    'julho',
+    'agosto',
+    'setembro',
+    'outubro',
+    'novembro',
+    'dezembro',
+  ];
+  if (L === 'n_metade') {
+    const M = cnMetades(vs);
+    pilula('SEGUNDA METADE MAIS FORTE', 40, 206);
+    txt('1ª METADE', 40, 276, fb(10), al(0.7), 'left', 2);
+    txt(paceTxt(M.a), 40, 310, fh(28, 700), al(0.75), 'left');
+    txt('2ª METADE', 200, 276, fb(10), AC, 'left', 2);
+    txt(paceTxt(M.b), 200, 316, fh(40), AC, 'left');
+    tracoP('M150,298 h30 m-8,-7 l8,7 l-8,7', tx, 2.2);
+    const h1 = 20,
+      h2 = Math.min(44, 20 + M.dif * 1.4);
+    caixa(40, 392 - h1, 136, h1, 5, al(0.4));
+    caixa(184, 392 - h2, 136, h2, 5, AC);
+    txt(`${M.dif} s por km mais rápido`, 40, 426, fh(15, 700), tx, 'left');
+    txt(`do quilômetro ${M.desde} até o fim`, 40, 446, fb(12, 600), al(0.8), 'left');
+    const r2 = resumo();
+    if (r2) txt(r2, 40, 486, fb(12.5, 700), al(0.9), 'left');
+    marca();
+  } else if (L === 'n_tenis') {
+    const T = X.tenis;
+    ctx.save();
+    ctx.translate(52, 196);
+    tracoP('M8,74 C6,58 10,40 20,28 L44,34 C56,52 78,62 104,68 L150,78 C170,82 184,92 186,106 L8,106 Z', tx, 3);
+    tracoP('M8,92 H184', AC, 3);
+    tracoP('M58,44 l14,-8 M72,52 l14,-8 M88,59 l13,-8', tx, 2.2);
+    ctx.restore();
+    txt('MEU TÊNIS', 40, 340, fb(10.5), al(0.8), 'left', 3);
+    if (T.nome) txt(K.corta(T.nome, fb(17), 280), 40, 364, fb(17), tx, 'left');
+    const kmT = Math.round(T.km).toLocaleString('pt-BR'),
+      fk = fh(cabeF(kmT, fh, 50, 200));
+    txt(kmT, 38, 424, fk, tx, 'left');
+    txt('km', 38 + larg(kmT, fk) + 8, 424, fh(18), tx, 'left');
+    txt('com este par', 40, 450, fb(13, 700), al(0.85), 'left');
+    txt(`+ ${dist} km hoje`, 40, 486, fh(14, 700), AC, 'left');
+    const r2 = resumo(true);
+    if (r2) txt(r2, 320, 486, fb(12, 700), al(0.85), 'right');
+    marca(556);
+  } else if (L === 'n_antes') {
+    const A = X.antes,
+      d0 = new Date(A.data),
+      kmR = String(Math.round(c.distancia_m / 1000));
+    txt(`ANTES E AGORA · ${kmR} KM`, 40, 218, fb(10.5), al(0.85), 'left', 3);
+    txt(
+      `${d0.getDate()} DE ${MESES[d0.getMonth()].toUpperCase()}${d0.getFullYear() !== dt.getFullYear() ? ' DE ' + d0.getFullYear() : ''}`,
+      40,
+      262,
+      fb(10),
+      al(0.7),
+      'left',
+      2,
+    );
+    const fa = fh(30, 700);
+    txt(paceTxt(A.antes), 40, 298, fa, al(0.7), 'left');
+    txt('/km', 40 + larg(paceTxt(A.antes), fa) + 5, 298, fh(12, 700), al(0.7), 'left');
+    ctx.save();
+    ctx.setLineDash([4, 5]);
+    tracoP('M52,318 C52,352 70,366 110,366', al(0.6), 2);
+    ctx.restore();
+    tracoP('M102,359 l9,7 l-9,7', AC, 2.4);
+    txt('HOJE', 124, 346, fb(10), AC, 'left', 2);
+    const fg = fh(46);
+    txt(paceTxt(A.agora), 122, 392, fg, AC, 'left');
+    txt('/km', 122 + larg(paceTxt(A.agora), fg) + 6, 392, fh(15), AC, 'left');
+    txt(`${A.dif} s por km mais rápido`, 40, 440, fh(15, 700), tx, 'left');
+    txt(`na mesma distância, ${A.meses} meses depois`, 40, 460, fb(12, 600), al(0.8), 'left');
+    const r2 = [st.dist !== false ? `${dist} km` : '', st.tempo !== false ? tempo : ''].filter(Boolean).join(' · ');
+    if (r2) txt(r2, 40, 492, fb(12.5, 700), al(0.9), 'left');
+    marca(556);
+  } else if (L === 'n_semana') {
+    const W2 = X.semPl,
+      n = W2.itens.length,
+      DS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+    txt('SEMANA DA PLANILHA', 40, 218, fb(10.5), al(0.85), 'left', 3);
+    const tit = `${W2.feitos} de ${W2.total} treinos`;
+    txt(tit, 40, 266, fh(cabeF(tit, fh, 30, 284)), tx, 'left');
+    const passo = Math.min(73.3, 250 / Math.max(1, n - 1)),
+      rr = Math.min(26, passo * 0.36),
+      x0 = 180 - ((n - 1) * passo) / 2;
+    W2.itens.forEach((it, i) => {
+      const x = x0 + i * passo;
+      if (i < n - 1) linha(x + rr + 4, 330, x + passo - rr - 4, 330, al(0.4), 2, 'butt');
+      if (it.feito) {
+        bola(x, 330, rr, it.hoje ? AC : branco ? 'rgba(255,255,255,.9)' : 'rgba(11,24,52,.85)');
+        tracoP(
+          `M${x - rr * 0.38},${330} l${rr * 0.27},${rr * 0.31} l${rr * 0.5},${-rr * 0.58}`,
+          it.hoje || branco ? '#061021' : '#fff',
+          Math.max(2, rr * 0.13),
+        );
+      } else {
+        ctx.save();
+        ctx.setLineDash([5, 6]);
+        bola(x, 330, rr - 1, null, al(0.6), 2);
+        ctx.restore();
+      }
+      txt(
+        DS[new Date(it.data + 'T12:00:00').getDay()],
+        x + 0.7,
+        330 + rr + 22,
+        fb(n > 5 ? 8.5 : 10),
+        it.hoje ? AC : al(it.feito ? 1 : 0.6),
+        'center',
+        1.5,
+      );
+    });
+    if (st.treino !== false && W2.hoje.titulo) {
+      const ht = `Hoje: ${W2.hoje.titulo}`;
+      txt(K.corta(ht, fh(15, 700), 284), 40, 430, fh(15, 700), tx, 'left');
+    }
+    const r2 = resumo();
+    if (r2) txt(r2, 40, 486, fb(12.5, 700), al(0.9), 'left');
+    marca();
+  } else if (L === 'n_faltam') {
+    const F = X.faltam,
+      dp = new Date(F.data + 'T12:00:00'),
+      // os pontos são os dias: acesos os que já passaram numa janela de até 60 dias antes da prova
+      totalP = 60,
+      passados = Math.max(0, totalP - Math.min(totalP, F.dias));
+    for (let i = 0; i < totalP; i++) {
+      const a = (i / totalP) * Math.PI * 2,
+        on = i < passados;
+      bola(180 + 118 * Math.sin(a), 292 - 118 * Math.cos(a), on ? 3 : 2.2, on ? AC : al(0.35));
+    }
+    txt(F.dias === 1 ? 'FALTA' : 'FALTAM', 181.5, 262, fb(10.5), al(0.85), 'center', 3);
+    txt(String(F.dias), 180, 322, fh(cabeF(String(F.dias), fh, 58, 170)), tx, 'center');
+    txt(F.dias === 1 ? 'DIA' : 'DIAS', 182.5, 346, fb(13), AC, 'center', 5);
+    const nomeP = st.treino !== false && F.titulo ? `para ${F.titulo}` : 'para a minha prova';
+    txt(K.corta(nomeP, fh(15, 700), 300), 180, 452, fh(15, 700), tx, 'center');
+    txt(
+      [F.km ? `${fmtNum(F.km, F.km % 1 ? 1 : 0)} km` : '', `${dp.getDate()} de ${MESES[dp.getMonth()]}`]
+        .filter(Boolean)
+        .join(' · '),
+      180,
+      472,
+      fb(12, 600),
+      al(0.8),
+      'center',
+    );
+    const r2 = resumo();
+    if (r2) txt(r2, 180, 500, fb(12.5, 700), al(0.9), 'center');
+    marca(556);
+  } else if (L === 'n_clube5') {
+    bola(180, 300, 118, placa, tx, 3);
+    bola(180, 300, 108, null, al(0.5), 1);
+    arcoTxt('CLUBE DAS 5', 180, 300, 78, fb(15), tx, 6);
+    txt(hm(dt), 180, 286, fh(38), tx, 'center');
+    const sol2 = branco ? '#ffd9a8' : AC;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(100, 290, 160, 62);
+    ctx.clip();
+    bola(180, 352, 34, null, sol2, 2.6);
+    ctx.restore();
+    for (let a = 20; a <= 160; a += 28) {
+      const q = (a * Math.PI) / 180;
+      linha(180 + 46 * Math.cos(q), 352 - 46 * Math.sin(q), 180 + 58 * Math.cos(q), 352 - 58 * Math.sin(q), sol2, 2.4);
+    }
+    linha(112, 352, 248, 352, tx, 2.4);
+    // a frase só entra quando o sol ainda não tinha nascido no lugar, na hora da largada
+    const P = c.tipo !== 'esteira' ? cnPonto(c) : null;
+    if (P && cnAltSol(P.lat, P.lon, dt.getTime()) < -0.833)
+      txt('LARGADA ANTES DO SOL', 181.5, 448, fb(10.5), AC, 'center', 3);
+    const r2 = resumo();
+    if (r2) txt(r2, 180, 470, fb(12.5, 700), al(0.9), 'center');
+    marca();
+  } else if (L === 'n_mes') {
+    const M = X.mes,
+      kmM = Math.round(M.km).toLocaleString('pt-BR');
+    txt(`MEU ${MESES[M.mes].toUpperCase()}`, 40, 218, fb(10.5), al(0.85), 'left', 3);
+    txt(kmM, 38, 288, fh(cabeF(kmM, fh, 50, 160)), tx, 'left');
+    txt('QUILÔMETROS', 40, 312, fb(13), tx, 'left', 3);
+    'STQQSSD'.split('').forEach((l, i) => txt(l, 214 + i * 17.5, 246, fb(7.5), al(0.6), 'center'));
+    const tem = new Set(M.dias);
+    for (let d = 1; d <= M.ult; d++) {
+      const i = d - 1 + M.sem0,
+        x = 214 + (i % 7) * 17.5,
+        y = 262 + Math.floor(i / 7) * 17.5;
+      if (tem.has(d)) bola(x, y, 5.6, d === M.dia ? AC : tx);
+      else bola(x, y, 2, al(d <= M.dia ? 0.45 : 0.2));
+    }
+    linha(40, 372, 320, 372, al(0.3), 1, 'butt');
+    [
+      ['CORRIDAS', String(M.n), 40, 'left'],
+      ['CORRENDO', fmtHM(M.seg), 150, 'left'],
+      ['MAIS LONGA', `${fmtNum(M.longa, M.longa >= 10 ? 0 : 1)} km`, 320, 'right'],
+    ].forEach(([r, v, x, a]) => {
+      txt(r, x, 398, fb(9.5), al(0.7), a, 2);
+      txt(
+        v,
+        x,
+        424,
+        fh(
+          cabeF(v, (q) => fh(q, 700), 20, 104),
+          700,
+        ),
+        tx,
+        a,
+      );
+    });
+    txt(`+ ${dist} km hoje`, 40, 486, fh(14, 700), AC, 'left');
+    const r2 = resumo(true);
+    if (r2) txt(r2, 320, 486, fb(12, 700), al(0.85), 'right');
+    marca(556);
+  } else if (L === 'n_marco') {
+    for (let a = 0; a < 360; a += 6) {
+      const q = (a * Math.PI) / 180,
+        g = a % 30 === 0;
+      linha(
+        180 + 104 * Math.sin(q),
+        296 - 104 * Math.cos(q),
+        180 + (g ? 118 : 112) * Math.sin(q),
+        296 - (g ? 118 : 112) * Math.cos(q),
+        g ? AC : al(0.5),
+        g ? 2.4 : 1.2,
+      );
+    }
+    bola(180, 296, 94, placa, tx, 2.5);
+    txt('MARCO', 181.7, 262, fb(10.5), AC, 'center', 3.5);
+    const mt = X.marco.toLocaleString('pt-BR');
+    txt(mt, 180, 318, fh(cabeF(mt, fh, 52, 164)), tx, 'center');
+    txt('KM DE NEXOS', 182, 344, fb(12), tx, 'center', 4);
+    const r2 = resumo();
+    if (r2) txt(r2, 180, 462, fb(13, 700), al(0.9), 'center');
+    marca();
+  } else if (L === 'n_chuva') {
+    ctx.save();
+    ctx.translate(0, -46);
+    tracoP(
+      'M112,252 a34,34 0 0 1 62,-22 a44,44 0 0 1 82,10 a28,28 0 0 1 -8,56 h-128 a30,30 0 0 1 -8,-44 z',
+      tx,
+      3,
+      placa,
+    );
+    ctx.restore();
+    let sd = 7;
+    String(c.id || c.data)
+      .split('')
+      .forEach((ch) => (sd = (sd * 31 + ch.charCodeAt(0)) >>> 0));
+    const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0), sd / 4294967296);
+    for (let i = 0; i < 44; i++) {
+      const x = 40 + rnd() * 290,
+        y = 262 + rnd() * 110;
+      linha(x, y, x - 5, y + 15, rnd() < 0.25 ? AC : al([0.35, 0.55, 0.8][Math.floor(rnd() * 3)]), 2);
+    }
+    txt('Na chuva', 180, 424, fh(34), tx, 'center');
+    txt(`${dist} km debaixo de chuva`, 180, 452, fb(14, 700), tx, 'center');
+    txt(
+      [c._cn.temp != null ? `${c._cn.temp} °C` : '', String(c._cn.chuva || '').toUpperCase()]
+        .filter(Boolean)
+        .join(' · '),
+      181,
+      474,
+      fb(10),
+      AC,
+      'center',
+      2.5,
+    );
+    const r2 = resumo(true);
+    if (r2) txt(r2, 180, 500, fb(12.5, 700), al(0.9), 'center');
+    marca(556);
+  } else if (L === 'n_andares') {
+    const n = cnAndares(c.elevacao_m),
+      vis = Math.min(14, n),
+      alt = 240,
+      passoA = (alt - 22) / 14;
+    caixa(56, 196, 94, alt, 6, placa, tx, 2.5);
+    for (let a = 0; a < vis; a++)
+      for (let j = 0; j < 4; j++) caixa(66 + j * 19, 418 - a * passoA, 11, 8.5, 1.5, a === vis - 1 ? AC : al(0.85));
+    linha(40, 436, 320, 436, tx, 2.5);
+    tracoP('M166,418 V214 m-6,8 l6,-8 l6,8', AC, 2.2);
+    txt('SUBIDA', 186, 262, fb(10.5), al(0.85), 'left', 3);
+    txt(String(n), 184, 322, fh(cabeF(String(n), fh, 54, 130)), tx, 'left');
+    txt('ANDARES', 186, 346, fb(13), AC, 'left', 4);
+    txt(`${Math.round(c.elevacao_m)} m de subida`, 186, 384, fb(13, 700), tx, 'left');
+    txt('somados no percurso', 186, 402, fb(12, 600), al(0.8), 'left');
+    const r2 = resumo();
+    if (r2) txt(r2, 180, 486, fb(12.5, 700), al(0.9), 'center');
+    marca();
+  }
   ctx.restore();
+}
+
+/* ---------- aviso em slides: os cards novos de 2027 (#/novidade-cards) ---------- */
+const NVC = {
+  capitulo: ['Capítulo', 'Cada corrida do ano é um capítulo.'],
+  globo: [
+    'Sol no globo',
+    'O globo no instante em que o sol nasceu ou se pôs na sua corrida, com os fusos e a linha entre a noite e o dia.',
+  ],
+  planilha: ['Planilha cumprida', 'O treino da planilha e o seu ritmo dentro da faixa pedida.'],
+  podio: ['Meu pódio', 'Os seus três melhores tempos na distância.'],
+  antes: ['Antes e agora', 'O ritmo da primeira vez naquela distância ao lado do de hoje.'],
+  metade: ['Segunda metade mais forte', 'Para o dia em que você terminou mais rápido do que começou.'],
+  mostrador: ['Mostrador', 'Um traço por quilômetro, mais forte onde você foi mais rápido.'],
+  percurso: ['Percurso pelo ritmo', 'O desenho do percurso engrossa nos trechos mais fortes.'],
+  constel: ['Constelação', 'O percurso vira constelação, uma estrela por quilômetro.'],
+  semana: ['Semana da planilha', 'Um ponto para cada treino da semana.'],
+  faltam: ['Faltam tantos dias', 'A contagem para a prova que está na sua planilha.'],
+  mes: ['Mês fechado', 'O mês inteiro em um card, nos últimos dias dele.'],
+  ano: ['Meu ano', 'Os quilômetros do ano, mês a mês.'],
+  marco: ['Marco na Nexos', 'A corrida em que você cruza 100, 250, 500 ou 1.000 km.'],
+  clube5: ['Clube das 5', 'Para quem larga antes das 6 da manhã.'],
+  chuva: ['Na chuva', 'Para a corrida feita debaixo de chuva.'],
+  andares: ['Subida em andares', 'A subida do percurso em andares de prédio.'],
+  tenis: ['Meu tênis', 'A quilometragem do tênis que você usou.'],
+  telem: ['Telemetria', 'Os números em letra de painel, como num visor.'],
+  bilhete: ['Bilhete', 'A hora em que você saiu e a hora em que chegou.'],
+  carimbo: ['Carimbo', 'A corrida carimbada com a data.'],
+  creditos: ['Créditos', 'Os números como créditos de filme.'],
+  pista: ['Na pista', 'A distância em voltas de pista.'],
+  placa: ['Placa', 'A placa do quilômetro.'],
+};
+const NVC_GRUPOS = [
+  ['globo'],
+  ['capitulo', 'planilha'],
+  ['podio', 'antes'],
+  ['metade', 'mostrador'],
+  ['percurso', 'constel'],
+  ['semana', 'faltam'],
+  ['mes', 'ano'],
+  ['marco', 'clube5'],
+  ['chuva', 'andares'],
+  ['tenis', 'telem'],
+  ['bilhete', 'carimbo'],
+  ['creditos', 'pista', 'placa'],
+];
+function viewNovidadeCards() {
+  const fig = (k) =>
+    `<figure><img src="/app/img/cards27/${k}.jpg" alt="Card ${NVC[k][0]}" loading="lazy" width="432" height="576"><figcaption><b>${NVC[k][0]}</b><span>${NVC[k][1]}</span></figcaption></figure>`;
+  const total = Object.keys(NVC).length;
+  const ja = Date.now() >= CN_DIA;
+  const slides = [
+    `<section class="nvc-sl nvc-capa"><div class="nvc-leque"><img src="/app/img/cards27/constel.jpg" alt=""><img src="/app/img/cards27/globo.jpg" alt=""><img src="/app/img/cards27/capitulo.jpg" alt=""></div><p class="nvc-sobre">Novidade no app</p><h1>${total} cards novos para a sua corrida</h1><p class="nvc-lead">${ja ? 'Já estão na tela de compartilhar, em Modelos 2027.' : 'Chegam no dia 2 de janeiro, na tela de compartilhar.'}</p><p class="nvc-passe">Passe para o lado para ver</p></section>`,
+    ...NVC_GRUPOS.map(
+      (g) => `<section class="nvc-sl"><div class="nvc-g nvc-g${g.length}">${g.map(fig).join('')}</div></section>`,
+    ),
+    `<section class="nvc-sl nvc-fim"><p class="nvc-sobre">${ja ? 'Já no app' : 'A partir de'}</p><h1>${ja ? 'Modelos 2027' : '2 de janeiro'}</h1><p class="nvc-lead">Termine a corrida, toque em compartilhar e escolha Modelos 2027. Todos saem sem fundo, para pôr por cima da sua foto, em story ou em post.</p><p class="nvc-lead nvc-peq">Alguns só aparecem quando a corrida tem o dado que eles mostram, como o percurso gravado, o treino da planilha ou a chuva. Os modelos de 2026 continuam lá.</p><a class="btn" href="#/" style="margin-top:22px;align-self:flex-start">Voltar para a Hoje</a></section>`,
+  ];
+  $app.innerHTML = `<div class="nvc"><a class="nvc-x" href="#/" aria-label="Fechar">✕</a><div class="nvc-barras">${slides.map(() => '<i></i>').join('')}</div><div class="nvc-trilho" tabindex="0" aria-label="Cards novos">${slides.join('')}</div><div class="nvc-nav"><button type="button" data-nvc="-1">Voltar</button><button type="button" data-nvc="1">Avançar</button></div></div>`;
+  const t = $app.querySelector('.nvc-trilho'),
+    bs = [...$app.querySelectorAll('.nvc-barras i')],
+    [ant, prox] = $app.querySelectorAll('.nvc-nav button');
+  const n = bs.length,
+    at = () => Math.round(t.scrollLeft / t.clientWidth),
+    ir = (i) => t.scrollTo({ left: Math.max(0, Math.min(n - 1, i)) * t.clientWidth, behavior: 'smooth' });
+  const pinta = () => {
+    const i = at();
+    bs.forEach((b, k) => b.classList.toggle('on', k <= i));
+    ant.disabled = i === 0;
+    prox.disabled = i === n - 1;
+  };
+  t.addEventListener('scroll', pinta, { passive: true });
+  ant.onclick = () => ir(at() - 1);
+  prox.onclick = () => ir(at() + 1);
+  t.onkeydown = (e) => {
+    if (e.key === 'ArrowRight') ir(at() + 1);
+    if (e.key === 'ArrowLeft') ir(at() - 1);
+  };
+  pinta();
 }
