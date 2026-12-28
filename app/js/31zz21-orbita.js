@@ -313,8 +313,9 @@ function orbitaStaffHoje(pedem) {
     ['#/contato', 'feedback', 'Feedback dos treinos', S.cache.contatoAtrasados || ''],
     ['#/agentes', 'agentes', 'Agentes', ''],
     ['#/agenda', 'agenda', 'Agenda', ''],
+    ['#/relatorios', 'gestao', 'Evolução dos alunos', ''],
   ];
-  const passo = 26,
+  const passo = 22,
     ini = (-passo * (itens.length - 1)) / 2;
   const arco = document.createElement('section');
   arco.className = 'ob-arco ob-arco-eq';
