@@ -1,8 +1,9 @@
 /* ===== Layout Órbita, o visual do tema Nexos 2027 =====
    Uma camada por cima das telas que já existem: nada é refeito, então tudo o que a Hoje e o Mais têm continua lá.
    O tema (e, com ele, o chat e o caderno) entra para o aluno de dois jeitos: na hora, quando ele assiste à
-   apresentação até o fim; ou sozinho, a partir de 31/12/2026, para quem não assistiu. */
-const N27_DIA = new Date(2026, 11, 31).getTime();
+   apresentação até o fim; ou sozinho, desde 28/12/2026, para quem não assistiu. */
+// liberado para todos em 28/12/2026 (antes estava marcado para 31/12)
+const N27_DIA = new Date(2026, 11, 28).getTime();
 const N27_LOCAL = 'nx-apres-2027';
 function n27Liberado() {
   if (typeof DEMO_ON !== 'undefined' && DEMO_ON) return false;
@@ -24,6 +25,19 @@ function n27Marcar(chave) {
   );
 }
 // depois do login: o que a conta já viu vale neste aparelho, e o que só este aparelho sabia vai para a conta
+// Quem ganha o tema Nexos 2027 passa a usar ele na hora, mesmo que estivesse em outro tema (Sonho, Gibi etc.).
+// Acontece uma vez só por conta: depois disso, se o aluno escolher outro tema em Aparência, a escolha dele fica.
+function n27TrocaAuto() {
+  if (!S.me || S.me.papel !== 'aluno' || S.staff || S.espiar) return;
+  if (typeof DEMO_ON !== 'undefined' && DEMO_ON) return;
+  const v = S.me.vistos || {};
+  if (v.tema27auto || !n27Liberado()) return;
+  const d = document.documentElement.dataset;
+  // sai do outro tema e do outro desenho de tela (Bento, Cartaz etc.) e grava a troca na conta
+  if (S.me.layout || (d.layout && d.layout !== 'orbita')) aplicarLayout('');
+  if (S.me.estilo || d.estilo || S.me.layout) aplicarEstilo('', true);
+  n27Marcar('tema27auto');
+}
 function n27DaConta(m) {
   if (!m || m.papel !== 'aluno' || S.espiar) return;
   const v = m.vistos || {};
@@ -37,8 +51,9 @@ function n27DaConta(m) {
   // Natal (ela é decidida antes de saber quem entrou). Tira na hora, sem esperar a próxima abertura
   if ((v.apres27 || v.tema27) && document.documentElement.dataset.sazonal === 'natal')
     aplicarTema(document.documentElement.dataset.tema === 'escuro' ? 'escuro' : 'claro');
+  n27TrocaAuto();
 }
-// 31/12/2026 em diante: quem não assistiu à apresentação recebe o tema novo na primeira vez que abre o app
+// desde 28/12/2026: quem não assistiu à apresentação recebe o tema novo na primeira vez que abre o app
 function n27EntradaTalvez() {
   if (!S.user || !S.me || S.staff || S.espiar || Date.now() < N27_DIA) return false;
   if (typeof DEMO_ON !== 'undefined' && DEMO_ON) return false;
@@ -88,7 +103,7 @@ const orbitaPolar = (cx, cy, r, g) => [cx + r * Math.cos((g * Math.PI) / 180), c
 // Quem escolhe outro tema (o Nexos 2026 também) fica com o visual dele
 function orbitaOn() {
   const d = document.documentElement.dataset;
-  // a equipe já usa o visual novo; o aluno recebe pelo vídeo ou em 31/12
+  // a equipe já usa o visual novo; o aluno também, desde a liberação geral
   return !!(S.user && !S.espiar && (S.staff || n27Liberado()) && !d.estilo);
 }
 // liga ou desliga a camada (e, com ela, a época do ano: o layout novo não tem tema de Natal)

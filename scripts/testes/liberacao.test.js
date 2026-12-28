@@ -14,8 +14,8 @@ const dia = (txt, nome) => {
   return new Date(+m[1], +m[2], +(m[3] || 1));
 };
 const iso = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()} ${d.getHours()}:${d.getMinutes()}`;
-// o tema entra sozinho à meia-noite de 31/12/2026
-assert.strictEqual(iso(dia(orbita, 'N27_DIA')), '2026-12-31 0:0');
+// o tema foi liberado para todos em 28/12/2026 (decisão do Gabriel Vinícius; antes estava marcado para 31/12)
+assert.strictEqual(iso(dia(orbita, 'N27_DIA')), '2026-12-28 0:0');
 // o Feliz Ano Novo vale da meia-noite de 1º/1/2027 até o fim de janeiro
 assert.strictEqual(iso(dia(ano, 'ANO27_INI')), '2027-1-1 0:0');
 assert.strictEqual(iso(dia(ano, 'ANO27_FIM')), '2027-2-1 0:0');

@@ -1,7 +1,7 @@
 /* Nexos App · Apresentação Nexos 2027: um card grande na abertura do app convida para o vídeo (origem do nome e tema
    novo). O vídeo toca deitado, em tela cheia, com os controles escondidos: um toque mostra voltar, pausar, 10 s para trás e para frente e a barra do tempo.
    Aparece para todos os alunos. Quem assiste até o fim sem pular recebe o tema novo na hora: a tela volta
-   a ficar em pé, entra a abertura e o app abre no tema novo. Quem não assiste recebe o tema em 31/12/2026
+   a ficar em pé, entra a abertura e o app abre no tema novo. Quem não assiste recebe o tema do mesmo jeito (liberado para todos em 28/12/2026)
    (n27EntradaTalvez, em 31zz21-orbita.js) e, daí em diante, o card não aparece mais sozinho: o vídeo fica em Mais. */
 const APRES_VIDEO = 'video/nexos-2027.mp4';
 function apresOn() {
@@ -110,7 +110,7 @@ function apresTocar() {
     t.remove();
     document.documentElement.classList.remove('trava-scroll');
     apresAberta = false;
-    // quem já tinha o tema (assistiu antes ou recebeu no dia 31) só fecha o vídeo: a troca de tema acontece uma vez
+    // quem já tinha o tema (assistiu antes ou recebeu na liberação geral) só fecha o vídeo: a troca de tema acontece uma vez
     const tinha = n27Liberado();
     if (viu) {
       store.set(N27_LOCAL, 1);
