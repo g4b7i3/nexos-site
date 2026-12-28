@@ -73,6 +73,8 @@ const ORBITA_IC = {
   agenda: '<path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4"/>',
   agentes: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9.500 16h5"/>',
   feedback: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8.500 10.500l2.500 2.500 4.500-4.500"/>',
+  evolucao: '<path d="M3 17l5-5 4 3 8-9"/><path d="M15 6h5v5"/>',
+  volume: '<path d="M5 20v-5M10 20V9M15 20v-8M20 20V5"/>',
 };
 // contorno do símbolo da Nexos (icons/simbolo.svg), para a luz desenhar
 const ORBITA_SIMB_VB = '58.2 54.5 5528.6 2333.5';
@@ -298,6 +300,145 @@ function orbitaMais() {
   });
   pinta();
 }
+// Roleta: os atalhos giram em volta do símbolo quando o dedo arrasta para cima ou para baixo (ou com a rodinha do mouse).
+// A volta é sem fim: o atalho que some embaixo volta por cima. passo = graus entre um atalho e outro; ini = ângulo do primeiro
+function orbitaRoleta(arco, passo, ini) {
+  const its = [...arco.querySelectorAll('.ob-pla')],
+    n = its.length,
+    volta = n * passo,
+    R = 190;
+  if (n < 2) return;
+  let off = 0;
+  try {
+    off = +sessionStorage.getItem('nx-orbita-giro') || 0;
+  } catch {}
+  const pinta = () => {
+    its.forEach((el, i) => {
+      // ângulo do atalho, sempre entre -volta/2 e +volta/2
+      let a = ini + i * passo + off;
+      a = ((((a + volta / 2) % volta) + volta) % volta) - volta / 2;
+      const [px, py] = orbitaPolar(14, 190, R, a),
+        fora = Math.abs(a),
+        op = fora <= 56 ? 1 : Math.max(0, 1 - (fora - 56) / 12);
+      el.style.left = px.toFixed(1) + 'px';
+      el.style.top = py.toFixed(1) + 'px';
+      el.style.opacity = op;
+      el.style.visibility = op <= 0.02 ? 'hidden' : '';
+    });
+  };
+  const guarda = () => {
+    try {
+      sessionStorage.setItem('nx-orbita-giro', String(Math.round(off)));
+    } catch {}
+  };
+  let quadro = 0;
+  // para no atalho mais próximo (encaixe), com o resto do embalo do dedo
+  const solta = (vel) => {
+    cancelAnimationFrame(quadro);
+    const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const alvo = Math.round((off + (calmo ? 0 : vel * 9)) / passo) * passo;
+    if (calmo) {
+      off = alvo;
+      pinta();
+      return guarda();
+    }
+    const passoA = () => {
+      const d = alvo - off;
+      if (Math.abs(d) < 0.15) {
+        off = alvo;
+        pinta();
+        return guarda();
+      }
+      off += d * 0.18;
+      pinta();
+      quadro = requestAnimationFrame(passoA);
+    };
+    quadro = requestAnimationFrame(passoA);
+  };
+  // área de toque da roleta: a faixa dos atalhos (o símbolo, à esquerda, continua deixando a página rolar)
+  const trilho = document.createElement('div');
+  trilho.className = 'ob-trilho';
+  trilho.setAttribute('aria-hidden', 'true');
+  arco.prepend(trilho);
+  arco.classList.add('ob-roleta');
+  let y0 = null,
+    off0 = 0,
+    andou = false,
+    vel = 0,
+    yAnt = 0,
+    tAnt = 0;
+  const pega = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!e.target.closest('.ob-pla, .ob-trilho')) return;
+    cancelAnimationFrame(quadro);
+    y0 = yAnt = e.clientY;
+    tAnt = e.timeStamp;
+    off0 = off;
+    andou = false;
+    vel = 0;
+  };
+  const move = (e) => {
+    if (y0 == null) return;
+    const dy = e.clientY - y0;
+    if (!andou && Math.abs(dy) < 7) return;
+    if (!andou) {
+      andou = true;
+      try {
+        arco.setPointerCapture(e.pointerId);
+      } catch {}
+    }
+    // o dedo anda sobre o arco: graus = distância ÷ raio
+    off = off0 + (dy / R) * (180 / Math.PI);
+    const dt = Math.max(1, e.timeStamp - tAnt);
+    vel = 0.7 * vel + 0.3 * ((((e.clientY - yAnt) / R) * (180 / Math.PI)) / dt) * 16;
+    yAnt = e.clientY;
+    tAnt = e.timeStamp;
+    pinta();
+  };
+  const larga = () => {
+    if (y0 == null) return;
+    y0 = null;
+    if (andou) solta(vel);
+  };
+  arco.addEventListener('pointerdown', pega);
+  arco.addEventListener('pointermove', move);
+  arco.addEventListener('pointerup', larga);
+  arco.addEventListener('pointercancel', larga);
+  // depois de girar, o toque que soltou não abre o atalho
+  arco.addEventListener(
+    'click',
+    (e) => {
+      if (!andou) return;
+      andou = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true,
+  );
+  arco.addEventListener('dragstart', (e) => e.preventDefault());
+  let tRoda = 0;
+  arco.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.target.closest('.ob-pla, .ob-trilho')) return;
+      e.preventDefault();
+      cancelAnimationFrame(quadro);
+      off -= e.deltaY * 0.12;
+      pinta();
+      clearTimeout(tRoda);
+      tRoda = setTimeout(() => solta(0), 140);
+    },
+    { passive: false },
+  );
+  // pelo teclado: as setas giram um atalho por vez; o foco num atalho escondido traz ele para a frente
+  arco.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    off += e.key === 'ArrowDown' ? -passo : passo;
+    solta(0);
+  });
+  pinta();
+}
 // Hoje do treinador: o arco fica logo abaixo da saudação, com os atalhos do dia e o que espera por ele em cada um
 function orbitaStaffHoje(pedem) {
   if (!orbitaOn() || !S.staff || $app.querySelector('.ob-arco')) return;
@@ -313,10 +454,11 @@ function orbitaStaffHoje(pedem) {
     ['#/contato', 'feedback', 'Feedback dos treinos', S.cache.contatoAtrasados || ''],
     ['#/agentes', 'agentes', 'Agentes', ''],
     ['#/agenda', 'agenda', 'Agenda', ''],
-    ['#/relatorios', 'gestao', 'Evolução dos alunos', ''],
+    ['#/relatorios', 'evolucao', 'Evolução dos alunos', ''],
+    ['#/volume', 'volume', 'Volume de corrida', ''],
   ];
-  const passo = 22,
-    ini = (-passo * (itens.length - 1)) / 2;
+  const passo = 21,
+    ini = -52.5;
   const arco = document.createElement('section');
   arco.className = 'ob-arco ob-arco-eq';
   arco.setAttribute('aria-label', 'Atalhos de hoje');
@@ -330,6 +472,7 @@ function orbitaStaffHoje(pedem) {
       .join('');
   ancora.after(arco);
   ancora.hidden = true;
+  orbitaRoleta(arco, passo, ini);
   // itens que os agentes deixaram esperando
   sb.from('nx_agente_itens')
     .select('id', { count: 'exact', head: true })

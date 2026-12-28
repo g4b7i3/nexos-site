@@ -46533,3 +46533,106 @@ html.nx-demo:not(.com-rolar) body {
 .nvc-g1 figcaption span {
   font-size: 14.5px;
 }
+
+/* roleta da Hoje do treinador: os atalhos giram com o dedo; a faixa deles não rola a página */
+.ob-roleta .ob-pla,
+.ob-trilho {
+  touch-action: none;
+}
+.ob-roleta .ob-pla {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.ob-trilho {
+  position: absolute;
+  left: 150px;
+  right: 0;
+  top: 0;
+  bottom: 0;
+}
+
+/* Volume de corrida (equipe): barras por semana */
+.vol-eq {
+  margin-top: 12px;
+  padding: 14px;
+}
+.vol-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 34px;
+  margin: 8px 0 6px;
+  border-bottom: 1px solid var(--line, rgba(11, 24, 52, 0.12));
+}
+.vol-bar.gde {
+  height: 120px;
+  gap: 5px;
+  margin-top: 12px;
+}
+.vol-bar i {
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 3px 3px 0 0;
+  background: color-mix(in srgb, var(--acc, #0b62d6) 55%, transparent);
+}
+.vol-bar i.hoje {
+  background: var(--acc, #0b62d6);
+}
+.vol-bar i.zero {
+  height: 0;
+}
+.vol-eixo {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  color: var(--mute);
+  font-weight: 700;
+}
+.vol-nums {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.vol-nums span {
+  display: block;
+  font-size: 0.7rem;
+  line-height: 1.25;
+  color: var(--mute);
+  font-weight: 700;
+}
+.vol-nums b {
+  display: block;
+  margin-top: 3px;
+  font-size: 1.02rem;
+}
+.vol-lista {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.vol-al {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.vol-al .small {
+  display: block;
+  line-height: 1.35;
+}
+.vol-var {
+  flex: none;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--mute);
+}
+.vol-var.sobe {
+  color: var(--ok, #16a34a);
+}
+.vol-var.desce {
+  color: var(--warn, #b45309);
+}
