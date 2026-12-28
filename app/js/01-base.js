@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261228002407';
+const NX_BUILD = 'v20261228010321';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -58,25 +58,24 @@ const MODO_DO_ESTILO = {
   gibi: 'claro',
   doce: 'claro',
 };
-// época do ano, em qualquer tema: Natal até 27/12, "Feliz Natal" só no dia 25
-function sazonalAplicar() {
-  const de = document.documentElement,
-    d = new Date();
-  // quem já viu a apresentação 2027 não tem mais nada de Natal, em nenhum tema
+/** Quem ainda pode ver coisa de Natal no app: só o aluno que ainda não recebeu o tema 2027 e não escolheu outro tema.
+ *  Quem já viu a apresentação ou já tem o tema novo (neste aparelho ou na conta), o Nexos 2027, o Nexos 2026, os
+ *  outros temas e a área do treinador ficam sem nada de Natal: decoração, logo com gorro e especiais da TV. */
+function natalPode() {
+  const de = document.documentElement;
   let viu27 = false;
   try {
     viu27 = !!localStorage.getItem('nx-apres-2027');
   } catch {}
-  // a época do ano só aparece no visual padrão de antes (aluno que ainda não recebeu o tema 2027 e não escolheu tema):
-  // o Nexos 2027, o Nexos 2026, os outros temas e a área do treinador ficam sem a decoração
-  const equipe = typeof S !== 'undefined' && S && S.staff;
-  const natal =
-    !viu27 &&
-    !equipe &&
-    de.dataset.layout !== 'orbita' &&
-    !de.dataset.estilo &&
-    d.getMonth() === 11 &&
-    d.getDate() <= 27;
+  const eu = typeof S !== 'undefined' && S ? S : null;
+  const v = (eu && eu.me && eu.me.vistos) || {};
+  return !viu27 && !v.tema27 && !v.apres27 && !(eu && eu.staff) && de.dataset.layout !== 'orbita' && !de.dataset.estilo;
+}
+// época do ano: Natal até 27/12, "Feliz Natal" só no dia 25
+function sazonalAplicar() {
+  const de = document.documentElement,
+    d = new Date();
+  const natal = natalPode() && d.getMonth() === 11 && d.getDate() <= 27;
   if (natal) de.dataset.sazonal = 'natal';
   else delete de.dataset.sazonal;
   if (natal && d.getDate() === 25) de.dataset.dia25 = '';

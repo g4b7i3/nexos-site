@@ -114,7 +114,6 @@ const TV_SECOES = [
       tvYt('VDFrQNZaqdI', 'Mayberry Man', 'NetMovies Comédia', '1 h 39'),
       tvYt('Vg1ZZOLH3U8', 'Atraídos pelo Perigo', 'NetMovies Comédia', '1 h 40'),
       tvYt('TvhOx7j2oZE', 'O Tesouro Perdido', 'NetMovies Comédia', '1 h 23'),
-      tvYt('HaC3-lYPeGc', 'Todos os Cães do Natal', 'Bigtime Filmes', '1 h 42'),
     ],
   },
   {
@@ -188,7 +187,8 @@ const TV_SECOES = [
 // Especial de Natal: aparece no topo da TV em dezembro e no dia 1º de janeiro (mesmos critérios: só canais de quem tem os direitos)
 const tvEpocaNatal = () => {
   const d = new Date();
-  return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1);
+  // quem já está no tema novo (ou é da equipe) não vê mais nada de Natal, nem na TV
+  return natalPode() && (d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1));
 };
 const TV_NATAL_HERO = tvYt('ajsMaZxSBkA', 'Esqueceram de Mim', 'Sessão Poltrona', '1990 · comédia');
 const TV_NATAL = [

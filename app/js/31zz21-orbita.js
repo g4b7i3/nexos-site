@@ -33,6 +33,10 @@ function n27DaConta(m) {
     if (!aqui && (v.apres27 || v.tema27)) localStorage.setItem(N27_LOCAL, '1');
   } catch {}
   if (aqui && !v.tema27) n27Marcar('tema27');
+  // conta que já tem o tema novo abrindo num aparelho que ainda não sabia disso: a página nasceu com a decoração de
+  // Natal (ela é decidida antes de saber quem entrou). Tira na hora, sem esperar a próxima abertura
+  if ((v.apres27 || v.tema27) && document.documentElement.dataset.sazonal === 'natal')
+    aplicarTema(document.documentElement.dataset.tema === 'escuro' ? 'escuro' : 'claro');
 }
 // 31/12/2026 em diante: quem não assistiu à apresentação recebe o tema novo na primeira vez que abre o app
 function n27EntradaTalvez() {
