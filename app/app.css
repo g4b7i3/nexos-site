@@ -46289,3 +46289,30 @@ html.nx-demo #rolar {
 html.nx-demo:not(.com-rolar) body {
   padding-top: 34px;
 }
+
+/* Relatórios do mês: acompanhamento do que o aluno fez com o relatório enviado (abriu, ouviu, baixou) */
+.rmn-acomp {
+  margin-top: 10px;
+}
+.rmn-nums b small {
+  font-size: 0.55em;
+  font-weight: 600;
+  opacity: 0.6;
+}
+.rmn-sub {
+  display: block;
+  white-space: normal;
+  line-height: 1.35;
+}
+.rmn-acomp-l {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--acc, #0b62d6) 8%, transparent);
+}
+.rmn-acomp-l ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}

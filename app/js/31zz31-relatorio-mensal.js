@@ -65,6 +65,26 @@ function relmesPorDia(horarios) {
   });
   return dias;
 }
+// o acompanhamento (abriu, ouviu, baixou o PDF) começou a ser registrado nesta hora: relatório enviado antes disso e
+// sem registro não entra como "não abriu"
+const RELMES_ACOMP_DESDE = Date.parse('2026-12-28T18:00:00Z');
+/** situação de um relatório enviado, para a equipe. res = linha de nx_resumos.
+ *  Devolve { est, tag, cls, abriu, audio } — est: 'antigo' | 'fechado' | 'aberto' | 'parte' | 'ouvido' */
+function relmesAcomp(res) {
+  if (!res || !res.enviado_em) return null;
+  const temAudio = !!res.audio_path,
+    pct = Math.max(0, Math.min(100, +res.audio_pct || 0));
+  if (!res.aberto_em) {
+    if (Date.parse(res.enviado_em) < RELMES_ACOMP_DESDE)
+      return { est: 'antigo', tag: 'Enviado', cls: 'ok', abriu: false, audio: null, pct: 0 };
+    return { est: 'fechado', tag: 'Não abriu', cls: 'warn', abriu: false, audio: temAudio ? 'nao' : null, pct: 0 };
+  }
+  if (!temAudio) return { est: 'aberto', tag: 'Abriu', cls: 'ok', abriu: true, audio: null, pct: 0 };
+  if (res.audio_fim_em || pct >= 90)
+    return { est: 'ouvido', tag: 'Abriu e ouviu', cls: 'ok', abriu: true, audio: 'todo', pct: Math.max(pct, 90) };
+  if (res.audio_ini_em) return { est: 'parte', tag: 'Ouviu parte', cls: 'acc', abriu: true, audio: 'parte', pct };
+  return { est: 'aberto', tag: 'Não ouviu', cls: 'warn', abriu: true, audio: 'nao', pct: 0 };
+}
 /* relmes:puro:fim */
 
 // lista vazia = aberto a todos os alunos (liberado em 27/12/2026). Para testar só com algumas contas, ponha os ids aqui
@@ -379,7 +399,9 @@ async function staffRelatoriosMes() {
       .then((r) => r.data || []),
     sb
       .from('nx_resumos')
-      .select('aluno_id,enviado_em,audio_path')
+      .select(
+        'aluno_id,enviado_em,audio_path,aberto_em,aberto_ult_em,aberto_n,audio_ini_em,audio_fim_em,audio_pct,pdf_em',
+      )
       .eq('org_id', S.org.id)
       .eq('mes', c.mes)
       .then((r) => r.data || []),
@@ -404,10 +426,15 @@ async function staffRelatoriosMes() {
       rs = porRes[m.user_id],
       minhas = agDe(m.user_id).filter((a) => a.treinador_id === S.user.id),
       outras = agDe(m.user_id).filter((a) => a.treinador_id !== S.user.id);
-    let tag, sub, ord;
+    let tag,
+      sub,
+      ord,
+      ac = null;
     if (rs && rs.enviado_em) {
-      tag = '<span class="tag ok">Enviado</span>';
-      sub = `Relatório enviado ${quando(rs.enviado_em)}${rs.audio_path ? ', com áudio' : ''}`;
+      // enviado: mostra se o aluno já abriu e quanto do áudio ouviu
+      ac = relmesAcomp(rs);
+      tag = `<span class="tag ${ac.cls}">${ac.tag}</span>`;
+      sub = `Enviado ${quando(rs.enviado_em)}${rs.audio_path ? ', com áudio' : ''}. ${relmesAcompFrases(rs).join('. ')}.`;
       ord = 3;
     } else if (r && r.escolha === 'audio') {
       tag = `<span class="tag warn">${rs && rs.audio_path ? 'Falta enviar' : 'Falta gravar'}</span>`;
@@ -431,17 +458,27 @@ async function staffRelatoriosMes() {
     return {
       m,
       ord,
-      html: `<a class="list-item" href="#/aluno/${m.user_id}/relmes" data-al="${m.user_id}" style="color:inherit">${avAluno(m)}<div class="grow" style="min-width:0"><b class="ellip" style="display:block">${esc(m.nome)}</b><span class="small muted">${sub}</span></div>${tag}</a>`,
+      ac,
+      // entre os enviados, quem ainda não abriu ou não ouviu aparece primeiro
+      o2: ac ? { fechado: 0, aberto: ac.audio === 'nao' ? 1 : 4, parte: 2, ouvido: 4, antigo: 5 }[ac.est] : 0,
+      html: `<a class="list-item" href="#/aluno/${m.user_id}/relmes" data-al="${m.user_id}" style="color:inherit">${avAluno(m)}<div class="grow" style="min-width:0"><b class="ellip" style="display:block">${esc(m.nome)}</b><span class="small muted rmn-sub">${sub}</span></div>${tag}</a>`,
     };
   };
-  const ls = alunos.map(linha).sort((a, b) => a.ord - b.ord || a.m.nome.localeCompare(b.m.nome, 'pt'));
+  const ls = alunos.map(linha).sort((a, b) => a.ord - b.ord || a.o2 - b.o2 || a.m.nome.localeCompare(b.m.nome, 'pt'));
   const n = (o) => ls.filter((l) => l.ord === o).length;
+  // acompanhamento dos enviados (os de antes do registro ficam fora da conta)
+  const env = ls.filter((l) => l.ac && l.ac.est !== 'antigo'),
+    comAud = env.filter((l) => l.ac.audio),
+    acompHTML = env.length
+      ? `<div class="cfr-bloco card rmn-nums rmn-acomp"><div><b>${env.filter((l) => l.ac.abriu).length}<small> de ${env.length}</small></b><span>abriram o relatório</span></div><div><b>${comAud.filter((l) => l.ac.audio === 'todo').length}<small> de ${comAud.length}</small></b><span>ouviram o áudio até o fim</span></div><div><b>${comAud.filter((l) => l.ac.audio === 'parte').length}</b><span>ouviram só uma parte</span></div><div><b>${env.filter((l) => !l.ac.abriu).length}</b><span>ainda não abriram</span></div></div>`
+      : '';
   const st = S.cache.relmesSt || (S.cache.relmesSt = { dsem: 1 });
   const abertos = new Set(hor.map((h) => h.dsem + '|' + String(h.hora).slice(0, 5)));
   const DS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   $app.innerHTML = `${back}<p class="eyebrow">Só a equipe vê</p><h1 class="h1">Relatórios do mês</h1>
     <p class="small muted" style="margin-top:6px">Relatório de ${c.nome}. O aviso aparece para o aluno de ${fmtCurto(c.ini)} a ${fmtCurto(c.fim)}, toda vez que ele abrir o app, até escolher.${RELMES_TESTE.length ? ' <b>Em teste:</b> por enquanto só a conta de aluno do Gabriel recebe o aviso.' : ''}</p>
     <div class="cfr-bloco card rmn-nums"><div><b>${n(0)}</b><span>pediram áudio e PDF</span></div><div><b>${n(1)}</b><span>videochamadas com você</span></div><div><b>${n(2.5)}</b><span>sem resposta</span></div><div><b>${n(3)}</b><span>enviados</span></div></div>
+    ${acompHTML}
     <div class="section"><div class="section-h"><h2 class="h2">Seus horários de videochamada</h2></div>
       ${abertos.size ? '' : '<p class="rel-aviso">Você ainda não abriu horários. Sem isso, o aluno que escolher videochamada não encontra vaga e a tela sugere áudio e PDF.</p>'}
       <p class="small muted">Toque nos horários em que você atende em cada dia da semana. Cada horário vale 30 minutos e se repete toda semana. O aluno vê os vagos e os já marcados.</p>
@@ -529,11 +566,30 @@ function relmesMesesHTML(m, comp) {
     })
     .join('')}</div>`;
 }
+/** o que o aluno já fez com o relatório enviado, em frases curtas (para a lista e para o editor) */
+function relmesAcompFrases(res) {
+  const a = relmesAcomp(res);
+  if (!a) return [];
+  const q = (d) => `${fmtCurto(isoDia(d))} às ${fmtHora(d)}`,
+    fr = [];
+  if (a.est === 'antigo') return ['Enviado antes de o app começar a registrar a abertura'];
+  fr.push(
+    a.abriu
+      ? `Abriu ${q(res.aberto_em)}${res.aberto_n > 1 ? ` (${res.aberto_n} vezes, a última ${q(res.aberto_ult_em || res.aberto_em)})` : ''}`
+      : 'Ainda não abriu o relatório',
+  );
+  if (a.audio === 'todo') fr.push(`Ouviu o áudio até o fim${res.audio_fim_em ? ` (${q(res.audio_fim_em)})` : ''}`);
+  else if (a.audio === 'parte') fr.push(`Ouviu ${a.pct}% do áudio`);
+  else if (a.audio === 'nao') fr.push('Ainda não ouviu o áudio');
+  if (res.pdf_em) fr.push(`Baixou o PDF ${q(res.pdf_em)}`);
+  return fr;
+}
 /** bloco do áudio no editor do Resumo do mês (equipe): gravar lendo o relatório, ouvir, apagar e escolher o PDF enxuto.
  *  res = linha de nx_resumos (ou null); enxuto = caixa marcada */
 function relmesAudioEditorHTML(res, enxuto) {
   const tem = res && res.audio_path;
-  return `<div class="rmn-aud-ed"><div class="row between" style="gap:8px"><b class="small">Áudio da análise</b>${tem ? '<button type="button" class="link-btn small" id="rm-aud-del">Apagar o áudio</button>' : ''}</div>
+  const ac = relmesAcompFrases(res);
+  return `${ac.length ? `<div class="rmn-acomp-l"><b class="small">O que o aluno já fez</b><ul>${ac.map((f) => `<li>${f}</li>`).join('')}</ul></div>` : ''}<div class="rmn-aud-ed"><div class="row between" style="gap:8px"><b class="small">Áudio da análise</b>${tem ? '<button type="button" class="link-btn small" id="rm-aud-del">Apagar o áudio</button>' : ''}</div>
     ${tem ? audioBolhaHTML({ audio_path: res.audio_path, audio_seg: res.audio_seg }, true) : '<p class="tiny dim" style="margin-top:4px">Para quem pediu áudio e PDF. Enquanto grava, a tela continua livre: role e leia o relatório abaixo, com os números e os textos acima como roteiro. O aluno só ouve depois que você tocar em Enviar ao aluno.</p>'}
     <button type="button" class="btn ghost sm" id="rm-aud-gravar" style="margin-top:8px">${RELMES_IC.mic} ${tem ? 'Gravar de novo' : 'Gravar lendo o relatório'}</button>
     ${tem ? `<label class="rmn-enx"><input type="checkbox" id="rm-enxuto" ${enxuto ? 'checked' : ''}><span><b>PDF enxuto</b><small>Vão só os números e os gráficos. Pontos fortes, o que melhorar e metas ficam como o seu roteiro e não entram no PDF, para não repetir o que você disse no áudio.</small></span></label>` : ''}</div>`;
@@ -557,7 +613,14 @@ function relmesAudioEditorLigar(box, alunoId, mesIni, res, depois) {
         limiteM4a: 300,
         livre: true,
         salvar: async (pronto) => {
-          await gravarLinha({ audio_path: pronto.path, audio_seg: pronto.seg });
+          // áudio novo: o que o aluno ouviu do áudio antigo não vale para este
+          await gravarLinha({
+            audio_path: pronto.path,
+            audio_seg: pronto.seg,
+            audio_ini_em: null,
+            audio_fim_em: null,
+            audio_pct: 0,
+          });
           if (res && res.audio_path && res.audio_path !== pronto.path)
             sb.storage
               .from('nx-audios')
@@ -577,7 +640,7 @@ function relmesAudioEditorLigar(box, alunoId, mesIni, res, depois) {
     bd.onclick = async () => {
       if (!confirm('Apagar o áudio da análise?')) return;
       try {
-        await gravarLinha({ audio_path: null, audio_seg: null });
+        await gravarLinha({ audio_path: null, audio_seg: null, audio_ini_em: null, audio_fim_em: null, audio_pct: 0 });
       } catch {
         return toast('Não foi possível apagar.', true);
       }

@@ -456,7 +456,23 @@ async function relatorioMes(alunoId, box, staff, m) {
       };
       aplicarEnxuto();
     }
-  } else carregarAudios(box);
+  } else {
+    // o próprio aluno abriu o relatório enviado: fica registrado para a equipe (uma vez por abertura da tela) e o
+    // áudio passa a contar quanto foi ouvido
+    if (res && res.id && res.enviado_em && !S.espiar && S.user && alunoId === S.user.id) {
+      const ba = box.querySelector('.rmn-aud .b-audio');
+      if (ba) ba.dataset.resumo = res.id;
+      const ja = S.cache.relmesAberto || (S.cache.relmesAberto = new Set());
+      if (!ja.has(res.id)) {
+        ja.add(res.id);
+        sb.rpc('nx_resumo_marcar', { p_id: res.id, p_evento: 'abrir' }).then(
+          () => {},
+          () => ja.delete(res.id),
+        );
+      }
+    }
+    carregarAudios(box);
+  }
   box.querySelector('#rm-a').onclick = () => {
     st.comp = somaMes(st.comp, -1);
     re();
@@ -567,6 +583,12 @@ async function relatorioMes(alunoId, box, staff, m) {
       b.disabled = true;
       const txt = b.innerHTML;
       b.textContent = 'Gerando…';
+      // o aluno pediu o PDF do relatório enviado: fica registrado para a equipe
+      if (!staff && res && res.id && res.enviado_em && !S.espiar && S.user && alunoId === S.user.id)
+        sb.rpc('nx_resumo_marcar', { p_id: res.id, p_evento: 'pdf' }).then(
+          () => {},
+          () => {},
+        );
       try {
         // o PDF só sai depois que o relatório de corrida terminou de carregar (senão ele ficaria de fora)
         if (rcPronto) await rcPronto.catch(() => {});

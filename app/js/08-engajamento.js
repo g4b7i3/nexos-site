@@ -3653,6 +3653,42 @@ async function carregarAudios(root) {
       a.currentTime = Math.max(0, Math.min(dur(), a.currentTime + (e.key === 'ArrowRight' ? 5 : -5)));
       pinta();
     });
+    // áudio do relatório do mês: registra para a equipe quanto o aluno ouviu de verdade (tempo tocado, não a posição
+    // da barra: arrastar até o fim não conta como ouvido)
+    const rid = cx.dataset.resumo;
+    if (rid) {
+      let tocado = 0,
+        ult = null,
+        env = -1;
+      const pct = () => {
+        const d = dur();
+        return d ? Math.min(100, Math.round((tocado / d) * 100)) : 0;
+      };
+      const manda = () => {
+        const p = pct();
+        if (p <= env) return;
+        env = p;
+        sb.rpc('nx_resumo_marcar', { p_id: rid, p_evento: 'audio', p_pct: p }).then(
+          () => {},
+          () => {},
+        );
+      };
+      a.addEventListener('play', () => {
+        ult = a.currentTime;
+        manda();
+      });
+      a.addEventListener('timeupdate', () => {
+        if (a.paused || ult == null) return;
+        const dif = a.currentTime - ult;
+        // só soma o que andou tocando (até 2 s por passo, que cobre a velocidade 2x); pulo na barra não soma
+        if (dif > 0 && dif <= 2) tocado += dif;
+        ult = a.currentTime;
+        if (pct() - env >= 20 || (pct() >= 90 && env < 90)) manda();
+      });
+      a.addEventListener('seeking', () => (ult = a.currentTime));
+      a.addEventListener('pause', manda);
+      a.addEventListener('ended', manda);
+    }
     // quem recebe ouviu: conta os 2 dias até o áudio ser apagado
     const id = cx.dataset.ouvir;
     if (id)

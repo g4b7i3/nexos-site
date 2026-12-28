@@ -6,7 +6,9 @@ const src = fs.readFileSync(path.join(__dirname, '../../app/js/31zz31-relatorio-
 const i = src.indexOf('/* relmes:puro:inicio */'),
   f = src.indexOf('/* relmes:puro:fim */');
 if (i < 0 || f < 0) throw new Error('Bloco do relatório mensal não encontrado.');
-const R = new Function(src.slice(i, f) + ';return {relmesCiclo,relmesComeco,relmesPorDia};')();
+const R = new Function(
+  src.slice(i, f) + ';return {relmesCiclo,relmesComeco,relmesPorDia,relmesAcomp,RELMES_ACOMP_DESDE};',
+)();
 const ok = (c, m) => {
   if (!c) {
     console.error('Relatório mensal: FALHOU ' + m);
@@ -49,4 +51,24 @@ ok(
   g.length === 2 && g[0].dia === '2026-12-29' && g[0].itens.length === 2 && g[1].itens.length === 1,
   'horários por dia',
 );
-console.log('Relatório mensal: datas conferidas.');
+// acompanhamento do relatório enviado: abriu, ouviu, e o que foi enviado antes do registro começar
+const depois = new Date(R.RELMES_ACOMP_DESDE + 36e5).toISOString(),
+  antesD = new Date(R.RELMES_ACOMP_DESDE - 36e5).toISOString();
+ok(R.relmesAcomp(null) === null && R.relmesAcomp({ enviado_em: null }) === null, 'não enviado: sem acompanhamento');
+ok(R.relmesAcomp({ enviado_em: antesD }).est === 'antigo', 'enviado antes do registro não vira "não abriu"');
+ok(R.relmesAcomp({ enviado_em: antesD, aberto_em: depois }).est === 'aberto', 'antigo que abriu depois conta');
+let a = R.relmesAcomp({ enviado_em: depois, audio_path: 'x' });
+ok(a.est === 'fechado' && a.tag === 'Não abriu' && a.audio === 'nao' && !a.abriu, 'não abriu');
+a = R.relmesAcomp({ enviado_em: depois });
+ok(a.est === 'fechado' && a.audio === null, 'sem áudio: não cobra áudio');
+a = R.relmesAcomp({ enviado_em: depois, aberto_em: depois });
+ok(a.est === 'aberto' && a.tag === 'Abriu' && a.cls === 'ok', 'abriu, sem áudio');
+a = R.relmesAcomp({ enviado_em: depois, aberto_em: depois, audio_path: 'x' });
+ok(a.tag === 'Não ouviu' && a.cls === 'warn' && a.audio === 'nao', 'abriu e não ouviu');
+a = R.relmesAcomp({ enviado_em: depois, aberto_em: depois, audio_path: 'x', audio_ini_em: depois, audio_pct: 42 });
+ok(a.est === 'parte' && a.pct === 42 && a.tag === 'Ouviu parte', 'ouviu parte');
+a = R.relmesAcomp({ enviado_em: depois, aberto_em: depois, audio_path: 'x', audio_ini_em: depois, audio_pct: 93 });
+ok(a.est === 'ouvido' && a.audio === 'todo', '90% ou mais conta como ouvido até o fim');
+a = R.relmesAcomp({ enviado_em: depois, aberto_em: depois, audio_path: 'x', audio_fim_em: depois, audio_pct: 100 });
+ok(a.est === 'ouvido' && a.tag === 'Abriu e ouviu', 'ouviu tudo');
+console.log('Relatório mensal: datas e acompanhamento conferidos.');
