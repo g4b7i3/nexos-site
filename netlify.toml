@@ -77,6 +77,25 @@
   force = true
 
 
+# Demonstração do app para quem ainda não é aluno: atalhos para /demonstracao/
+[[redirects]]
+  from = "/demo"
+  to = "/demonstracao/"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/demonstração"
+  to = "/demonstracao/"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/demonstra%C3%A7%C3%A3o"
+  to = "/demonstracao/"
+  status = 302
+  force = true
+
 # scripts e testes internos não ficam acessíveis pelo site
 [[redirects]]
   from = "/scripts/*"

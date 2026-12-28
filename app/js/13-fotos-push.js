@@ -471,7 +471,7 @@ function viewInstalarTreinador() {
   bindInstalar($app);
 }
 let swReg = null;
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.NX_DEMO) {
   navigator.serviceWorker
     .register('sw.js', AREA === 'treinador' ? { scope: '/treinador/' } : undefined)
     .then((r) => {

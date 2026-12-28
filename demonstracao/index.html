@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<base href="/app/">
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<script>try{var t=localStorage.getItem("nx-tema");document.documentElement.dataset.tema=t?JSON.parse(t):"claro";var pl=localStorage.getItem("nx-paleta");document.documentElement.dataset.paleta=pl?JSON.parse(pl):"nexos";var e1=localStorage.getItem("nx-estilo");if(e1&&JSON.parse(e1)){document.documentElement.dataset.estilo=JSON.parse(e1);var mf={placar:"escuro",pista:"escuro",noite:"escuro",grafite:"escuro",sonho:"escuro",brisa:"claro",gibi:"claro",doce:"claro"}[JSON.parse(e1)];if(mf)document.documentElement.dataset.tema=mf}var l1=localStorage.getItem("nx-layout");if(l1&&JSON.parse(l1))document.documentElement.dataset.layout=JSON.parse(l1);}catch(e){document.documentElement.dataset.tema="claro";document.documentElement.dataset.paleta="nexos"}</script>
+<script>try{(function(){var de=document.documentElement,d=new Date();var v27=0,ob=0;try{v27=localStorage.getItem("nx-apres-2027");ob=localStorage.getItem("nx-orbita")==="1"}catch(e){}if(ob&&!de.dataset.estilo)de.dataset.layout="orbita";if(!v27&&!ob&&!de.dataset.estilo&&d.getMonth()===11&&d.getDate()<=27){de.dataset.sazonal="natal";if(d.getDate()===25)de.dataset.dia25=""}})()}catch(e){}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Nexos · Demonstração do app</title>
+<meta name="description" content="App da Nexos Performance e Saúde: seus treinos, check-in e histórico.">
+<meta name="theme-color" content="#f3f6fb">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Nexos">
+<link rel="preload" href="/fonts/manrope-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/unbounded-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="temas.css">
+<link rel="preconnect" href="https://gbcshtmesawpokuwiaxb.supabase.co" crossorigin>
+</head>
+<body>
+<div class="nx-splash on" id="nx-splash" aria-hidden="true"><div class="splash-c"><div class="splash-logo"><span class="splash-ring"></span><img src="/img/nexos-logo.png" alt=""><span class="splash-shine"></span></div><div class="splash-t">Abrindo a área do aluno</div><div class="splash-bar"><i></i></div></div></div>
+<script>/* abertura: aparece uma vez por sessão (ao abrir o app) e sai assim que a primeira tela estiver pronta */
+(function(){var sp=document.getElementById('nx-splash');var vindo=0,visto=0;try{vindo=+sessionStorage.getItem('nx-splash')||0;sessionStorage.removeItem('nx-splash');visto=sessionStorage.getItem('nx-splash-ok');sessionStorage.setItem('nx-splash-ok','1')}catch(e){}
+if(Date.now()-vindo<8000||visto){sp.remove();return}
+var n27=0;try{n27=localStorage.getItem('nx-apres-2027')}catch(e){}
+/* quem já viu a apresentação 2027 abre com a logo normal, sem o gorro */
+if(!n27&&document.documentElement.dataset.sazonal==='natal'){var li=sp.querySelector('.splash-logo img'),sh=sp.querySelector('.splash-shine');if(li)li.src='/img/nexos-logo-natal.png';if(sh){sh.style.webkitMaskImage=sh.style.maskImage='url(/img/nexos-logo-natal.png)'}}
+var feito=false;function sair(){if(feito)return;feito=true;sp.classList.add('saindo');setTimeout(function(){sp.remove()},420)}
+var t=setInterval(function(){var a=document.getElementById('app');if(a&&a.firstElementChild&&!a.querySelector('.boot')){clearInterval(t);sair()}},100);setTimeout(function(){clearInterval(t);sair()},8000)})();</script>
+<div id="rolar">
+<div id="app" class="app">
+  <div class="boot"><img src="icons/simbolo.svg" alt="" class="boot-logo"><div class="boot-bar"><i></i></div></div><script>try{(function(){var de=document.documentElement,i=document.querySelector('.boot-logo');if(i&&de.dataset.sazonal==='natal')i.src='icons/simbolo'+(de.dataset.tema==='escuro'?'':'-escuro')+'-natal.svg';if(de.dataset.sazonal==='natal'&&!document.getElementById('nx-luzes')){var l=document.createElement('div');l.id='nx-luzes';l.setAttribute('aria-hidden','true');l.innerHTML='<i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><i class="l5"></i>';document.body.prepend(l)}})()}catch(e){}</script>
+</div>
+</div>
+<nav class="dock" id="dock" hidden></nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sheet-wrap" id="sheet" hidden><div class="sheet-bg" data-close></div><div class="sheet" role="dialog" aria-modal="true"><div class="sheet-grip"></div><button type="button" class="sheet-x" data-close aria-label="Fechar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="sheet-body" id="sheet-body"></div></div></div>
+<div class="rest" id="rest" hidden></div>
+<script src="supabase.js"></script>
+<script src="js/00-demo.js"></script>
+<!-- código do app, dividido por assunto em app/js; a ordem importa (o último inicia o app) -->
+<script src="js/01-base.js"></script>
+<script src="js/02-login-eventos.js"></script>
+<script src="js/03-aluno.js"></script>
+<script src="js/04-aprimoramento.js"></script>
+<script src="js/05-equipe-paineis.js"></script>
+<script src="js/06-sugestoes-dor.js"></script>
+<script src="js/07-composicao-corporal.js"></script>
+<script src="js/08-engajamento.js"></script>
+<script src="js/09-tour-recordes-hidratacao.js"></script>
+<script src="js/10-evolucao-forca.js"></script>
+<script src="js/11-avaliacao-fisica.js"></script>
+<script src="js/12-conversa-saude-formularios.js"></script>
+<script src="js/13-fotos-push.js"></script>
+<script src="js/14-corrida.js"></script>
+<script src="js/15-leitura-nexos.js"></script>
+<script src="js/16-zonas-checkup.js"></script>
+<script src="js/17-treino-estruturado.js"></script>
+<script src="js/18-planilha-treinador.js"></script>
+<script src="js/19-intervals-ciclo-conexoes.js"></script>
+<script src="js/20-corrida-gps.js"></script>
+<script src="js/21-relogios-garmin.js"></script>
+<script src="js/22-financeiro.js"></script>
+<script src="js/23-hoje.js"></script>
+<script src="js/24-perfil-equipe.js"></script>
+<script src="js/25-treinador.js"></script>
+<script src="js/26-biblioteca-forca.js"></script>
+<script src="js/27-ciclos-corrida.js"></script>
+<script src="js/27b-base-nexos.js"></script>
+<script src="js/28-ciclos-forca-macro.js"></script>
+<script src="js/28n-mesociclo.js"></script>
+<script src="js/29-laboratorio.js"></script>
+<script src="js/30-mensagens-formularios.js"></script>
+<script src="js/31-saude-atleta.js"></script>
+<script src="js/31s-saude-equipe.js"></script>
+<script src="js/31b-tv-nexos.js"></script>
+<script src="js/31c-meditacao.js"></script>
+<script src="js/31d-termos.js"></script>
+<script src="js/31e-saude-mulher.js"></script>
+<script src="js/31p-passada.js"></script>
+<script src="js/31q-busca.js"></script>
+<script src="js/31r-dashboard.js"></script>
+<script src="js/31s-resumo-mes.js"></script>
+<script src="js/31t-agenda.js"></script>
+<script src="js/31u-mural-conversa.js"></script>
+<script src="js/31v-movimento.js"></script>
+<script src="js/31w-demo.js"></script>
+<script src="js/31x-tenis.js"></script>
+<script src="js/31y-resumo-semana.js"></script>
+<script src="js/31z-ajuste-dia.js"></script>
+<script src="js/31zb-minha-voz.js"></script>
+<script src="js/31zc-encaminhar.js"></script>
+<script src="js/31zd-corpo3d-dados.js"></script>
+<script src="js/31ze-corpo3d.js"></script>
+<script src="js/31zg-corredor3d.js"></script>
+<script src="js/31zh-metronomo.js"></script>
+<script src="js/31zi-avaliacoes-equipe.js"></script>
+<script src="js/31zj-videos-ex.js"></script>
+<script src="js/31zk-pausa.js"></script>
+<script src="js/31zl-calor-sugestoes.js"></script>
+<script src="js/31zm-suor.js"></script>
+<script src="js/31zn-audio-treino.js"></script>
+<script src="js/31zo-alongamento.js"></script>
+<script src="js/31zp-historico-testes.js"></script>
+<script src="js/31zq-relogio-zonas.js"></script>
+<script src="js/31zr-avatar-avaliacao.js"></script>
+<script src="js/31zs-scan-corporal.js"></script>
+<script src="js/31zt-videos-envio.js"></script>
+<script src="js/31zu-hyrox.js"></script>
+<script src="js/31zv-reacoes.js"></script>
+<script src="js/31zw-estatisticas.js"></script>
+<script src="js/31zx-capa.js"></script>
+<script src="js/31zy-temas.js"></script>
+<script src="js/31zz-video-flutuante.js"></script>
+<script src="js/31zz2-avaliacao-apresentar.js"></script>
+<script src="js/31zz3-atlas-dados.js"></script>
+<script src="js/31zz4-atlas.js"></script>
+<script src="js/31zz5-mobilidade.js"></script>
+<script src="js/31zz6-tarefas.js"></script>
+<script src="js/31zz7-hyrox-aluno.js"></script>
+<script src="js/31zz8-contato.js"></script>
+<script src="js/31zz9-fotos-conferir.js"></script>
+<script src="js/31zz10-pontos-anatomia.js"></script>
+<script src="js/31zz11-perfis.js"></script>
+<script src="js/31zz12-salto.js"></script>
+<script src="js/31zz13-dor3d.js"></script>
+<script src="js/31zz14-mv-tutorial.js"></script>
+<script src="js/31zz15-camera-treino.js"></script>
+<script src="js/31zz16-yoga.js"></script>
+<script src="js/31zz17-faceid.js"></script>
+<script src="js/31zz18-voz-guia.js"></script>
+<script src="js/31zz19-loja.js"></script>
+<script src="js/31zz20-retro-nexos.js"></script>
+<script src="js/31zz21-orbita.js"></script>
+<script src="js/31zz22-caderno.js"></script>
+<script src="js/31zz23-caderno-dossie.js"></script>
+<script src="js/31zz24-hyrox-card.js"></script>
+<script src="js/31zz25-chat-base.js"></script>
+<script src="js/31zz26-chat.js"></script>
+<script src="js/31zz27-apresentacao.js"></script>
+<script src="js/31zz28-ano-novo.js"></script>
+<script src="js/31zz29-agentes.js"></script>
+<script src="js/31zz30-conferencia.js"></script>
+<script src="js/31zz31-relatorio-mensal.js"></script>
+<script src="js/31zz32-relatorio-corrida.js"></script>
+<script src="js/32-erros-inicio.js"></script>
+</body>
+</html>
