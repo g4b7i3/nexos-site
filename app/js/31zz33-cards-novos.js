@@ -12,6 +12,7 @@ const cnLigado = () => {
   return !CN_TESTE.length || (!window.NX_DEMO && !!(S.user && CN_TESTE.includes(S.user.id)));
 };
 const CN_LAYOUTS = [
+  ['n_capitulo', 'Capítulo'],
   ['n_globo', 'Sol no globo'],
   ['n_planilha', 'Planilha cumprida'],
   ['n_podio', 'Meu pódio'],
@@ -21,7 +22,6 @@ const CN_LAYOUTS = [
   ['n_bilhete', 'Bilhete'],
   ['n_carimbo', 'Carimbo'],
   ['n_ano', 'Meu ano'],
-  ['n_capitulo', 'Capítulo'],
   ['n_creditos', 'Créditos'],
   ['n_telem', 'Telemetria'],
   ['n_pista', 'Na pista'],
@@ -961,7 +961,6 @@ async function cnCardDesenhar(K) {
         'novembro',
         'dezembro',
       ];
-    txt(`MEU ${A.ano}`, 182, 236, fb(10.5), al(0.85), 'center', 4);
     const cap = `Capítulo ${A.n}`;
     txt(cap, 180, 296, fs(cabeF(cap, fs, 44, 300)), tx, 'center');
     linha(150, 322, 210, 322, AC, 2, 'butt');

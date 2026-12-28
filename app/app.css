@@ -46316,3 +46316,11 @@ html.nx-demo:not(.com-rolar) body {
   font-size: 13.5px;
   line-height: 1.45;
 }
+
+/* card da corrida: escolha entre os modelos de 2026 e os de 2027 */
+.cd-safra {
+  margin: 4px 0 10px;
+}
+.cg-it[hidden] {
+  display: none;
+}

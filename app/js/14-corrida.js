@@ -3994,6 +3994,9 @@ async function abrirCardCorrida(c, plano) {
   if (!c._hxm && !c._x.recorde && temTiros && c._serie.rep) o.layout = 'tiros';
   if (!modelos.some(([k]) => k === o.layout))
     o.layout = modelos.some(([k]) => k === 'classico') ? 'classico' : modelos[0][0];
+  // modelos em duas turmas: os de 2026 e os novos, de 2027 (abre na turma do modelo que está escolhido)
+  const temNovos = modelos.some(([k]) => k.startsWith('n_')),
+    safra = o.layout.startsWith('n_') ? '2027' : '2026';
   const seg = (k, ops, val) =>
     `<div class="seg card-seg" data-o="${k}">${ops.map(([v, l]) => `<button type="button" data-v="${v}" class="${val === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const disponivel0 = (k) =>
@@ -4031,7 +4034,7 @@ async function abrirCardCorrida(c, plano) {
     <div class="field"${c._forca ? ' hidden' : ''}><span>Nome no card</span><div class="chips wrap" id="cd-nome">${NOMES_CARD_ATIV.map((n) => `<button type="button" class="chip${n === o.nomeAtiv ? ' on' : ''}" data-n="${n}">${n}</button>`).join('')}</div></div>`
         : ''
     }
-    <div class="field"${c._ativ && !c._hxm ? ' hidden' : ''}><span>Modelo</span><div class="card-gal" id="cd-gal">${modelos.map(([k, l]) => `<button type="button" class="cg-it ${k === o.layout ? 'on' : ''}" data-lay="${k}"><span class="cg-cv"><canvas></canvas></span><small>${l}</small></button>`).join('')}</div></div>
+    <div class="field"${c._ativ && !c._hxm ? ' hidden' : ''}><span>Modelo</span>${temNovos ? `<div class="seg card-seg cd-safra" id="cd-safra"><button type="button" data-safra="2026" class="${safra === '2026' ? 'on' : ''}">Modelos 2026</button><button type="button" data-safra="2027" class="${safra === '2027' ? 'on' : ''}">Modelos 2027</button></div>` : ''}<div class="card-gal" id="cd-gal">${modelos.map(([k, l]) => `<button type="button" class="cg-it ${k === o.layout ? 'on' : ''}" data-lay="${k}"${temNovos && (k.startsWith('n_') ? '2027' : '2026') !== safra ? ' hidden' : ''}><span class="cg-cv"><canvas></canvas></span><small>${l}</small></button>`).join('')}</div></div>
     ${c._hxm ? hxCardEstHTML(o) : ''}
     <div class="grid2"><div class="field"><span>Formato</span>${seg(
       'formato',
@@ -4132,7 +4135,19 @@ async function abrirCardCorrida(c, plano) {
         salvar();
         pinta();
       };
-      r.querySelectorAll('.card-seg').forEach(
+      const sf = r.querySelector('#cd-safra');
+      if (sf)
+        sf.onclick = (e) => {
+          const b = e.target.closest('[data-safra]');
+          if (!b) return;
+          sf.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+          const gal = r.querySelector('#cd-gal');
+          gal
+            .querySelectorAll('[data-lay]')
+            .forEach((x) => (x.hidden = (x.dataset.lay.startsWith('n_') ? '2027' : '2026') !== b.dataset.safra));
+          gal.scrollLeft = 0;
+        };
+      r.querySelectorAll('.card-seg:not(.cd-safra)').forEach(
         (sg) =>
           (sg.onclick = (e) => {
             const b = e.target.closest('button');
@@ -4145,7 +4160,7 @@ async function abrirCardCorrida(c, plano) {
             o[k] = b.dataset.v;
             if (k === 'fundo' && o.fundo === 'foto') o.cor = 'branco';
             if (k === 'fundo' && o.fundo === 'nexos') o.cor = 'branco';
-            r.querySelectorAll('.card-seg').forEach((x) =>
+            r.querySelectorAll('.card-seg:not(.cd-safra)').forEach((x) =>
               x.querySelectorAll('button').forEach((y) => y.classList.toggle('on', y.dataset.v === o[x.dataset.o])),
             );
             salvar();
@@ -4161,7 +4176,7 @@ async function abrirCardCorrida(c, plano) {
           o.img = im;
           o.fundo = 'foto';
           o.cor = 'branco';
-          r.querySelectorAll('.card-seg').forEach((x) =>
+          r.querySelectorAll('.card-seg:not(.cd-safra)').forEach((x) =>
             x.querySelectorAll('button').forEach((y) => y.classList.toggle('on', y.dataset.v === o[x.dataset.o])),
           );
           pinta();
