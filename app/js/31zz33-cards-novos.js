@@ -1,4 +1,4 @@
-/* ---------- 14 modelos novos do card da corrida (carimbo, mostrador, bilhete, percurso pelo ritmo, sol no globo,
+/* ---------- modelos novos do card da corrida (etiquetas, régua e faixa para foto, carimbo, mostrador, bilhete, percurso pelo ritmo, sol no globo,
    planilha cumprida, meu ano, placa, constelação, telemetria, capítulo, créditos, na pista, meu pódio) ----------
    Encaixe: desenharCard (14-corrida.js) chama cnCardDesenhar quando o modelo começa com "n_". */
 
@@ -16,6 +16,9 @@ const cnLigado = () => {
 };
 const CN_LAYOUTS = [
   ['n_capitulo', 'Capítulo'],
+  ['n_etiquetas', 'Etiquetas'],
+  ['n_regua', 'Régua'],
+  ['n_faixa', 'Faixa'],
   ['n_globo', 'Sol no globo'],
   ['n_planilha', 'Planilha cumprida'],
   ['n_podio', 'Meu pódio'],
@@ -467,6 +470,9 @@ function cnModelos(c, V) {
     n_percurso: rota && ps,
     n_constel: rota && ps,
     n_bilhete: true,
+    n_etiquetas: true,
+    n_regua: true,
+    n_faixa: true,
     n_carimbo: true,
     n_ano: !!(X.ano && X.ano.n >= 2),
     n_capitulo: !!X.ano,
@@ -1144,6 +1150,193 @@ async function cnCardDesenhar(K) {
     const r2 = resumo(true);
     if (r2) txt(r2, 320, 486, fb(12, 700), al(0.85), 'right');
     marca(556);
+  } else if (L === 'n_etiquetas' || L === 'n_regua' || L === 'n_faixa') {
+    // três modelos pensados para ir em cima de uma foto: os números ficam num canto e a foto aparece inteira
+    const AZ1 = '#2f6bff',
+      AZ2 = '#46d6ff';
+    const dataC = `${diaMes} ${dt.getFullYear()}`;
+    // o que o atleta deixou ligado em "O que aparece", na ordem em que entra no card
+    const itens = [
+      ['pace', 'ritmo'],
+      ['tempo', 'tempo'],
+      ['elev', 'subida'],
+      ['fc', 'fc média'],
+      ['cad', 'cadência'],
+      ['kcal', 'calorias'],
+    ]
+      .filter(([q]) => st[q] && V[q] && V[q].v)
+      .map(([q, r]) => [
+        r,
+        q === 'tempo' ? String(V[q].v) : `${V[q].v}${V[q].u ? (q === 'pace' ? '' : ' ') + V[q].u : ''}`,
+      ])
+      .slice(0, 5);
+    const comDist = st.dist !== false;
+    // no post (mais baixo) o desenho sobe um pouco para não encostar na borda de baixo
+    if (post) ctx.translate(0, -12);
+    if (L === 'n_etiquetas') {
+      // placa inclinada: o canto de cima anda para a direita
+      const incl = (x, y, w, h, cor, borda) => {
+        const d = h * 0.26;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(x + d, y);
+        ctx.lineTo(x + w + d, y);
+        ctx.lineTo(x + w, y + h);
+        ctx.lineTo(x, y + h);
+        ctx.closePath();
+        ctx.fillStyle = cor;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(x + d, y);
+        ctx.lineTo(x + d + 4, y);
+        ctx.lineTo(x + 4, y + h);
+        ctx.lineTo(x, y + h);
+        ctx.closePath();
+        ctx.fillStyle = borda;
+        ctx.fill();
+        ctx.restore();
+      };
+      const peq = [...itens, ...(st.data ? [['', dataC]] : [])];
+      const hG = 50,
+        hP = 34,
+        vao = 8,
+        alt = (comDist ? hG + vao : 0) + peq.length * (hP + vao) - vao;
+      let y = 594 - alt,
+        x = 22;
+      if (comDist) {
+        const fn = fh(cabeF(dist, fh, 30, 150)),
+          wn = larg(dist, fn, -0.5),
+          w = wn + larg('km', fb(12, 700)) + 40;
+        const g = ctx.createLinearGradient(x, 0, x + w, 0);
+        g.addColorStop(0, AZ1);
+        g.addColorStop(1, AZ2);
+        incl(x, y, w, hG, g, '#fff');
+        txt(dist, x + 22, y + 36, fn, '#fff', 'left', -0.5);
+        txt('km', x + 28 + wn, y + 36, fb(12, 700), '#fff', 'left');
+        y += hG + vao;
+        x += 16;
+      }
+      peq.forEach(([r, v]) => {
+        const fv = r ? fh(16) : fb(13, 800),
+          wr = r ? larg(r, fb(11, 600)) + 8 : 0,
+          w = wr + larg(v, fv) + 34;
+        incl(x, y, w, hP, branco ? 'rgba(10,22,54,.66)' : 'rgba(255,255,255,.82)', AZ2);
+        if (r) txt(r, x + 18, y + 22, fb(11, 600), al(0.75), 'left');
+        txt(v, x + 18 + wr, y + 23, fv, tx, 'left');
+        y += hP + vao;
+        x += 16;
+      });
+      logo(336, 580, 84, 'right');
+    } else if (L === 'n_regua') {
+      const lista = [...itens, ...(st.data || cidade ? [[st.data ? dataC : '', cidade || '', true]] : [])];
+      const y0 = 150,
+        y1 = 520,
+        passo = lista.length ? Math.min(72, (y1 - y0 - (comDist ? 96 : 20)) / lista.length) : 0;
+      const g = ctx.createLinearGradient(0, y0, 0, y1);
+      g.addColorStop(0, AZ2);
+      g.addColorStop(1, AZ1);
+      const fim2 = y0 + (comDist ? 96 : 20) + (lista.length ? (lista.length - 1) * passo + 34 : 0);
+      linha(30, y0, 30, Math.min(y1, fim2), g, 2, 'butt');
+      let y = y0 + 22;
+      if (comDist) {
+        linha(30, y + 30, 44, y + 30, AZ2, 2, 'butt');
+        txt('distância', 54, y + 6, fb(11, 600), al(0.85), 'left');
+        const fn = fh(cabeF(dist, fh, 44, 190)),
+          wn = larg(dist, fn, -1.5);
+        txt(dist, 52, y + 48, fn, tx, 'left', -1.5);
+        txt('km', 58 + wn, y + 48, fh(15, 600), branco ? AZ2 : AZ1, 'left');
+        y += 96;
+      }
+      lista.forEach(([r, v, ult]) => {
+        linha(30, y + 14, 44, y + 14, AZ2, 2, 'butt');
+        if (ult) {
+          // última marca: data e cidade, em letra menor
+          if (r) txt(r, 54, v ? y + 6 : y + 19, fb(v ? 11 : 13, v ? 600 : 800), v ? al(0.85) : tx, 'left');
+          if (v) txt(K.corta(v, fh(14), 260), 54, r ? y + 24 : y + 19, fh(14), tx, 'left');
+        } else {
+          txt(r, 54, y + 2, fb(11, 600), al(0.85), 'left');
+          txt(v, 54, y + 24, fh(cabeF(v, fh, 21, 250)), tx, 'left');
+        }
+        y += passo;
+      });
+      if (st.slogan !== false) {
+        ctx.save();
+        ctx.translate(334, y0 + 4);
+        ctx.rotate(Math.PI / 2);
+        txt('TREINE PARA A VIDA', 0, 0, fh(11, 600), al(0.9), 'left', 2);
+        ctx.restore();
+      }
+      logo(30, 580, 84, 'left');
+    } else {
+      // faixa cortada na diagonal no pé do card; passa das bordas da folha para fechar também no formato post
+      const yE = 474,
+        yD = 438;
+      const fita = (dy, esp, cor) => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(-80, yE + dy + ((yE - yD) * 80) / 360);
+        ctx.lineTo(440, yD + dy - ((yE - yD) * 80) / 360);
+        ctx.lineTo(440, esp ? yD + dy + esp - ((yE - yD) * 80) / 360 : 760);
+        ctx.lineTo(-80, esp ? yE + dy + esp + ((yE - yD) * 80) / 360 : 760);
+        ctx.closePath();
+        ctx.fillStyle = cor;
+        ctx.fill();
+        ctx.restore();
+      };
+      const g = ctx.createLinearGradient(0, 0, 360, 0);
+      g.addColorStop(0, AZ1);
+      g.addColorStop(1, AZ2);
+      fita(-10, 4, g);
+      fita(0, 0, branco ? 'rgba(8,18,46,.84)' : 'rgba(255,255,255,.9)');
+      let yT = 590;
+      if (comDist) {
+        const fn = fh(cabeF(dist, fh, 60, 230)),
+          wn = larg(dist, fn, -3);
+        txt(dist, 20, 552, fn, tx, 'left', -3);
+        txt('km', 28 + wn, 552, fh(17, 600), branco ? AZ2 : AZ1, 'left');
+      } else yT = 548;
+      if (itens.length) {
+        // tudo numa linha só, separada pelas barras da marca; a letra encolhe até caber
+        let pv = 15;
+        const lg = (pp) =>
+          itens.reduce(
+            (sm, [r, v], i) => sm + larg(r, fb(pp * 0.72, 600)) + 5 + larg(v, fh(pp)) + (i ? pp * 1.9 : 0),
+            0,
+          );
+        while (pv > 8 && lg(pv) > 320) pv -= 0.5;
+        let x = 20;
+        itens.forEach(([r, v], i) => {
+          if (i) {
+            txt('//', x + pv * 0.95, yT, fh(pv), AZ1, 'center');
+            x += pv * 1.9;
+          }
+          txt(r, x, yT, fb(pv * 0.72, 600), al(0.75), 'left');
+          x += larg(r, fb(pv * 0.72, 600)) + 5;
+          txt(v, x, yT, fh(pv), tx, 'left');
+          x += larg(v, fh(pv));
+        });
+      }
+      const et = [cidade, st.data ? dataC : ''].filter(Boolean);
+      if (et.length) {
+        // etiqueta branca logo acima da faixa
+        const f = fb(11.5, 800),
+          ws = et.map((t) => larg(t, f)),
+          wB = larg('//', f) + 12,
+          w = ws.reduce((a2, b2) => a2 + b2, 0) + (et.length - 1) * wB + 20;
+        caixa(20, 428, w, 24, 3, '#fff');
+        let x = 30;
+        et.forEach((t, i) => {
+          if (i) {
+            txt('//', x + wB / 2, 444.5, f, AZ1, 'center');
+            x += wB;
+          }
+          txt(t, x, 444.5, f, '#0a1636', 'left');
+          x += ws[i];
+        });
+      }
+      logo(338, 414, 78, 'right');
+    }
+    if (post) ctx.translate(0, 12);
   } else if (L === 'n_placa') {
     const n = String(Math.round(c.distancia_m / 1000));
     caixa(110, 196, 140, 196, 18, placa, tx, 5);
@@ -1703,9 +1896,13 @@ const NVC = {
   creditos: ['Créditos', 'Os números como créditos de filme.'],
   pista: ['Na pista', 'A distância em voltas de pista.'],
   placa: ['Placa', 'A placa do quilômetro.'],
+  etiquetas: ['Etiquetas', 'Para ir em cima da sua foto: os números em placas inclinadas, num canto.'],
+  regua: ['Régua', 'Os números pendurados numa linha na lateral, com a foto quase toda livre.'],
+  faixa: ['Faixa', 'Uma faixa cortada na diagonal no pé da foto, com a distância em letra grande.'],
 };
 const NVC_GRUPOS = [
   ['globo'],
+  ['etiquetas', 'regua', 'faixa'],
   ['capitulo', 'planilha'],
   ['podio', 'antes'],
   ['metade', 'mostrador'],
