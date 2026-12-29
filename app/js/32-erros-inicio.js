@@ -6,6 +6,32 @@
 const NX_VERSAO = '2026.11.03';
 const ERROS_ENVIADOS = new Set();
 let errosN = 0;
+// no iPhone alguns erros chegam sem pilha e sem arquivo. O tipo do erro e o último toque dão a pista de onde foi.
+let erroUltToque = '';
+document.addEventListener(
+  'click',
+  (e) => {
+    try {
+      const t =
+        e.target && e.target.closest ? e.target.closest('button,a,[data-a],input,label,summary') || e.target : null;
+      if (!t || !t.tagName) return;
+      const dados = Object.keys(t.dataset || {})
+        .slice(0, 3)
+        .map((k) => `data-${k}`)
+        .join(' ');
+      erroUltToque =
+        `${t.tagName.toLowerCase()}${t.id ? '#' + t.id : ''}${t.className && typeof t.className === 'string' ? '.' + t.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}${dados ? ' ' + dados : ''} · ${new Date().toISOString().slice(11, 19)}`.slice(
+          0,
+          160,
+        );
+    } catch {}
+  },
+  true,
+);
+function erroPista(err) {
+  const tipo = err && err.name && err.name !== 'Error' ? `\ntipo: ${err.name}` : '';
+  return `${tipo}${erroUltToque ? `\núltimo toque: ${erroUltToque}` : ''}`.slice(0, 220);
+}
 function reportarErro(err, onde, local) {
   try {
     if (window.NX_DEMO) return;
@@ -27,7 +53,7 @@ function reportarErro(err, onde, local) {
     sb.rpc('nx_registrar_erro', {
       p_org: S.org ? S.org.id : null,
       p_msg: msg,
-      p_stack: `${onde ? '[' + onde + ']\n' : ''}${String((err && err.stack) || local || '').slice(0, 3800)}`,
+      p_stack: `${onde ? '[' + onde + ']\n' : ''}${String((err && err.stack) || local || '').slice(0, 3600)}${erroPista(err)}`,
       p_url: (location.hash || '#/').slice(0, 300),
       p_area: AREA,
       p_ua: navigator.userAgent,

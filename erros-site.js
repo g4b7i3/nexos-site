@@ -45,12 +45,40 @@
       }).catch(function () {});
     } catch (e) {}
   }
+  // arquivo que não carregou: quase sempre é a internet do visitante que caiu no meio da página, e isso não é defeito
+  // do site. Antes de avisar a equipe, pergunta ao servidor: só registra se ele responder que o arquivo não existe.
+  // Se o arquivo está lá, tenta carregar mais uma vez, para a página não ficar sem estilo ou sem imagem.
+  function arquivo(el) {
+    try {
+      var u = el.src || el.href;
+      if (!u || el.getAttribute('data-nx-r')) return;
+      if (u.indexOf(location.origin + '/') !== 0) {
+        if (navigator.onLine !== false) reportar('Arquivo não carregou: ' + u, 'arquivo');
+        return;
+      }
+      fetch(u, { method: 'HEAD', cache: 'no-store' }).then(
+        function (r) {
+          if (!r.ok) return reportar('Arquivo não carregou (' + r.status + '): ' + u, 'arquivo');
+          var novo = u + (u.indexOf('?') < 0 ? '?' : '&') + 'r=1';
+          el.setAttribute('data-nx-r', '1');
+          if (el.tagName === 'IMG') el.src = novo;
+          else if (el.tagName === 'LINK' && /stylesheet/i.test(el.rel || '')) el.href = novo;
+          else if (el.tagName === 'SCRIPT') {
+            var s = document.createElement('script');
+            s.src = novo;
+            s.setAttribute('data-nx-r', '1');
+            (document.head || document.documentElement).appendChild(s);
+          }
+        },
+        function () {},
+      );
+    } catch (x) {}
+  }
   window.nxReportarErro = reportar;
   addEventListener(
     'error',
     function (e) {
-      if (e && e.target && e.target !== window && (e.target.src || e.target.href))
-        return reportar('Arquivo não carregou: ' + (e.target.src || e.target.href), 'arquivo');
+      if (e && e.target && e.target !== window && (e.target.src || e.target.href)) return arquivo(e.target);
       if (e && (e.error || e.message)) reportar(e.error || e.message, 'erro na página');
     },
     true,
