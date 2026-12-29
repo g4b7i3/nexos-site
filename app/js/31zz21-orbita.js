@@ -244,6 +244,9 @@ function orbitaMais() {
     acompanhar: 'alunos',
     equipe: 'conversa',
     assessoria: 'gestao',
+    avalia: 'evolucao',
+    agenda: 'agenda',
+    gravar: 'camera',
   };
   let ancora = null;
   [...$app.children].forEach((el) => {
@@ -277,7 +280,8 @@ function orbitaMais() {
   const passo = Math.min(26, 124 / (vivos.length - 1)),
     ini = (-passo * (vivos.length - 1)) / 2;
   const arco = document.createElement('section');
-  arco.className = 'ob-arco';
+  // com nove setores as bolinhas encostam uma na outra: ficam um pouco menores
+  arco.className = `ob-arco${vivos.length > 8 ? ' ob-denso' : ''}`;
   arco.setAttribute('aria-label', 'Setores');
   arco.innerHTML =
     `<div class="ob-sol"><div><img src="icons/simbolo.svg" alt=""><small>setor</small><b id="ob-sol-n"></b></div></div>` +

@@ -164,8 +164,8 @@ const TOUR_PASSOS = [
     t: 'Mais: treino e desempenho',
     d: () =>
       faz('corrida')
-        ? 'Eventos e provas da Nexos, seus recordes, avaliações físicas, fotos de evolução e testes com previsões e zonas de treino.'
-        : 'Eventos da Nexos, avaliações físicas e fotos de evolução.',
+        ? 'Sua meta, seus recordes, os testes com previsões e zonas de treino, seus tênis e o metrônomo. As avaliações e as fotos de evolução ficam em Avaliações; mural, agenda e provas ficam em Equipe e agenda.'
+        : 'Sua meta com data e barra de progresso. As avaliações e as fotos de evolução ficam em Avaliações; mural e agenda ficam em Equipe e agenda.',
   },
   {
     rota: '#/mais',

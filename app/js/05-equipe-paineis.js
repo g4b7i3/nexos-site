@@ -902,20 +902,24 @@ function alunoMais() {
     ${ygBannerHTML()}
     <div class="stack" style="margin-top:14px">${chatLinhaHTML()}${cadLinhaHTML()}${apresLinhaHTML()}${retroLinhaHTML()}</div>
     <p class="sec-lbl" style="margin-top:20px">Treino e desempenho</p><div class="stack" id="mais-treino">
-      ${it('#/nexos', MURAL_IC, 'Mural da Nexos', 'Recados da equipe, WhatsApp e Instagram')}
-      ${it('#/agenda', AG_IC, 'Agenda', 'Videochamadas, avaliações, treinos presenciais e eventos')}
       ${it('#/meta', I.flag, 'Minha meta', 'Seu objetivo com data e barra de progresso')}
-      ${fC ? it('#/eventos', I.flag, 'Eventos e provas', 'Treinões da Nexos e suas provas') : ''}
       ${fC ? it('#/recordes', TROFEU_IC, 'Meus recordes', 'Melhores tempos em 1 km, 5 km, 10 km e meia') : ''}
+      ${fC ? it('#/historico/previsoes', I.hist, 'Testes e previsões', 'Tempos estimados e zonas de treino') : ''}
       ${fC ? it('#/tenis', TENIS_IC, 'Meus tênis', 'Quilometragem de cada par e quando trocar') : ''}
       ${fC ? it('#/metronomo', METRO_IC, 'Metrônomo', S.me.metronomo && S.me.metronomo.ativo ? `${S.me.metronomo.bpm} passos/min, ligado nas suas corridas` : 'Cadência no fone, inclusive durante a corrida pelo GPS') : ''}
+    </div>
+    <p class="sec-lbl">Avaliações</p><div class="stack" id="mais-aval">
       ${it('#/historico/avaliacoes', I.ficha, 'Avaliações físicas', 'Medidas, composição corporal e relatórios')}
       ${it('#/historico/fotos', I.cam, 'Fotos de evolução', 'Antes e depois, avaliação postural')}
-      ${fC ? it('#/historico/previsoes', I.hist, 'Testes e previsões', 'Tempos estimados e zonas de treino') : ''}
       ${it('#/movimento', MV_IC, 'Avaliação do movimento', fC ? 'Análise da corrida, agachamento, salto e tornozelo por vídeo' : 'Agachamento, salto e tornozelo por vídeo')}
-      ${it('#/camera', CMV_IC, 'Câmera do treino', 'Técnica ao vivo em qualquer exercício: esqueleto, repetições e correção na hora')}
       ${it('#/scan', SC_IC, 'Scan corporal', 'Quatro fotos, nota da postura e plano de exercícios')}
       ${it('#/salto', SL_IC, 'Salto vertical (CMJ)', 'Altura, potência e força das pernas por vídeo')}
+      ${it('#/camera', CMV_IC, 'Câmera do treino', 'Técnica ao vivo em qualquer exercício: esqueleto, repetições e correção na hora')}
+    </div>
+    <p class="sec-lbl">Equipe e agenda</p><div class="stack" id="mais-equipe">
+      ${it('#/nexos', MURAL_IC, 'Mural da Nexos', 'Recados da equipe, WhatsApp e Instagram')}
+      ${it('#/agenda', AG_IC, 'Agenda', 'Videochamadas, avaliações, treinos presenciais e eventos')}
+      ${fC ? it('#/eventos', I.flag, 'Eventos e provas', 'Treinões da Nexos e suas provas') : ''}
     </div>
     <p class="sec-lbl">Saúde</p><div class="stack" id="mais-saude">
       ${it('#/agua', AGUA_IC, 'Hidratação', 'Sua semana, meta e lembretes')}

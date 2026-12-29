@@ -46636,3 +46636,6 @@ html.nx-demo:not(.com-rolar) body {
 .vol-var.desce {
   color: var(--warn, #b45309);
 }
+
+/* Mais com nove setores no arco: bolinhas menores para não encostarem */
+.ob-arco.ob-denso .ob-pla > span{transform:scale(.84)}

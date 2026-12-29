@@ -1975,7 +1975,7 @@ function staffMais() {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>';
   const it = (href, ic, t, d) =>
     `<a class="list-item" href="${href}" style="color:inherit"><span class="ativ-ic">${ic}</span><div class="grow"><b>${t}</b><div class="small muted">${d}</div></div>${I.chev}</a>`;
-  // agrupado pelo que o treinador quer fazer: acompanhar os alunos, falar com a equipe, cuidar da assessoria
+  // agrupado pelo que o treinador quer fazer: cada item fica no setor que diz o que ele é (gravar, avaliar, agenda...)
   $app.innerHTML = `<p class="eyebrow">Mais</p><h1 class="h1">Gestão da assessoria</h1>
     ${buscaCampoHTML()}
     ${lojaBannerHTML()}
@@ -1985,40 +1985,46 @@ function staffMais() {
     <p class="sec-lbl">Acompanhar os alunos</p><div class="stack">
       ${souDonoApp() ? it('#/perfis', I.user, 'Perfis dos alunos', 'Só você vê: a página Hoje de cada aluno, foto e capa ampliadas e edição do perfil') : ''}
       ${it('#/contato', CONTATO_IC, `Feedback dos treinos${S.cache.contatoAtrasados ? ` <span class="tag warn">${S.cache.contatoAtrasados}</span>` : ''}`, 'Há quantos dias você não dá Visto ou comentário nos treinos de cada aluno')}
-      ${it('#/tarefas', TAREFA_IC, `Tarefas${S.cache.tarefasFazer ? ` <span class="tag acc">${S.cache.tarefasFazer}</span>` : ''}`, 'O que você tem para fazer, como as avaliações: para fazer, realizadas e não realizadas')}
-      ${it('#/caderno', CAD_IC, 'Dossiê do caderno <span id="cad-novas"></span>', 'O que os alunos registram no caderno do atleta: hábitos, tarefas, foco e as anotações que abriram para você')}
+      ${it('#/relatorios', I.hist, 'Evolução dos alunos', 'O desempenho de cada atleta ao longo do tempo, com o dossiê de cada um')}
+      ${it('#/volume', DASH_GRAF_IC, 'Volume de corrida', 'Quilômetros por semana da equipe e de cada aluno')}
       ${it('#/relatorios-mes', RELMES_IC.doc, 'Relatórios do mês', 'Quem marcou videochamada, quem pediu áudio e PDF e os seus horários abertos')}
-      ${it('#/conferencia', CFR_IC, 'Conferência dos registros <span id="cfr-pontos"></span>', 'As contas do app comparadas com o banco, aluno por aluno, e os registros fora do lugar')}
-      ${it('#/agentes', AGT_IC, 'Agentes <span id="agt-novos"></span>', 'Relatórios que os agentes preparam para você: treinos lidos, faltas, revisão da semana, chat e financeiro')}
-      ${it('#/chat', CHAT_IC, 'Dossiê do chat', 'O que os alunos perguntam ao Chat da Nexos, como ele respondeu e o que ele ainda não soube')}
-      ${it('#/videos-envio', VE_IC, 'Enviar vídeos de exercícios', 'Vários vídeos de uma vez, com nome e grupo muscular, direto para a biblioteca')}
-      ${it('#/avaliacoes-equipe', I.check, 'Avaliações dos alunos', 'Scan corporal, análise da corrida, movimento, física e postural de todos, com o que espera por você')}
-      ${it('#/avaliacoes-equipe/scan', SC_IC, 'Scan corporal dos alunos', 'Postura e composição corporal pelas fotos, com os que esperam a sua análise')}
-      ${it('#/camera', CMV_IC, 'Câmera do treino', 'Técnica ao vivo em qualquer exercício e as séries que os alunos fizeram com a câmera')}
-      ${it('#/salto', SL_IC, 'Salto vertical (CMJ)', 'Teste de salto por vídeo: altura, potência, força e RSI de cada aluno')}
-      ${it('#/agenda', AG_IC, 'Agenda', 'Videochamadas, avaliações, treinos presenciais e outros compromissos')}
-      ${it('#/nexos', MURAL_IC, 'Mural da Nexos', 'Recados para os alunos: avisos, treinões, camisa nova')}
-      ${it('/teleprompter/', TELEPROMPTER_IC, 'Teleprompter', 'Texto rolando perto da câmera para gravar vídeos')}
-      ${it('#/instalar', TREINADOR_IC, 'Instalar o app do treinador', 'Ícone preto na tela de início, separado do app de aluno')}
-      ${it('#/demonstracao', I.cam, DEMO_ON ? 'Sair do modo demonstração' : 'Modo demonstração', DEMO_ON ? 'Voltar aos dados reais' : 'Atleta fictícia para gravar vídeos e mostrar o app')}
-      ${it('#/dashboard', DASH_GRAF_IC, 'Dashboard', 'Feedbacks dados (treinos com Visto) e as planilhas liberadas da semana')}
       ${it('#/semana', SEM_IC, 'Resumo da semana', 'Rascunho pronto da semana de cada aluno para conferir e enviar')}
-      ${it('#/minha-voz', VOZ_IC, 'Minha voz', 'Grave as frases que seus alunos ouvem no treino pelo GPS')}
+      ${it('#/dashboard', DASH_GRAF_IC, 'Dashboard', 'Feedbacks dados (treinos com Visto) e as planilhas liberadas da semana')}
+      ${it('#/caderno', CAD_IC, 'Dossiê do caderno <span id="cad-novas"></span>', 'O que os alunos registram no caderno do atleta: hábitos, tarefas, foco e as anotações que abriram para você')}
+      ${it('#/chat', CHAT_IC, 'Dossiê do chat', 'O que os alunos perguntam ao Chat da Nexos, como ele respondeu e o que ele ainda não soube')}
       ${it('#/prontidao-equipe', PRONT_IC, 'Prontidão da equipe', 'Check-in da manhã de todos e alerta de carga')}
       ${it('#/suor', AGUA_IC, 'Taxa de suor da equipe', 'Quanto cada aluno perde por hora, quem perde mais de 2% e quem bebe demais')}
-      ${it('#/corpo3d', C3D_IC, 'Corpo 3D', 'O corpo inteiro em 3D para explicar dores e exercícios aos alunos')}
       ${it('#/saude-atleta', FV_IC, 'Saúde da Atleta', 'Ciclo menstrual e desempenho das alunas: fase de cada uma, sintomas e alertas')}
       ${it('#/fidelizacao', I.user, 'Painel de fidelização', 'Alunos esfriando: treinando menos, longe do app ou com pendências')}
-      ${it('#/checkup', I.check, 'Check-up do Corredor', 'Avaliação de entrada e saída: pré-temporada, aluno novo, ciclo de prova')}
       ${it('#/relogios', I.watch, 'Relógios dos alunos', 'Quem está conectado, por onde e qual o modelo do relógio')}
       ${it('#/desativados', I.user, 'Alunos desativados', 'Quem saiu da Nexos: histórico guardado e opção de reativar')}
+    </div>
+    <p class="sec-lbl">Avaliações e testes</p><div class="stack">
+      ${it('#/avaliacoes-equipe', I.check, 'Avaliações dos alunos', 'Scan corporal, análise da corrida, movimento, física e postural de todos, com o que espera por você')}
+      ${it('#/avaliacoes-equipe/scan', SC_IC, 'Scan corporal dos alunos', 'Postura e composição corporal pelas fotos, com os que esperam a sua análise')}
+      ${it('#/checkup', I.check, 'Check-up do Corredor', 'Avaliação de entrada e saída: pré-temporada, aluno novo, ciclo de prova')}
+      ${it('#/salto', SL_IC, 'Salto vertical (CMJ)', 'Teste de salto por vídeo: altura, potência, força e RSI de cada aluno')}
+      ${it('#/camera', CMV_IC, 'Câmera do treino', 'Técnica ao vivo em qualquer exercício e as séries que os alunos fizeram com a câmera')}
+    </div>
+    <p class="sec-lbl">Agenda e tarefas</p><div class="stack">
+      ${it('#/agenda', AG_IC, 'Agenda', 'Videochamadas, avaliações, treinos presenciais e outros compromissos')}
+      ${it('#/tarefas', TAREFA_IC, `Tarefas${S.cache.tarefasFazer ? ` <span class="tag acc">${S.cache.tarefasFazer}</span>` : ''}`, 'O que você tem para fazer, como as avaliações: para fazer, realizadas e não realizadas')}
+      ${it('#/agentes', AGT_IC, 'Agentes <span id="agt-novos"></span>', 'Relatórios que os agentes preparam para você: treinos lidos, faltas, revisão da semana, chat e financeiro')}
+    </div>
+    <p class="sec-lbl">Gravar e criar conteúdo</p><div class="stack">
+      ${it('/teleprompter/', TELEPROMPTER_IC, 'Teleprompter', 'Texto rolando perto da câmera para gravar vídeos')}
+      ${it('#/demonstracao', I.cam, DEMO_ON ? 'Sair do modo demonstração' : 'Modo demonstração', DEMO_ON ? 'Voltar aos dados reais' : 'Atleta fictícia para gravar vídeos e mostrar o app')}
+      ${it('#/minha-voz', VOZ_IC, 'Minha voz', 'Grave as frases que seus alunos ouvem no treino pelo GPS')}
+      ${it('#/videos-envio', VE_IC, 'Enviar vídeos de exercícios', 'Vários vídeos de uma vez, com nome e grupo muscular, direto para a biblioteca')}
+      ${it('#/corpo3d', C3D_IC, 'Corpo 3D', 'O corpo inteiro em 3D para explicar dores e exercícios aos alunos')}
+      ${it('#/dicas', I.ficha, 'Dicas da Nexos', 'Textos curtos com base científica para os alunos')}
     </div>
     <p class="sec-lbl">Equipe e comunicação</p><div class="stack">
       <a class="list-item" href="#/videochamadas" style="color:inherit"><span class="ativ-ic">${I.cam}</span><div class="grow"><b>Videochamadas</b><div class="small muted">Ligar para um professor ou para um aluno</div><div class="tiny dim" id="mais-video-uso"></div><div id="mais-video-st"></div></div>${I.chev}</a>
       ${it('#/aviso', I.bell, 'Aviso para os alunos', 'Uma notificação no celular dos seus alunos ou de todos, com atalho para a tela certa')}
+      ${it('#/nexos', MURAL_IC, 'Mural da Nexos', 'Recados para os alunos: avisos, treinões, camisa nova')}
       ${it('#/eventos', I.flag, 'Eventos', 'Treinões da Nexos e alunos nas provas')}
       ${it('#/desafio', I.flag, 'Desafio do mês', 'Meta coletiva da equipe com barra de progresso')}
-      ${it('#/dicas', I.ficha, 'Dicas da Nexos', 'Textos curtos com base científica para os alunos')}
       ${it('#/formularios', I.ficha, `Formulários${S.cache.fichasNovas ? ` <span class="tag acc">${S.cache.fichasNovas} nova${S.cache.fichasNovas > 1 ? 's' : ''}</span>` : ''}`, 'Ficha de entrada: gere o link e mande no WhatsApp')}
     </div>
     <p class="sec-lbl">Alongamento e mobilidade</p><a class="mob-banner" href="#/mobilidade"><span class="mob-banner-ic"><img src="icons/simbolo.svg" alt=""></span><span class="grow"><b>Alongamento e mobilidade</b><small>Circuitos com os vídeos da equipe, antes e depois do treino, para relaxar e para onde dói</small></span><span class="mob-banner-ir">${I.chev}</span></a>
@@ -2032,6 +2038,8 @@ function staffMais() {
       ${it('#/termos-equipe', TERMOS_IC, 'Termos', 'Cada termo aceito pelos alunos, separado, para ler e baixar em PDF')}
       ${S.me.papel === 'admin' ? `<a class="list-item" href="/empreender/" target="_blank" rel="noopener" style="color:inherit"><span class="ativ-ic">${I.money}</span><div class="grow"><b>Empreender</b><div class="small muted">Gastos da sociedade: parcelas e quanto cada sócio paga por mês</div></div>${I.chev}</a>` : ''}
       ${it('#/perfil', I.user, 'Perfil e equipe', S.me.papel === 'admin' ? 'Sua conta, equipe, notificações e cores do app' : 'Sua conta, notificações e cores do app')}
+      ${it('#/instalar', TREINADOR_IC, 'Instalar o app do treinador', 'Ícone preto na tela de início, separado do app de aluno')}
+      ${it('#/conferencia', CFR_IC, 'Conferência dos registros <span id="cfr-pontos"></span>', 'As contas do app comparadas com o banco, aluno por aluno, e os registros fora do lugar')}
       ${it('#/saude-sistema', I.alerta, `Saúde do sistema${S.cache.saudeProb ? ` <span class="tag ${S.cache.saudeVerm ? 'err' : 'warn'}">${S.cache.saudeProb}</span>` : ''}`, 'Erros, Garmin, notificações e avisos automáticos')}
     </div>
     <p class="sec-lbl">Ajuda</p><div class="stack">
