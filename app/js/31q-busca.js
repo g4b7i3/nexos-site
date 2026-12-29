@@ -321,6 +321,78 @@ function buscaTelasEquipe() {
       'Tutoriais passo a passo',
       'ajuda tutorial como usar duvida',
     ],
+    // tudo o que está na tela Mais precisa ser achado pela lupa, em qualquer tema
+    ...(souDonoApp()
+      ? [
+          [
+            '#/perfis',
+            'Perfis dos alunos',
+            'A página Hoje de cada aluno, foto, capa e edição do perfil',
+            'perfil foto capa aluno',
+          ],
+        ]
+      : []),
+    ['#/tarefas', 'Tarefas', 'O que você tem para fazer, como as avaliações', 'tarefa pendencia fazer'],
+    [
+      '#/caderno',
+      'Dossiê do caderno',
+      'O que os alunos registram no caderno do atleta',
+      'caderno diario habitos anotacoes dossie',
+    ],
+    [
+      '#/relatorios',
+      'Evolução dos alunos',
+      'O desempenho de cada atleta ao longo do tempo',
+      'evolucao desempenho dossie progresso',
+    ],
+    [
+      '#/volume',
+      'Volume de corrida',
+      'Quilômetros por semana da equipe e de cada aluno',
+      'volume km semana grafico quilometragem',
+    ],
+    [
+      '#/videos-envio',
+      'Enviar vídeos de exercícios',
+      'Vários vídeos de uma vez para a biblioteca',
+      'video exercicio enviar subir biblioteca',
+    ],
+    [
+      '#/avaliacoes-equipe/scan',
+      'Scan corporal dos alunos',
+      'Postura e composição corporal pelas fotos',
+      'scan corpo postura composicao fotos',
+    ],
+    ['#/camera', 'Câmera do treino', 'Técnica ao vivo e as séries feitas com a câmera', 'camera tecnica video serie'],
+    [
+      '#/salto',
+      'Salto vertical (CMJ)',
+      'Teste de salto por vídeo: altura, potência, força e RSI',
+      'salto cmj potencia rsi pliometria',
+    ],
+    [
+      '/teleprompter/',
+      'Teleprompter',
+      'Texto rolando perto da câmera para gravar vídeos',
+      'teleprompter teleprompt texto roteiro gravar video ler',
+    ],
+    ['#/instalar', 'Instalar o app do treinador', 'Ícone preto na tela de início', 'instalar icone tela inicial'],
+    ['#/suor', 'Taxa de suor da equipe', 'Quanto cada aluno perde por hora', 'suor hidratacao agua'],
+    [
+      '#/mobilidade',
+      'Alongamento e mobilidade',
+      'Circuitos de alongamento e mobilidade',
+      'alongamento mobilidade yoga',
+    ],
+    [
+      '/treinador/espaco/',
+      'Viagem pelo espaço',
+      'Sistema Solar, Via Láctea e galáxias',
+      'espaco cosmos planetas galaxia',
+    ],
+    ...(S.me && S.me.papel === 'admin'
+      ? [['/empreender/', 'Empreender', 'Gestão do negócio da assessoria', 'empreender negocio gestao']]
+      : []),
   ];
 }
 // tutoriais da central de ajuda (lidos da própria página, então ficam sempre em dia)
