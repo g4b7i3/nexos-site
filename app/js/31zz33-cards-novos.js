@@ -18,7 +18,7 @@ const CN_LAYOUTS = [
   ['n_capitulo', 'Capítulo'],
   ['n_etiquetas', 'Etiquetas'],
   ['n_regua', 'Régua'],
-  ['n_faixa', 'Faixa'],
+  ['n_faixa', 'Faixa diagonal'],
   ['n_globo', 'Sol no globo'],
   ['n_planilha', 'Planilha cumprida'],
   ['n_podio', 'Meu pódio'],
@@ -1898,7 +1898,7 @@ const NVC = {
   placa: ['Placa', 'A placa do quilômetro.'],
   etiquetas: ['Etiquetas', 'Para ir em cima da sua foto: os números em placas inclinadas, num canto.'],
   regua: ['Régua', 'Os números pendurados numa linha na lateral, com a foto quase toda livre.'],
-  faixa: ['Faixa', 'Uma faixa cortada na diagonal no pé da foto, com a distância em letra grande.'],
+  faixa: ['Faixa diagonal', 'Uma faixa cortada na diagonal no pé da foto, com a distância em letra grande.'],
 };
 const NVC_GRUPOS = [
   ['globo'],
