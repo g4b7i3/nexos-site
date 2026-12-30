@@ -1650,6 +1650,7 @@ async function abrirSalaVideo(
       <button type="button" class="vs-bt" id="vs-b-cam" aria-label="Câmera"></button>
       ${celular ? `<button type="button" class="vs-bt" id="vs-b-vira" aria-label="Trocar a câmera">${VS_IC.vira}</button>` : ''}
       ${podeTela ? `<button type="button" class="vs-bt" id="vs-b-tela" aria-label="Mostrar a tela">${VS_IC.tela}</button>` : ''}
+      ${typeof vsResumoBotaoHTML === 'function' ? vsResumoBotaoHTML(staff, equipe, outro) : ''}
       ${convidar ? `<button type="button" class="vs-bt" id="vs-b-conv" aria-label="Chamar outro professor">${VS_IC.conv}</button>` : ''}
       <button type="button" class="vs-bt vs-bt-fim" id="vs-sair" aria-label="${staff && !equipe ? 'Encerrar' : 'Sair'}">${VS_IC.fim}</button>
     </div>`;
@@ -1814,6 +1815,10 @@ async function abrirSalaVideo(
       else call.startScreenShare();
     };
   box.querySelector('#vs-sair').onclick = () => fecharSalaVideo(true);
+  // resumo do mês como mais um quadro da chamada (treinador com um aluno)
+  try {
+    if (typeof vsResumoLigar === 'function') vsResumoLigar({ box, call, palco, outro });
+  } catch {}
   const bconv = box.querySelector('#vs-b-conv');
   if (bconv) bconv.onclick = () => vsConvidar(box, d.id);
   try {
@@ -1843,6 +1848,9 @@ async function fecharSalaVideo(encerrar, semTelaFim) {
   const c = chamadaAtual;
   if (!c) return;
   chamadaAtual = null;
+  try {
+    if (typeof vsResumoParar === 'function') vsResumoParar(true);
+  } catch {}
   clearInterval(c.timer);
   if (c.trava) c.trava.release().catch(() => {});
   // sala da equipe ou entre professores: só fecha quando o último sai
