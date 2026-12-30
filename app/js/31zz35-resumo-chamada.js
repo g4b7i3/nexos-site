@@ -295,7 +295,13 @@ async function vsResumoComecar(box, call, outro) {
     if (pl) pl.dataset.res = '1';
     const dica = document.createElement('div');
     dica.className = 'vs-res-dica';
-    dica.textContent = `${firstName(outro.nome)} está vendo o resumo. Arraste para rolar e toque para apontar.`;
+    let sozinho = true;
+    try {
+      sozinho = Object.keys(call.participants() || {}).length < 2;
+    } catch {}
+    dica.textContent = sozinho
+      ? `${firstName(outro.nome)} vai ver o resumo assim que entrar. Arraste para rolar e toque para apontar.`
+      : `${firstName(outro.nome)} está vendo o resumo. Arraste para rolar e toque para apontar.`;
     box.appendChild(dica);
     setTimeout(() => dica.remove(), 7000);
   } catch (e) {
