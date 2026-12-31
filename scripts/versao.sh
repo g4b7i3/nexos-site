@@ -23,4 +23,6 @@ sed -e 's|<head>|<head>\n<base href="/app/">\n<meta name="robots" content="noind
     -e 's|<script src="supabase.js"></script>|<script src="supabase.js"></script>\n<script src="js/00-demo.js"></script>|' \
     app/index.html > demonstracao/index.html
 grep -q 'js/00-demo.js' demonstracao/index.html || { echo "versao.sh: a página da demonstração ficou sem o 00-demo.js" >&2; exit 1; }
-git add app/js/01-base.js app/versao.json demonstracao/index.html
+# um arquivo só para a demonstração abrir rápido
+node scripts/demo-pacote.js "$v" || { echo "Commit cancelado: não deu para montar o pacote da demonstração."; exit 1; }
+git add app/js/01-base.js app/versao.json demonstracao/index.html demonstracao/app.js

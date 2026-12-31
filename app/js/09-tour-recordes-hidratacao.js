@@ -326,6 +326,57 @@ function esperarEl(sel, ms = 2000) {
     f();
   });
 }
+/* tour da demonstração (/demonstracao): quem ainda não é aluno abre e já vê, em poucos passos, como o app funciona.
+   Passo sem "sel" aparece no meio da tela, sem destacar nada */
+const TOUR_DEMO = [
+  {
+    rota: '#/',
+    t: 'Este é o app da Nexos',
+    d: 'Você está vendo o app como o aluno vê, com dados de exemplo. Em um minuto eu mostro onde fica cada coisa. Pode tocar em tudo: nada é salvo.',
+  },
+  {
+    rota: '#/',
+    sel: '.hoje-hero',
+    t: 'O seu dia',
+    d: 'Ao abrir, você vê o treino de hoje, quanto já bebeu de água, há quantas semanas treina sem falhar e os quilômetros do mês.',
+  },
+  {
+    rota: '#/',
+    sel: '.hoje-main > .stack',
+    t: 'O treino chega pronto',
+    d: 'O treinador monta o treino para o seu condicionamento: aquecimento, cada trecho com o ritmo certo e a volta à calma. Terminou, você conta como foi e ele lê no mesmo dia.',
+  },
+  {
+    rota: '#/planilha',
+    sel: '#pl-c',
+    t: 'Planilha',
+    d: 'A semana e o mês inteiros, corrida e força no mesmo lugar. Toque em um dia para abrir o treino.',
+  },
+  {
+    rota: '#/historico',
+    sel: '.ov-card,.sec-grid',
+    t: 'Evolução',
+    d: 'Volume, ritmo, recordes e medalhas. Todo mês sai um relatório com o que você fez e o que vem a seguir.',
+  },
+  {
+    rota: '#/conversa',
+    sel: '#f-msg',
+    t: 'Treinador',
+    d: 'Conversa direta com quem monta o seu treino. Dúvida, dor ou imprevisto na agenda: você escreve aqui e o treino é ajustado.',
+  },
+  {
+    rota: '#/mais',
+    sel: '.ob-arco',
+    t: 'E muito mais',
+    d: 'Mobilidade, yoga para corredores, avaliações, previsão dos seus tempos de prova, conexão com o relógio e a loja da equipe.',
+  },
+  {
+    rota: '#/',
+    t: 'Agora é com você',
+    d: 'Explore à vontade. Para rever este tour, toque em "Tour" na faixa do alto. Quando quiser começar, é só chamar a gente.',
+    fim: true,
+  },
+];
 async function iniciarTour() {
   closeSheet(true);
   let i = 0;
@@ -339,7 +390,7 @@ async function iniciarTour() {
     ov.remove();
     window.removeEventListener('resize', pos);
     window.removeEventListener('scroll', pos);
-    if (feito) {
+    if (feito && !demo) {
       sb.rpc('nx_tour', { p_estado: 'feito' }).then(
         () => {},
         () => {},
@@ -349,12 +400,20 @@ async function iniciarTour() {
     if (location.hash !== '#/') location.hash = '#/';
   };
   // só o que o aluno assinou: passos de corrida ou de força ficam de fora para quem não tem
-  const passos = (S.staff ? TOUR_STAFF : TOUR_PASSOS)
+  const demo = !!window.NX_DEMO && !S.staff;
+  if (demo) ov.classList.add('tour-demo');
+  const passos = (demo ? TOUR_DEMO : S.staff ? TOUR_STAFF : TOUR_PASSOS)
     .filter((p) => !p.so || faz(p.so))
     .map((p) => ({ ...p, d: typeof p.d === 'function' ? p.d() : p.d }));
   let alvo = null;
   function pos() {
-    if (!alvo) return;
+    if (!alvo) {
+      // passo sem alvo: escurece a tela toda e deixa a caixa no meio
+      if (!passos[i] || passos[i].sel) return;
+      Object.assign(luz.style, { left: '50%', top: '50%', width: '0px', height: '0px' });
+      box.style.top = Math.max(12, (innerHeight - box.offsetHeight) / 2) + 'px';
+      return;
+    }
     const r = alvo.getBoundingClientRect(),
       m = 8;
     Object.assign(luz.style, {
@@ -377,20 +436,24 @@ async function iniciarTour() {
     }
     box.innerHTML = '<p class="small muted">Carregando…</p>';
     luz.style.opacity = '0';
-    alvo = await esperarEl(p.sel);
-    orbitaRevelar(alvo);
-    if (!alvo) {
+    alvo = p.sel ? await esperarEl(p.sel) : null;
+    if (alvo) orbitaRevelar(alvo);
+    if (!alvo && p.sel) {
       if (i < passos.length - 1) return vai(i + 1);
     }
     if (alvo) {
-      alvo.scrollIntoView({ block: 'center', behavior: semMov() ? 'auto' : 'smooth' });
+      // alvo mais alto que meia tela: mostra o começo dele (a caixa do tour fica embaixo), em vez do meio
+      alvo.scrollIntoView({
+        block: alvo.getBoundingClientRect().height > innerHeight * 0.55 ? 'start' : 'center',
+        behavior: 'auto',
+      });
       await new Promise((r) => setTimeout(r, 380));
     }
-    box.innerHTML = `<div class="tour-top"><span class="tour-n">${i + 1} de ${passos.length}</span><button type="button" class="link-btn small" data-t="sair">Sair do tour</button></div>
+    box.innerHTML = `<div class="tour-top"><span class="tour-n">${i + 1} de ${passos.length}</span><button type="button" class="link-btn small" data-t="sair">${p.fim ? 'Explorar o app' : demo ? 'Pular' : 'Sair do tour'}</button></div>
       <b>${p.t}</b><p>${p.d}</p>
-      <div class="tour-bts">${i ? '<button type="button" class="btn ghost sm" data-t="volta">Voltar</button>' : '<span></span>'}<button type="button" class="btn sm" data-t="prox">${i === passos.length - 1 ? 'Concluir' : 'Próximo'}</button></div>
+      <div class="tour-bts">${i ? '<button type="button" class="btn ghost sm" data-t="volta">Voltar</button>' : '<span></span>'}${p.fim ? '<a class="btn sm" href="/planos/">Quero treinar</a>' : `<button type="button" class="btn sm" data-t="prox">${i === passos.length - 1 ? 'Concluir' : i || !demo ? 'Próximo' : 'Começar'}</button>`}</div>
       <div class="tour-pts">${passos.map((_, j) => `<i class="${j === i ? 'on' : j < i ? 'ok' : ''}"></i>`).join('')}</div>`;
-    luz.style.opacity = alvo ? '1' : '0';
+    luz.style.opacity = alvo || !p.sel ? '1' : '0';
     pos();
   }
   window.addEventListener('resize', pos);
@@ -406,6 +469,16 @@ async function iniciarTour() {
 }
 // convite: aparece uma vez por sessão para quem ainda não fez nem recusou
 function convidarTour() {
+  if (window.NX_DEMO) {
+    if (S.staff || sessionStorage.getItem('nx-demo-tour')) return;
+    try {
+      sessionStorage.setItem('nx-demo-tour', '1');
+    } catch {}
+    setTimeout(() => {
+      if (!document.querySelector('.tour') && !location.hash.replace('#', '').replace('/', '')) iniciarTour();
+    }, 500);
+    return;
+  }
   if (!S.me || S.me.tour || sessionStorage.getItem('nx-tour-conv')) return; // tour null = ainda não viu esta versão
   setTimeout(() => {
     if (

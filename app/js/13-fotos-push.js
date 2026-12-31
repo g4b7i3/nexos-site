@@ -523,7 +523,8 @@ async function checarVersao(forcar) {
     // página velha guardada (lista antiga de arquivos) aberta com o código novo: falta arquivo e alguma tela quebra
     // conta todo arquivo de app/js (os nomes novos, como 31zz32-..., ficavam de fora e a conta nunca batia: o app
     // baixava tudo de novo e recarregava a cada abertura)
-    const nAberta = [...document.scripts].filter((x) => /\/js\/\d/.test(x.src)).length;
+    // a demonstração carrega um arquivo a mais (00-demo.js) ou um pacote só: fica fora da conta, senão recarregava sempre
+    const nAberta = window.NX_DEMO ? 0 : [...document.scripts].filter((x) => /\/js\/\d/.test(x.src)).length;
     const misturada = !!n && nAberta > 0 && nAberta !== n;
     if (!v || (v === aberta && !misturada)) return;
     let tentou = '';

@@ -59,7 +59,7 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
 
-  const pronto = fetch('/app/demo/dados.json', { cache: 'no-cache' })
+  const pronto = fetch('/app/demo/dados.json')
     .then((r) => r.json())
     .then((S) => {
       META = { aluno: S.aluno, org: S.org, rpc: S.rpc || {} };
@@ -561,7 +561,11 @@
     if (document.getElementById('nx-demo-faixa')) return;
     const el = document.createElement('div');
     el.id = 'nx-demo-faixa';
-    el.innerHTML = '<span>Demonstração · dados fictícios, nada é salvo</span><a href="/planos/">Quero treinar</a>';
+    el.innerHTML =
+      '<span>Demonstração do app</span><button type="button" id="nx-demo-tour">Tour</button><a href="/planos/">Quero treinar</a>';
+    el.querySelector('#nx-demo-tour').onclick = () => {
+      if (typeof iniciarTour === 'function' && !document.querySelector('.tour')) iniciarTour();
+    };
     document.body.appendChild(el);
     document.documentElement.classList.add('nx-demo');
   }

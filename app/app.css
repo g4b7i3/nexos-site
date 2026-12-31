@@ -46282,6 +46282,35 @@ a.ob-pla em {
   font-weight: 700;
   text-decoration: none;
 }
+#nx-demo-faixa span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#nx-demo-faixa button {
+  flex: none;
+  padding: 4px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* tela mais limpa para o visitante: sem "Editar perfil" e, durante o tour, sem os botões flutuantes */
+html.nx-demo .top-acoes .perfil-btn {
+  display: none;
+}
+html.nx-demo:has(.tour) #ch-balao,
+html.nx-demo:has(.tour) #fab-reg {
+  display: none;
+}
+.tour-demo .tour-box {
+  z-index: 1;
+}
+.tour-box a.btn {
+  text-decoration: none;
+}
 /* o app rola dentro de #rolar (fixo na tela inteira): na demonstração ele começa abaixo da faixa */
 html.nx-demo #rolar {
   top: calc(34px + env(safe-area-inset-top, 0px));
