@@ -1047,6 +1047,9 @@ async function viewExecucao(treinoId, preview) {
       if (feitos.size === itens.length && itens.length) toast('Tudo feito! Finalize e conte como foi.');
       return;
     }
+    // tocar no vídeo (play, pausa, tela cheia) não pode fechar o cartão: no iPhone o toque nos controles do vídeo
+    // subia para o cartão, que fechava os detalhes e o vídeo sumia
+    if (e.target.closest('.ex-vid,.exv-caixa,video')) return;
     if (e.target.closest('a') || e.target.closest('input') || e.target.closest('.load-in,.rir-box,.calib')) return;
     const sb_ = e.target.closest('[data-sug]');
     if (sb_) {
