@@ -46656,3 +46656,8 @@ html.nx-demo:not(.com-rolar) body {
 .vs-palco.tela ~ .vs-espera{top:calc(84px + env(safe-area-inset-top))}
 .vs-palco.tela ~ .vs-espera .vs-av,.vs-palco.tela ~ .vs-espera small{display:none}
 .vs-palco.tela ~ .vs-espera b{margin:0;padding:8px 14px;border-radius:999px;background:rgba(10,22,54,.92);font-size:.82rem}
+
+/* vídeo do exercício carregando: rodinha no meio, no lugar do botão de tocar */
+.exv-caixa.carregando .exv-play{opacity:0;pointer-events:none}
+.exv-caixa.carregando::after{content:"";position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:4px solid rgba(255,255,255,.35);border-top-color:#fff;animation:exvGira .8s linear infinite;pointer-events:none;filter:drop-shadow(0 1px 4px rgba(0,0,0,.5))}
+@keyframes exvGira{to{transform:rotate(360deg)}}

@@ -4,8 +4,14 @@
 const EXV_CACHE = 'nx-exvideos-v1';
 const exvMemo = new Map(); // endereço -> Promise do endereço local (blob)
 
-function exvLocal(url) {
-  if (exvMemo.has(url)) return exvMemo.get(url);
+// vídeo pesado: baixar inteiro antes de tocar deixava a pessoa esperando (há arquivos de 20 a 47 MB). Acima deste
+// tamanho o vídeo toca direto da internet, que começa em segundos, e não fica guardado no aparelho.
+const EXV_GRANDE = 4 * 1048576;
+const exvGrandes = new Set();
+
+function exvLocal(url, limite) {
+  const ch = limite ? url + '#lim' : url;
+  if (exvMemo.has(ch)) return exvMemo.get(ch);
   const p = (async () => {
     let c = null,
       r = null;
@@ -16,8 +22,20 @@ function exvLocal(url) {
       c = null;
     }
     if (!r) {
-      const rede = await fetch(url, { cache: 'force-cache' });
+      if (limite && exvGrandes.has(url)) throw Object.assign(new Error('vídeo grande'), { grande: true });
+      const ctl = limite && window.AbortController ? new AbortController() : null;
+      const rede = await fetch(url, ctl ? { cache: 'force-cache', signal: ctl.signal } : { cache: 'force-cache' });
       if (!rede.ok) throw new Error('vídeo ' + rede.status);
+      // o tamanho chega junto com o começo da resposta: se for pesado, para aqui, antes de baixar o arquivo
+      const tam = +rede.headers.get('content-length');
+      if (limite && tam > limite) {
+        exvGrandes.add(url);
+        try {
+          if (ctl) ctl.abort();
+          else if (rede.body) rede.body.cancel();
+        } catch {}
+        throw Object.assign(new Error('vídeo grande'), { grande: true });
+      }
       // guarda primeiro e lê da cópia guardada: no iPhone, ler a resposta duplicada (clone) às vezes dava arquivo
       // vazio, o app desistia e baixava o vídeo de novo da internet
       if (c) {
@@ -36,8 +54,8 @@ function exvLocal(url) {
     }
     return URL.createObjectURL(b.type && b.type.startsWith('video/') ? b : new Blob([b], { type: 'video/mp4' }));
   })();
-  exvMemo.set(url, p);
-  p.catch(() => exvMemo.delete(url));
+  exvMemo.set(ch, p);
+  p.catch(() => exvMemo.delete(ch));
   // guarda na memória só os mais recentes (o aparelho continua com todos no armazenamento)
   if (exvMemo.size > 16) {
     const [velho, pv] = exvMemo.entries().next().value;
@@ -90,20 +108,42 @@ function exvBotaoPlay(v) {
   mostra();
 }
 
-async function exvLigar(v) {
+// prepara o vídeo e devolve uma promessa que termina quando ele pode tocar. Quem manda tocar espera por ela:
+// antes, o primeiro toque em "Vídeo" chamava o play com o vídeo ainda sem arquivo e nada acontecia.
+function exvLigar(v) {
   exvBotaoPlay(v);
-  if (v.dataset.exvOk) return;
+  if (v._exvP) return v._exvP;
   v.dataset.exvOk = '1';
   const url = v.dataset.exv;
-  v.addEventListener('error', () => exvQuebrado(v));
-  try {
-    v.src = await exvLocal(url);
-    v.preload = 'auto'; // já está no aparelho: mostra o primeiro quadro sem gastar internet
-  } catch {
-    v.src = url; // sem armazenamento no aparelho: toca direto, sem repetir em loop
-    v.loop = false;
-  }
-  if (v.autoplay) v.play().catch(() => {});
+  const gira = (on) => {
+    const cx = v.closest('.exv-caixa');
+    if (cx) cx.classList.toggle('carregando', !!on);
+  };
+  v.addEventListener('error', () => {
+    gira(false);
+    exvQuebrado(v);
+  });
+  v.addEventListener('play', () => v.readyState < 3 && gira(true));
+  v.addEventListener('waiting', () => !v.paused && gira(true));
+  ['playing', 'canplay', 'loadeddata', 'pause', 'ended'].forEach((ev) => v.addEventListener(ev, () => gira(false)));
+  v._exvP = (async () => {
+    gira(true);
+    try {
+      v.src = await exvLocal(url, EXV_GRANDE);
+      v.preload = 'auto'; // já está no aparelho: mostra o primeiro quadro sem gastar internet
+      if (v.autoplay) v.play().catch(() => {});
+    } catch {
+      // vídeo pesado, ou aparelho sem armazenamento: toca direto da internet. Sem repetir em loop e sem começar
+      // sozinho, para não gastar os dados de quem só passou pela tela; a pessoa toca no vídeo para ver.
+      v.loop = false;
+      v.autoplay = false;
+      v.removeAttribute('autoplay');
+      v.preload = 'none';
+      v.src = url;
+      gira(false);
+    }
+  })();
+  return v._exvP;
 }
 
 const exvVisto =

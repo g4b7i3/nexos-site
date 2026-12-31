@@ -985,7 +985,12 @@ async function viewExecucao(treinoId, preview) {
         const v = card.querySelector('.ex-vid video');
         if (v) {
           v.scrollIntoView({ block: 'center', behavior: 'smooth' });
-          v.play().catch(() => {});
+          // espera o vídeo ficar pronto antes de tocar (no primeiro toque ele ainda estava sem arquivo)
+          if (typeof exvLigar === 'function' && v.dataset.exv)
+            exvLigar(v)
+              .then(() => v.play())
+              .catch(() => {});
+          else v.play().catch(() => {});
         }
       }
       return;
