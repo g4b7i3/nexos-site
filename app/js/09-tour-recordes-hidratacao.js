@@ -1872,7 +1872,6 @@ function sessaoCard(s, nome) {
         <span class="tag">${quando(s.iniciado_em)} · ${fmtHora(s.iniciado_em)}</span>
       </div>
       ${s.comentario ? `<p class="small muted" style="margin-top:8px">“${esc(s.comentario)}”</p>` : ''}
-      <div style="margin-top:10px">${ctBotaoHTML('sessao:' + s.id, s.aluno_id || S.user.id, s.treino_titulo || 'Treino de força')}</div>
       ${taHTML('sessao:' + s.id, s.aluno_id || S.user.id, s.treino_titulo || 'Treino de força')}
     </div></div>`;
 }

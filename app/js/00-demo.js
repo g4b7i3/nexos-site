@@ -229,8 +229,8 @@
           rpe: forte ? 6 + Math.round(rnd()) : 3 + Math.round(rnd()),
           dor: false,
           dor_local: null,
-          cansaco: 1,
-          sono: 3,
+          cansaco: 0,
+          sono: 0,
           plano_id: p.id,
           avulsa: false,
           fonte: 'garmin',
@@ -249,6 +249,29 @@
         });
       });
     DB.nx_corridas = lista;
+    // conversa do treino de exemplo na corrida mais recente: o visitante vê o fio e pode responder
+    const ult = lista.slice().sort((x, y) => new Date(y.data) - new Date(x.data))[0];
+    if (ult && !(DB.nx_treino_msgs || []).length) {
+      const tr = ult.visto_por || (DB.nx_membros.find((m) => m.papel !== 'aluno') || {}).user_id || 'treinador';
+      const t0 = Date.parse(ult.criado_em);
+      const msg = (n, autor, min, texto, lida) => ({
+        id: 'dm' + n,
+        org_id: META.org,
+        aluno_id: META.aluno,
+        autor_id: autor,
+        ref: 'plano:' + ult.plano_id,
+        titulo: ult.titulo,
+        texto,
+        criado_em: new Date(t0 + min * 60000).toISOString(),
+        lida_em: lida ? new Date(t0 + (min + 20) * 60000).toISOString() : null,
+      });
+      DB.nx_treino_msgs = [
+        msg(1, META.aluno, 5, 'Fiz tudo. No fim as pernas pesaram um pouco.', true),
+        msg(2, tr, 95, 'Normal para esta semana. Você segurou o ritmo até o fim, era esse o objetivo.', true),
+        msg(3, META.aluno, 110, 'Boa! Posso fazer o de quinta na esteira?', true),
+        msg(4, tr, 180, 'Pode. Deixei a inclinação anotada no treino de quinta.', false),
+      ];
+    }
   }
 
   /* ----- leitura de colunas: "apelido:coluna->campo", "tabela(colunas)" e "*" ----- */
@@ -444,11 +467,18 @@
           .then(() => {
             gerarCorridas();
             let d;
-            if (op === 'grava')
+            if (op === 'grava') {
               d = (Array.isArray(val) ? val : [val]).map((x, i) =>
-                Object.assign({ id: 'demo-' + Date.now() + '-' + i, criado_em: new Date().toISOString() }, x),
+                Object.assign(
+                  { id: 'demo-' + Date.now() + '-' + i, criado_em: new Date().toISOString() },
+                  // na conversa do treino o banco preenche quem escreveu: aqui é sempre o visitante
+                  t === 'nx_treino_msgs' ? { autor_id: META.aluno } : null,
+                  x,
+                ),
               );
-            else {
+              // a conversa do treino fica na memória até fechar a página, para o visitante ver a própria mensagem
+              if (t === 'nx_treino_msgs') DB[t] = (DB[t] || []).concat(d);
+            } else {
               d = (DB[t] || []).filter((x) => f.every((g) => g(x)));
               if (op === 'muda') d = d.map((x) => Object.assign({}, x, val || {}));
               ordem

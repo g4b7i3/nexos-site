@@ -28527,6 +28527,108 @@ em.suor-ganhou {
   gap: 10px;
   margin-top: 10px;
 }
+/* Conversa do treino em um fio só: cabeçalho com Mostrar / Ocultar e, aberto, mensagens e áudios em ordem */
+.fio-cab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--s1);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.fio-cab > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--acc);
+}
+.fio-cab b {
+  display: block;
+  font-size: 0.92rem;
+}
+.fio-cab small {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--mute);
+  margin-top: 1px;
+}
+.fio-cab.novo {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px rgba(var(--p2r), 0.12);
+}
+.fio-cab.novo small {
+  color: var(--acc);
+  font-weight: 700;
+}
+.fio-acao {
+  flex: none;
+  font-style: normal;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--acc);
+}
+.fio-corpo[hidden] {
+  display: none;
+}
+.chat.fio {
+  min-height: 0;
+  margin-top: 4px;
+  gap: 8px;
+}
+/* dentro do treino a conversa cresce com a página (quem quiser menos, oculta); na folha ela rola */
+.chat.fio:not(.ct-chat) {
+  max-height: none;
+  overflow: visible;
+  padding: 8px 0 0;
+}
+.fio-dia {
+  align-self: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--s2);
+  color: var(--mute);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+.fio-aud {
+  align-self: flex-start;
+  width: min(100%, 520px);
+}
+/* dentro da conversa o cartão do áudio fica mais enxuto, e a onda nunca passa por cima do tempo */
+.fio-aud .ta-card {
+  padding: 11px 12px 10px;
+}
+.fio-aud .ta-top b {
+  font-size: 0.86rem;
+}
+.fio-aud .ta-player {
+  gap: 8px;
+  margin-top: 8px;
+}
+.fio-aud .ta-play {
+  width: 40px;
+  height: 40px;
+}
+.fio-aud .ta-onda {
+  overflow: hidden;
+}
+.fio-aud .ta-onda i {
+  min-width: 1px;
+}
+.fio-aud.me {
+  align-self: flex-end;
+}
+.fio-rapidas {
+  margin-top: 10px;
+}
+.fio-rapidas[hidden] {
+  display: none;
+}
 .ta-box[hidden] {
   display: none;
 }

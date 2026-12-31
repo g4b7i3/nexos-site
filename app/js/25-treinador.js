@@ -3279,6 +3279,8 @@ async function staffFeed() {
     <div class="stack" id="feed">${sess.length ? sess.map((s) => sessaoCard(s, nomes[s.aluno_id] || 'Aluno').replace(/<\/div><\/div>$/, `<div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost sm" data-resp="${s.id}">${I.feed} Responder</button><button class="link-btn small" data-ver="${s.id}">Ver aluno</button></div></div></div>`)).join('') : '<div class="empty"><div class="h3">Nenhum treino registrado ainda</div><p class="small">Quando os alunos finalizarem treinos, os check-ins aparecem aqui.</p></div>'}</div></div>`;
   ctLigarLista();
   document.getElementById('feed').onclick = async (e) => {
+    // tocar na conversa do treino (mostrar, ouvir, responder) não abre o histórico do aluno
+    if (e.target.closest('.ta-box')) return;
     const c = e.target.closest('[data-sessao]');
     if (!c) return;
     const s = sess.find((x) => x.id === c.dataset.sessao);

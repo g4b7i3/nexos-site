@@ -56,14 +56,6 @@ function taPlayerHTML(a, url, equipe) {
     </div>
     ${taTranscricaoHTML(a)}
     ${meu && a.autor_id === S.user.id ? '<button type="button" class="link-btn tiny ta-apagar">Apagar áudio</button>' : ''}
-    ${
-      !S.staff
-        ? `<div class="ta-resp-area"><button type="button" class="ta-resp">${CT_IC}<span>Responder ao treinador</span></button>
-      <form class="ta-resp-f" hidden><div class="ta-rapidas">${TA_RAPIDAS.map((t) => `<button type="button" class="chip">${esc(t)}</button>`).join('')}</div>
-        <textarea class="textarea" rows="2" maxlength="2000" placeholder="Escreva a sua resposta"></textarea>
-        <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn ghost sm ta-resp-x">Cancelar</button><button type="button" class="btn ghost sm mic ta-mic" aria-label="Responder em áudio">${MIC_IC}</button><button type="submit" class="btn sm grow">Enviar resposta</button></div></form></div>`
-        : ''
-    }
     <audio preload="metadata" ${url ? `src="${esc(url)}"` : ''}></audio>
   </div>`;
 }
@@ -206,71 +198,188 @@ function taBindPlayer(card, a) {
         .catch(() => {});
       const box = card.closest('[data-ta]');
       if (box) box.removeAttribute('data-ta-ok');
+      else (card.closest('.fio-aud') || card).remove(); // na folha da conversa não há caixa para refazer
       taCarregar(document);
       toast('Áudio apagado.');
     };
 }
 
-/** o aluno responde ao áudio com uma mensagem: vai para a Conversa do treino e o treinador recebe o aviso */
-function taBindResposta(card, a, box) {
-  const bt = card.querySelector('.ta-resp'),
-    f = card.querySelector('.ta-resp-f');
-  if (!bt || !f) return;
-  const ta = f.querySelector('textarea');
-  bt.onclick = () => {
-    bt.hidden = true;
-    f.hidden = false;
-    setTimeout(() => ta.focus(), 50);
+/* ---------- Conversa do treino em um fio só ----------
+   As mensagens (nx_treino_msgs) e os áudios do treinador (nx_treino_audios) aparecem juntos, em ordem de horário,
+   com um campo único para responder. Dentro do treino o fio fica recolhido atrás do botão Mostrar / Ocultar. */
+const FIO_ABERTO = new Set(); // conversas abertas nesta visita (continuam abertas quando a tela é refeita)
+const FIO_FECHADO = new Set(); // conversas que a pessoa ocultou: não reabrem sozinhas
+/* fio:puro:inicio */
+/** junta mensagens e áudios em ordem de horário; cada item leva "dia" (AAAA-MM-DD local) para o separador */
+function fioItens(msgs, audios) {
+  const dia = (iso) => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
-  f.querySelector('.ta-resp-x').onclick = () => {
-    f.hidden = true;
-    bt.hidden = false;
-  };
-  f.querySelectorAll('.ta-rapidas .chip').forEach(
-    (c) =>
-      (c.onclick = () => {
-        ta.value = c.textContent === 'Fiquei com uma dúvida' ? 'Fiquei com uma dúvida: ' : c.textContent;
-        ta.focus();
-      }),
-  );
-  const enviado = () => {
-    f.outerHTML = `<p class="ta-resp-ok">${I.check}<span>Resposta enviada. Seu treinador recebe o aviso e responde na <b>Conversa do treino</b>.</span></p>`;
-    bt.remove();
-    document.querySelectorAll(`[data-ct="${a.ref}"]`).forEach((b) => b.removeAttribute('data-ct-ok'));
+  return [
+    ...(msgs || []).map((m) => ({ quando: m.criado_em, autor: m.autor_id, m })),
+    ...(audios || []).map((a) => ({ quando: a.criado_em, autor: a.autor_id, a })),
+  ]
+    .sort((x, y) => new Date(x.quando) - new Date(y.quando))
+    .map((x) => ({ ...x, dia: dia(x.quando) }));
+}
+/** quantos itens há e quantos são novidade para quem está olhando */
+function fioContagem(msgs, audios, euId, staff) {
+  const novas =
+    (msgs || []).filter((m) => m.autor_id !== euId && !m.lida_em).length +
+    (staff ? 0 : (audios || []).filter((a) => !a.ouvido_em).length);
+  return { n: (msgs || []).length + (audios || []).length, novas };
+}
+function fioResumo(c, staff) {
+  if (!c.n) return staff ? 'Nenhuma mensagem ainda' : 'Dúvida ou quer contar como foi? Escreva aqui';
+  return `${c.n} ${c.n === 1 ? 'mensagem' : 'mensagens'}${c.novas ? ` · ${c.novas} ${c.novas === 1 ? 'nova' : 'novas'}` : ''}`;
+}
+/* fio:puro:fim */
+
+/** monta o fio dentro de "el". opt: { semMic, rolar (lista com altura limitada), aoMudar(contagem) } */
+async function ctFio(el, ref, alunoId, titulo, opt) {
+  opt = opt || {};
+  el.innerHTML = `<div class="chat fio${opt.rolar ? ' ct-chat' : ''}"><p class="small muted">Carregando…</p></div>
+    ${S.staff ? '' : `<div class="ta-rapidas fio-rapidas" hidden>${TA_RAPIDAS.map((t) => `<button type="button" class="chip">${esc(t)}</button>`).join('')}</div>`}
+    <form class="ct-f fio-f"><textarea class="textarea" rows="2" maxlength="2000" placeholder="${S.staff ? 'Responder ao aluno' : 'Escreva para o seu treinador'}"></textarea>${opt.semMic ? '' : `<button type="button" class="btn ghost send mic fio-mic" aria-label="Gravar áudio">${MIC_IC}</button>`}<button class="btn" type="submit">Enviar</button></form>`;
+  const chat = el.querySelector('.fio'),
+    f = el.querySelector('.fio-f'),
+    ta = f.querySelector('textarea'),
+    rap = el.querySelector('.fio-rapidas');
+  const [equipe, alunoNome] = await Promise.all([
+    carregarEquipe().catch(() => []),
+    S.staff
+      ? sb
+          .from('nx_membros')
+          .select('nome')
+          .eq('org_id', S.org.id)
+          .eq('user_id', alunoId)
+          .maybeSingle()
+          .then(
+            (r) => (r.data && r.data.nome) || 'Aluno',
+            () => 'Aluno',
+          )
+      : Promise.resolve(S.me.nome),
+  ]);
+  const nomeDe = (id) =>
+    id === alunoId ? alunoNome : (equipe.find((p) => p.user_id === id) || {}).nome || 'Treinador';
+  const avisar = () => {
+    document.querySelectorAll(`[data-ct="${ref}"]`).forEach((b) => b.removeAttribute('data-ct-ok'));
     if (typeof ctContar === 'function') ctContar(document);
   };
-  // responder em áudio: vai para a Conversa do treino como mensagem de voz
-  bindAudio(card, S.user.id, enviado, null, {
-    btn: f.querySelector('.ta-mic'),
-    tabela: 'nx_treino_msgs',
-    linha: { org_id: a.org_id || S.org.id, ref: a.ref, titulo: box.dataset.taT || a.titulo || null },
-    aviso: 'treino_msg',
-  });
+  const carregar = async () => {
+    const [rm, ra] = await Promise.all([
+      sb.from('nx_treino_msgs').select('*').eq('ref', ref).order('criado_em', { ascending: true }),
+      sb.from('nx_treino_audios').select('*').eq('ref', ref).order('criado_em', { ascending: true }),
+    ]);
+    if (rm.error) {
+      chat.innerHTML = '<p class="small muted">Não foi possível carregar. Verifique a internet.</p>';
+      return;
+    }
+    const ms = rm.data || [],
+      au = ra.data || [];
+    let urls = {};
+    if (au.length) {
+      const r = await sb.storage
+        .from('nx-audios')
+        .createSignedUrls(
+          au.map((a) => a.path),
+          3600,
+        )
+        .catch(() => ({ data: [] }));
+      (r.data || []).forEach((u, i) => u && u.signedUrl && (urls[au[i].id] = u.signedUrl));
+    }
+    const itens = fioItens(ms, au);
+    let diaAnt = '';
+    chat.innerHTML = itens.length
+      ? itens
+          .map((x) => {
+            const meu = x.autor === S.user.id;
+            const sep = x.dia !== diaAnt ? `<span class="fio-dia">${fmtDia(x.quando)}</span>` : '';
+            diaAnt = x.dia;
+            if (x.a)
+              return `${sep}<div class="fio-aud${meu ? ' me' : ''}">${taPlayerHTML(x.a, urls[x.a.id], equipe)}</div>`;
+            const m = x.m;
+            return `${sep}<div class="bubble ${meu ? 'me' : ''}" data-reac="tmsg:${m.id}">${meu ? '' : `<span class="b-autor">${esc(firstName(nomeDe(m.autor_id)))}</span>`}${audioBolhaHTML(m, meu, 'treino')}<span class="b-meta">${fmtHora(m.criado_em)}</span></div>`;
+          })
+          .join('')
+      : `<p class="small muted">${S.staff ? 'Nenhuma mensagem neste treino ainda.' : 'Nenhuma mensagem ainda. Ficou com dúvida ou quer contar como foi? Escreva aqui.'}</p>`;
+    au.forEach((a) => {
+      const c = chat.querySelector(`[data-ta-id="${a.id}"]`);
+      if (c) {
+        taBindPlayer(c, a);
+        taBindTranscricao(c, a);
+      }
+    });
+    if (opt.rolar) chat.scrollTop = chat.scrollHeight;
+    carregarAudios(chat).catch(() => {});
+    // respostas prontas: aparecem para o aluno quando a última palavra foi do treinador
+    const ult = itens[itens.length - 1];
+    if (rap) rap.hidden = !ult || ult.autor === S.user.id;
+    // com a conversa aberta, as mensagens do outro lado já contam como lidas (o áudio só depois de ouvido)
+    if (opt.aoMudar)
+      opt.aoMudar(
+        fioContagem(
+          ms.map((m) => ({ ...m, lida_em: m.lida_em || 1 })),
+          au,
+          S.user.id,
+          S.staff,
+        ),
+      );
+    // o que o outro lado escreveu passa a contar como lido
+    if (ms.some((m) => m.autor_id !== S.user.id && !m.lida_em))
+      sb.from('nx_treino_msgs')
+        .update({ lida_em: new Date().toISOString() })
+        .eq('ref', ref)
+        .neq('autor_id', S.user.id)
+        .is('lida_em', null)
+        .then(
+          () => {
+            avisar();
+            if (S.staff && typeof ctTirarDaLista === 'function') ctTirarDaLista([ref]);
+          },
+          () => {},
+        );
+  };
+  await carregar();
+  if (rap)
+    rap.querySelectorAll('.chip').forEach(
+      (c) =>
+        (c.onclick = () => {
+          ta.value = c.textContent === 'Fiquei com uma dúvida' ? 'Fiquei com uma dúvida: ' : c.textContent;
+          ta.focus();
+        }),
+    );
+  // áudio na conversa (aluno e treinador); some 2 dias depois de ouvido ou 7 depois de enviado
+  const mic = f.querySelector('.fio-mic');
+  if (mic)
+    bindAudio(
+      el,
+      alunoId,
+      async () => {
+        await carregar();
+        avisar();
+      },
+      null,
+      { btn: mic, tabela: 'nx_treino_msgs', linha: { ref, titulo: titulo || null }, aviso: 'treino_msg' },
+    );
   f.onsubmit = async (e) => {
     e.preventDefault();
+    const bt = f.querySelector('[type=submit]');
     const texto = ta.value.trim();
-    if (!texto) return toast('Escreva a resposta.', true);
-    const env = f.querySelector('[type=submit]');
-    env.disabled = true;
-    env.textContent = 'Enviando…';
+    if (!texto) return;
+    bt.disabled = true;
     const { data, error } = await sb
       .from('nx_treino_msgs')
-      .insert({
-        org_id: a.org_id || S.org.id,
-        aluno_id: S.user.id,
-        ref: a.ref,
-        titulo: box.dataset.taT || a.titulo || null,
-        texto: `Sobre o seu áudio: ${texto}`,
-      })
+      .insert({ org_id: S.org.id, aluno_id: alunoId, ref, titulo: titulo || null, texto })
       .select('id')
       .single();
-    if (error) {
-      env.disabled = false;
-      env.textContent = 'Tentar de novo';
-      return toast('Não foi possível enviar. Verifique a internet.', true);
-    }
-    notificar('treino_msg', data && data.id);
-    enviado();
+    bt.disabled = false;
+    if (error) return toast('Não foi possível enviar. Verifique a internet.', true);
+    ta.value = '';
+    notificar('treino_msg', data.id);
+    await carregar();
+    avisar();
   };
 }
 
@@ -282,40 +391,54 @@ async function taCarregar(raiz) {
   try {
     boxes.forEach((b) => (b.dataset.taOk = '1'));
     const refs = [...new Set(boxes.map((b) => b.dataset.ta))];
-    const [{ data }, equipe] = await Promise.all([
-      sb.from('nx_treino_audios').select('*').in('ref', refs).order('criado_em', { ascending: true }),
-      carregarEquipe().catch(() => []),
+    const [ra, rm] = await Promise.all([
+      sb.from('nx_treino_audios').select('id,ref,autor_id,ouvido_em').in('ref', refs),
+      sb.from('nx_treino_msgs').select('id,ref,autor_id,lida_em').in('ref', refs),
     ]);
-    const lista = data || [];
-    let urls = {};
-    if (lista.length) {
-      const r = await sb.storage
-        .from('nx-audios')
-        .createSignedUrls(
-          lista.map((a) => a.path),
-          3600,
-        )
-        .catch(() => ({ data: [] }));
-      (r.data || []).forEach((u, i) => u && u.signedUrl && (urls[lista[i].id] = u.signedUrl));
-    }
     boxes.forEach((box) => {
-      const meus = lista.filter((a) => a.ref === box.dataset.ta);
-      box.innerHTML =
-        meus.map((a) => taPlayerHTML(a, urls[a.id], equipe)).join('') +
-        (S.staff
-          ? `<button type="button" class="ta-gravar">${TA_IC}<span><b>${meus.length ? 'Mandar outro áudio' : 'Mandar áudio para o aluno'}</b><small>Feedback falado do treino, até 3 minutos</small></span></button>`
-          : '');
-      box.hidden = !box.innerHTML;
-      meus.forEach((a) => {
-        const c = box.querySelector(`[data-ta-id="${a.id}"]`);
-        if (c) {
-          taBindPlayer(c, a);
-          taBindTranscricao(c, a);
-          if (!S.staff) taBindResposta(c, a, box);
+      const ref = box.dataset.ta;
+      const au = (ra.data || []).filter((a) => a.ref === ref),
+        ms = (rm.data || []).filter((m) => m.ref === ref);
+      const c = fioContagem(ms, au, S.user.id, S.staff);
+      // novidade abre a conversa sozinha (menos nas listas com vários treinos e se a pessoa já ocultou)
+      if (c.novas && !FIO_FECHADO.has(ref) && !box.closest('[data-sessao]')) FIO_ABERTO.add(ref);
+      const aberto = FIO_ABERTO.has(ref);
+      box.innerHTML = `<button type="button" class="fio-cab${c.novas ? ' novo' : ''}" aria-expanded="${aberto}">${CT_IC}<span class="grow"><b>Conversa do treino</b><small>${fioResumo(c, S.staff)}</small></span><i class="fio-acao">${aberto ? 'Ocultar' : 'Mostrar'}</i></button>
+        <div class="fio-corpo"${aberto ? '' : ' hidden'}></div>${
+          S.staff
+            ? `<button type="button" class="ta-gravar">${TA_IC}<span><b>${au.length ? 'Mandar outro áudio' : 'Mandar áudio para o aluno'}</b><small>Feedback falado do treino, até 3 minutos</small></span></button>`
+            : ''
+        }`;
+      box.hidden = false;
+      const cab = box.querySelector('.fio-cab'),
+        corpo = box.querySelector('.fio-corpo');
+      const abrir = () =>
+        ctFio(corpo, ref, box.dataset.taAl, box.dataset.taT, {
+          semMic: S.staff,
+          aoMudar: (k) => {
+            cab.querySelector('small').textContent = fioResumo(k, S.staff);
+            cab.classList.toggle('novo', !!k.novas);
+          },
+        }).catch((e) => console.error(e));
+      if (aberto) abrir();
+      cab.onclick = () => {
+        const vai = corpo.hidden;
+        corpo.hidden = !vai;
+        cab.setAttribute('aria-expanded', String(vai));
+        cab.querySelector('.fio-acao').textContent = vai ? 'Ocultar' : 'Mostrar';
+        if (vai) {
+          FIO_ABERTO.add(ref);
+          FIO_FECHADO.delete(ref);
+          abrir();
+        } else {
+          FIO_ABERTO.delete(ref);
+          FIO_FECHADO.add(ref);
+          corpo.querySelectorAll('audio').forEach((x) => x.pause());
+          corpo.innerHTML = '';
         }
-      });
+      };
       const g = box.querySelector('.ta-gravar');
-      if (g) g.onclick = () => taGravar(box.dataset.ta, box.dataset.taAl, box.dataset.taT);
+      if (g) g.onclick = () => taGravar(ref, box.dataset.taAl, box.dataset.taT);
     });
   } catch (e) {
     console.error(e);
@@ -329,15 +452,6 @@ new MutationObserver(() => {
   clearTimeout(taObsT);
   taObsT = setTimeout(() => taCarregar(document), 300);
 }).observe(document.getElementById('app'), { childList: true, subtree: true });
-// o áudio fica dentro de cartões clicáveis (lista de treinos de força): tocar não abre o cartão
-document.addEventListener(
-  'click',
-  (e) => {
-    if (e.target.closest('.ta-box') && e.target.closest('[data-sessao]')) e.stopPropagation();
-  },
-  true,
-);
-
 /* ---------- gravação (só a equipe) ---------- */
 function taTipo() {
   if (!window.MediaRecorder) return '';
@@ -661,6 +775,8 @@ function taGravar(ref, alunoId, titulo) {
     } catch {}
     fechar();
     toast('Áudio enviado! O aluno recebe o aviso e ouve no treino.');
+    FIO_ABERTO.add(ref);
+    FIO_FECHADO.delete(ref);
     document.querySelectorAll(`[data-ta="${ref}"]`).forEach((b) => b.removeAttribute('data-ta-ok'));
     taCarregar(document);
     if (typeof contarNaoVistos === 'function')

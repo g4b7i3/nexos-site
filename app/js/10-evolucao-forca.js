@@ -1544,8 +1544,13 @@ const CORPO = {
 };
 const corpoTags = (x) =>
   [
-    x.cansaco ? `<span class="tag ${x.cansaco === 2 ? 'warn' : ''}">${CORPO.cansaco[1][x.cansaco]}</span>` : '',
-    x.sono ? `<span class="tag ${x.sono === 2 ? 'warn' : ''}">Sono ${CORPO.sono[1][x.sono].toLowerCase()}</span>` : '',
+    // valor fora de 0 a 2 (dado antigo ou importado) não derruba a tela: só não mostra a etiqueta
+    CORPO.cansaco[1][x.cansaco] && x.cansaco
+      ? `<span class="tag ${x.cansaco === 2 ? 'warn' : ''}">${CORPO.cansaco[1][x.cansaco]}</span>`
+      : '',
+    CORPO.sono[1][x.sono] && x.sono
+      ? `<span class="tag ${x.sono === 2 ? 'warn' : ''}">Sono ${CORPO.sono[1][x.sono].toLowerCase()}</span>`
+      : '',
   ].join('');
 function corpoHTML(v = {}) {
   return `<div class="corpo">${Object.entries(CORPO)

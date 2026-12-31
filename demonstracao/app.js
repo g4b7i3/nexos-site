@@ -230,8 +230,8 @@
           rpe: forte ? 6 + Math.round(rnd()) : 3 + Math.round(rnd()),
           dor: false,
           dor_local: null,
-          cansaco: 1,
-          sono: 3,
+          cansaco: 0,
+          sono: 0,
           plano_id: p.id,
           avulsa: false,
           fonte: 'garmin',
@@ -250,6 +250,29 @@
         });
       });
     DB.nx_corridas = lista;
+    // conversa do treino de exemplo na corrida mais recente: o visitante vê o fio e pode responder
+    const ult = lista.slice().sort((x, y) => new Date(y.data) - new Date(x.data))[0];
+    if (ult && !(DB.nx_treino_msgs || []).length) {
+      const tr = ult.visto_por || (DB.nx_membros.find((m) => m.papel !== 'aluno') || {}).user_id || 'treinador';
+      const t0 = Date.parse(ult.criado_em);
+      const msg = (n, autor, min, texto, lida) => ({
+        id: 'dm' + n,
+        org_id: META.org,
+        aluno_id: META.aluno,
+        autor_id: autor,
+        ref: 'plano:' + ult.plano_id,
+        titulo: ult.titulo,
+        texto,
+        criado_em: new Date(t0 + min * 60000).toISOString(),
+        lida_em: lida ? new Date(t0 + (min + 20) * 60000).toISOString() : null,
+      });
+      DB.nx_treino_msgs = [
+        msg(1, META.aluno, 5, 'Fiz tudo. No fim as pernas pesaram um pouco.', true),
+        msg(2, tr, 95, 'Normal para esta semana. Você segurou o ritmo até o fim, era esse o objetivo.', true),
+        msg(3, META.aluno, 110, 'Boa! Posso fazer o de quinta na esteira?', true),
+        msg(4, tr, 180, 'Pode. Deixei a inclinação anotada no treino de quinta.', false),
+      ];
+    }
   }
 
   /* ----- leitura de colunas: "apelido:coluna->campo", "tabela(colunas)" e "*" ----- */
@@ -445,11 +468,18 @@
           .then(() => {
             gerarCorridas();
             let d;
-            if (op === 'grava')
+            if (op === 'grava') {
               d = (Array.isArray(val) ? val : [val]).map((x, i) =>
-                Object.assign({ id: 'demo-' + Date.now() + '-' + i, criado_em: new Date().toISOString() }, x),
+                Object.assign(
+                  { id: 'demo-' + Date.now() + '-' + i, criado_em: new Date().toISOString() },
+                  // na conversa do treino o banco preenche quem escreveu: aqui é sempre o visitante
+                  t === 'nx_treino_msgs' ? { autor_id: META.aluno } : null,
+                  x,
+                ),
               );
-            else {
+              // a conversa do treino fica na memória até fechar a página, para o visitante ver a própria mensagem
+              if (t === 'nx_treino_msgs') DB[t] = (DB[t] || []).concat(d);
+            } else {
               d = (DB[t] || []).filter((x) => f.every((g) => g(x)));
               if (op === 'muda') d = d.map((x) => Object.assign({}, x, val || {}));
               ordem
@@ -579,7 +609,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20261231175250';
+const NX_BUILD = 'v20261231210102';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -13259,7 +13289,6 @@ function sessaoCard(s, nome) {
         <span class="tag">${quando(s.iniciado_em)} · ${fmtHora(s.iniciado_em)}</span>
       </div>
       ${s.comentario ? `<p class="small muted" style="margin-top:8px">“${esc(s.comentario)}”</p>` : ''}
-      <div style="margin-top:10px">${ctBotaoHTML('sessao:' + s.id, s.aluno_id || S.user.id, s.treino_titulo || 'Treino de força')}</div>
       ${taHTML('sessao:' + s.id, s.aluno_id || S.user.id, s.treino_titulo || 'Treino de força')}
     </div></div>`;
 }
@@ -15379,8 +15408,13 @@ const CORPO = {
 };
 const corpoTags = (x) =>
   [
-    x.cansaco ? `<span class="tag ${x.cansaco === 2 ? 'warn' : ''}">${CORPO.cansaco[1][x.cansaco]}</span>` : '',
-    x.sono ? `<span class="tag ${x.sono === 2 ? 'warn' : ''}">Sono ${CORPO.sono[1][x.sono].toLowerCase()}</span>` : '',
+    // valor fora de 0 a 2 (dado antigo ou importado) não derruba a tela: só não mostra a etiqueta
+    CORPO.cansaco[1][x.cansaco] && x.cansaco
+      ? `<span class="tag ${x.cansaco === 2 ? 'warn' : ''}">${CORPO.cansaco[1][x.cansaco]}</span>`
+      : '',
+    CORPO.sono[1][x.sono] && x.sono
+      ? `<span class="tag ${x.sono === 2 ? 'warn' : ''}">Sono ${CORPO.sono[1][x.sono].toLowerCase()}</span>`
+      : '',
   ].join('');
 function corpoHTML(v = {}) {
   return `<div class="corpo">${Object.entries(CORPO)
@@ -24769,7 +24803,6 @@ async function viewCorrida(id) {
     ${corpoTags(c) ? `<div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${corpoTags(c)}</div>` : ''}
     ${c.comentario ? `<div class="card" style="margin-top:12px"><span class="eyebrow">Como foi</span><p style="margin-top:6px">“${esc(c.comentario)}”</p></div>` : ''}
     ${c.comentario_treinador ? `<div class="card coment-tr" data-reac="corrida:${c.id}" style="margin-top:12px"><div class="row between"><span class="eyebrow">${I.feed} Comentário do treinador</span>${c.comentario_treinador_em ? `<span class="tiny dim">${fmtDia(c.comentario_treinador_em)}</span>` : ''}</div><p style="margin-top:6px;white-space:pre-line">${esc(c.comentario_treinador)}</p>${S.staff ? `<button class="link-btn tiny" id="coment-tr-ed" style="margin-top:8px">Editar</button>` : ''}</div>` : ''}
-    <div style="margin-top:12px">${ctBotaoHTML(ctRefCorrida(c), c.aluno_id, plano ? plano.titulo || nomeTipo(plano.tipo) : c.titulo || nomeAtiv(c))}</div>
     ${taHTML(ctRefCorrida(c), c.aluno_id, plano ? plano.titulo || nomeTipo(plano.tipo) : c.titulo || nomeAtiv(c))}
     ${
       plano
@@ -41858,6 +41891,8 @@ async function staffFeed() {
     <div class="stack" id="feed">${sess.length ? sess.map((s) => sessaoCard(s, nomes[s.aluno_id] || 'Aluno').replace(/<\/div><\/div>$/, `<div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost sm" data-resp="${s.id}">${I.feed} Responder</button><button class="link-btn small" data-ver="${s.id}">Ver aluno</button></div></div></div>`)).join('') : '<div class="empty"><div class="h3">Nenhum treino registrado ainda</div><p class="small">Quando os alunos finalizarem treinos, os check-ins aparecem aqui.</p></div>'}</div></div>`;
   ctLigarLista();
   document.getElementById('feed').onclick = async (e) => {
+    // tocar na conversa do treino (mostrar, ouvir, responder) não abre o histórico do aluno
+    if (e.target.closest('.ta-box')) return;
     const c = e.target.closest('[data-sessao]');
     if (!c) return;
     const s = sess.find((x) => x.id === c.dataset.sessao);
@@ -67308,99 +67343,8 @@ async function abrirConversaTreino(ref, alunoId, titulo) {
   openSheet(
     `<p class="eyebrow">${CT_IC} Conversa do treino</p><div class="h2" style="margin-top:4px">${esc(titulo || 'Treino')}</div>
     <p class="tiny dim" style="margin-top:4px">${S.staff ? 'Só você, a equipe e o aluno veem.' : 'Tire dúvidas e conte como foi. Seu treinador recebe na hora.'}</p>
-    <div class="chat ct-chat" id="ct-chat"><p class="small muted">Carregando…</p></div>
-    <form id="ct-f" class="ct-f"><textarea class="textarea" id="ct-t" rows="2" maxlength="2000" placeholder="${S.staff ? 'Responder ao aluno' : 'Escreva para o seu treinador'}"></textarea>${botaoAudioHTML()}<button class="btn" type="submit">Enviar</button></form>`,
-    async (box) => {
-      const chat = box.querySelector('#ct-chat');
-      const [equipe, alunoNome] = await Promise.all([
-        carregarEquipe().catch(() => []),
-        S.staff
-          ? sb
-              .from('nx_membros')
-              .select('nome')
-              .eq('org_id', S.org.id)
-              .eq('user_id', alunoId)
-              .maybeSingle()
-              .then(
-                (r) => (r.data && r.data.nome) || 'Aluno',
-                () => 'Aluno',
-              )
-          : Promise.resolve(S.me.nome),
-      ]);
-      const nomeDe = (id) =>
-        id === alunoId ? alunoNome : (equipe.find((p) => p.user_id === id) || {}).nome || 'Treinador';
-      const carregar = async () => {
-        const { data, error } = await sb
-          .from('nx_treino_msgs')
-          .select('*')
-          .eq('ref', ref)
-          .order('criado_em', { ascending: true });
-        if (error) {
-          chat.innerHTML = '<p class="small muted">Não foi possível carregar. Verifique a internet.</p>';
-          return;
-        }
-        const ms = data || [];
-        chat.innerHTML = ms.length
-          ? ms
-              .map((m) => {
-                const meu = m.autor_id === S.user.id;
-                return `<div class="bubble ${meu ? 'me' : ''}" data-reac="tmsg:${m.id}">${meu ? '' : `<span class="b-autor">${esc(firstName(nomeDe(m.autor_id)))}</span>`}${audioBolhaHTML(m, meu, 'treino')}<span class="b-meta">${fmtDia(m.criado_em)} · ${fmtHora(m.criado_em)}</span></div>`;
-              })
-              .join('')
-          : `<p class="small muted">${S.staff ? 'Nenhuma mensagem neste treino ainda.' : 'Nenhuma mensagem ainda. Ficou com dúvida ou quer contar como foi? Escreva aqui.'}</p>`;
-        chat.scrollTop = chat.scrollHeight;
-        carregarAudios(chat).catch(() => {});
-        // o que o outro lado escreveu passa a contar como lido
-        if (ms.some((m) => m.autor_id !== S.user.id && !m.lida_em))
-          sb.from('nx_treino_msgs')
-            .update({ lida_em: new Date().toISOString() })
-            .eq('ref', ref)
-            .neq('autor_id', S.user.id)
-            .is('lida_em', null)
-            .then(
-              () => {
-                document.querySelectorAll(`[data-ct="${ref}"]`).forEach((b) => b.removeAttribute('data-ct-ok'));
-                ctContar(document);
-                // na tela Retornos, a conversa lida sai da lista na hora
-                if (S.staff) ctTirarDaLista([ref]);
-              },
-              () => {},
-            );
-      };
-      await carregar();
-      // áudio na Conversa do treino (aluno e treinador); some 2 dias depois de ouvido ou 7 depois de enviado
-      bindAudio(
-        box,
-        alunoId,
-        async () => {
-          await carregar();
-          document.querySelectorAll(`[data-ct="${ref}"]`).forEach((b) => b.removeAttribute('data-ct-ok'));
-          ctContar(document);
-        },
-        null,
-        { tabela: 'nx_treino_msgs', linha: { ref, titulo: titulo || null }, aviso: 'treino_msg' },
-      );
-      box.querySelector('#ct-f').onsubmit = async (e) => {
-        e.preventDefault();
-        const ta = box.querySelector('#ct-t'),
-          bt = e.currentTarget.querySelector('button');
-        const texto = ta.value.trim();
-        if (!texto) return;
-        bt.disabled = true;
-        const { data, error } = await sb
-          .from('nx_treino_msgs')
-          .insert({ org_id: S.org.id, aluno_id: alunoId, ref, titulo: titulo || null, texto })
-          .select('id')
-          .single();
-        bt.disabled = false;
-        if (error) return toast('Não foi possível enviar. Verifique a internet.', true);
-        ta.value = '';
-        notificar('treino_msg', data.id);
-        await carregar();
-        document.querySelectorAll(`[data-ct="${ref}"]`).forEach((b) => b.removeAttribute('data-ct-ok'));
-        ctContar(document);
-      };
-    },
+    <div id="ct-fio"></div>`,
+    (box) => ctFio(box.querySelector('#ct-fio'), ref, alunoId, titulo, { rolar: true }),
   );
 }
 /** abre a conversa a partir da notificação (#/conversa-treino/plano:<id>): mostra a tela Hoje e a conversa por cima */
@@ -75628,14 +75572,6 @@ function taPlayerHTML(a, url, equipe) {
     </div>
     ${taTranscricaoHTML(a)}
     ${meu && a.autor_id === S.user.id ? '<button type="button" class="link-btn tiny ta-apagar">Apagar áudio</button>' : ''}
-    ${
-      !S.staff
-        ? `<div class="ta-resp-area"><button type="button" class="ta-resp">${CT_IC}<span>Responder ao treinador</span></button>
-      <form class="ta-resp-f" hidden><div class="ta-rapidas">${TA_RAPIDAS.map((t) => `<button type="button" class="chip">${esc(t)}</button>`).join('')}</div>
-        <textarea class="textarea" rows="2" maxlength="2000" placeholder="Escreva a sua resposta"></textarea>
-        <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn ghost sm ta-resp-x">Cancelar</button><button type="button" class="btn ghost sm mic ta-mic" aria-label="Responder em áudio">${MIC_IC}</button><button type="submit" class="btn sm grow">Enviar resposta</button></div></form></div>`
-        : ''
-    }
     <audio preload="metadata" ${url ? `src="${esc(url)}"` : ''}></audio>
   </div>`;
 }
@@ -75778,71 +75714,188 @@ function taBindPlayer(card, a) {
         .catch(() => {});
       const box = card.closest('[data-ta]');
       if (box) box.removeAttribute('data-ta-ok');
+      else (card.closest('.fio-aud') || card).remove(); // na folha da conversa não há caixa para refazer
       taCarregar(document);
       toast('Áudio apagado.');
     };
 }
 
-/** o aluno responde ao áudio com uma mensagem: vai para a Conversa do treino e o treinador recebe o aviso */
-function taBindResposta(card, a, box) {
-  const bt = card.querySelector('.ta-resp'),
-    f = card.querySelector('.ta-resp-f');
-  if (!bt || !f) return;
-  const ta = f.querySelector('textarea');
-  bt.onclick = () => {
-    bt.hidden = true;
-    f.hidden = false;
-    setTimeout(() => ta.focus(), 50);
+/* ---------- Conversa do treino em um fio só ----------
+   As mensagens (nx_treino_msgs) e os áudios do treinador (nx_treino_audios) aparecem juntos, em ordem de horário,
+   com um campo único para responder. Dentro do treino o fio fica recolhido atrás do botão Mostrar / Ocultar. */
+const FIO_ABERTO = new Set(); // conversas abertas nesta visita (continuam abertas quando a tela é refeita)
+const FIO_FECHADO = new Set(); // conversas que a pessoa ocultou: não reabrem sozinhas
+/* fio:puro:inicio */
+/** junta mensagens e áudios em ordem de horário; cada item leva "dia" (AAAA-MM-DD local) para o separador */
+function fioItens(msgs, audios) {
+  const dia = (iso) => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
-  f.querySelector('.ta-resp-x').onclick = () => {
-    f.hidden = true;
-    bt.hidden = false;
-  };
-  f.querySelectorAll('.ta-rapidas .chip').forEach(
-    (c) =>
-      (c.onclick = () => {
-        ta.value = c.textContent === 'Fiquei com uma dúvida' ? 'Fiquei com uma dúvida: ' : c.textContent;
-        ta.focus();
-      }),
-  );
-  const enviado = () => {
-    f.outerHTML = `<p class="ta-resp-ok">${I.check}<span>Resposta enviada. Seu treinador recebe o aviso e responde na <b>Conversa do treino</b>.</span></p>`;
-    bt.remove();
-    document.querySelectorAll(`[data-ct="${a.ref}"]`).forEach((b) => b.removeAttribute('data-ct-ok'));
+  return [
+    ...(msgs || []).map((m) => ({ quando: m.criado_em, autor: m.autor_id, m })),
+    ...(audios || []).map((a) => ({ quando: a.criado_em, autor: a.autor_id, a })),
+  ]
+    .sort((x, y) => new Date(x.quando) - new Date(y.quando))
+    .map((x) => ({ ...x, dia: dia(x.quando) }));
+}
+/** quantos itens há e quantos são novidade para quem está olhando */
+function fioContagem(msgs, audios, euId, staff) {
+  const novas =
+    (msgs || []).filter((m) => m.autor_id !== euId && !m.lida_em).length +
+    (staff ? 0 : (audios || []).filter((a) => !a.ouvido_em).length);
+  return { n: (msgs || []).length + (audios || []).length, novas };
+}
+function fioResumo(c, staff) {
+  if (!c.n) return staff ? 'Nenhuma mensagem ainda' : 'Dúvida ou quer contar como foi? Escreva aqui';
+  return `${c.n} ${c.n === 1 ? 'mensagem' : 'mensagens'}${c.novas ? ` · ${c.novas} ${c.novas === 1 ? 'nova' : 'novas'}` : ''}`;
+}
+/* fio:puro:fim */
+
+/** monta o fio dentro de "el". opt: { semMic, rolar (lista com altura limitada), aoMudar(contagem) } */
+async function ctFio(el, ref, alunoId, titulo, opt) {
+  opt = opt || {};
+  el.innerHTML = `<div class="chat fio${opt.rolar ? ' ct-chat' : ''}"><p class="small muted">Carregando…</p></div>
+    ${S.staff ? '' : `<div class="ta-rapidas fio-rapidas" hidden>${TA_RAPIDAS.map((t) => `<button type="button" class="chip">${esc(t)}</button>`).join('')}</div>`}
+    <form class="ct-f fio-f"><textarea class="textarea" rows="2" maxlength="2000" placeholder="${S.staff ? 'Responder ao aluno' : 'Escreva para o seu treinador'}"></textarea>${opt.semMic ? '' : `<button type="button" class="btn ghost send mic fio-mic" aria-label="Gravar áudio">${MIC_IC}</button>`}<button class="btn" type="submit">Enviar</button></form>`;
+  const chat = el.querySelector('.fio'),
+    f = el.querySelector('.fio-f'),
+    ta = f.querySelector('textarea'),
+    rap = el.querySelector('.fio-rapidas');
+  const [equipe, alunoNome] = await Promise.all([
+    carregarEquipe().catch(() => []),
+    S.staff
+      ? sb
+          .from('nx_membros')
+          .select('nome')
+          .eq('org_id', S.org.id)
+          .eq('user_id', alunoId)
+          .maybeSingle()
+          .then(
+            (r) => (r.data && r.data.nome) || 'Aluno',
+            () => 'Aluno',
+          )
+      : Promise.resolve(S.me.nome),
+  ]);
+  const nomeDe = (id) =>
+    id === alunoId ? alunoNome : (equipe.find((p) => p.user_id === id) || {}).nome || 'Treinador';
+  const avisar = () => {
+    document.querySelectorAll(`[data-ct="${ref}"]`).forEach((b) => b.removeAttribute('data-ct-ok'));
     if (typeof ctContar === 'function') ctContar(document);
   };
-  // responder em áudio: vai para a Conversa do treino como mensagem de voz
-  bindAudio(card, S.user.id, enviado, null, {
-    btn: f.querySelector('.ta-mic'),
-    tabela: 'nx_treino_msgs',
-    linha: { org_id: a.org_id || S.org.id, ref: a.ref, titulo: box.dataset.taT || a.titulo || null },
-    aviso: 'treino_msg',
-  });
+  const carregar = async () => {
+    const [rm, ra] = await Promise.all([
+      sb.from('nx_treino_msgs').select('*').eq('ref', ref).order('criado_em', { ascending: true }),
+      sb.from('nx_treino_audios').select('*').eq('ref', ref).order('criado_em', { ascending: true }),
+    ]);
+    if (rm.error) {
+      chat.innerHTML = '<p class="small muted">Não foi possível carregar. Verifique a internet.</p>';
+      return;
+    }
+    const ms = rm.data || [],
+      au = ra.data || [];
+    let urls = {};
+    if (au.length) {
+      const r = await sb.storage
+        .from('nx-audios')
+        .createSignedUrls(
+          au.map((a) => a.path),
+          3600,
+        )
+        .catch(() => ({ data: [] }));
+      (r.data || []).forEach((u, i) => u && u.signedUrl && (urls[au[i].id] = u.signedUrl));
+    }
+    const itens = fioItens(ms, au);
+    let diaAnt = '';
+    chat.innerHTML = itens.length
+      ? itens
+          .map((x) => {
+            const meu = x.autor === S.user.id;
+            const sep = x.dia !== diaAnt ? `<span class="fio-dia">${fmtDia(x.quando)}</span>` : '';
+            diaAnt = x.dia;
+            if (x.a)
+              return `${sep}<div class="fio-aud${meu ? ' me' : ''}">${taPlayerHTML(x.a, urls[x.a.id], equipe)}</div>`;
+            const m = x.m;
+            return `${sep}<div class="bubble ${meu ? 'me' : ''}" data-reac="tmsg:${m.id}">${meu ? '' : `<span class="b-autor">${esc(firstName(nomeDe(m.autor_id)))}</span>`}${audioBolhaHTML(m, meu, 'treino')}<span class="b-meta">${fmtHora(m.criado_em)}</span></div>`;
+          })
+          .join('')
+      : `<p class="small muted">${S.staff ? 'Nenhuma mensagem neste treino ainda.' : 'Nenhuma mensagem ainda. Ficou com dúvida ou quer contar como foi? Escreva aqui.'}</p>`;
+    au.forEach((a) => {
+      const c = chat.querySelector(`[data-ta-id="${a.id}"]`);
+      if (c) {
+        taBindPlayer(c, a);
+        taBindTranscricao(c, a);
+      }
+    });
+    if (opt.rolar) chat.scrollTop = chat.scrollHeight;
+    carregarAudios(chat).catch(() => {});
+    // respostas prontas: aparecem para o aluno quando a última palavra foi do treinador
+    const ult = itens[itens.length - 1];
+    if (rap) rap.hidden = !ult || ult.autor === S.user.id;
+    // com a conversa aberta, as mensagens do outro lado já contam como lidas (o áudio só depois de ouvido)
+    if (opt.aoMudar)
+      opt.aoMudar(
+        fioContagem(
+          ms.map((m) => ({ ...m, lida_em: m.lida_em || 1 })),
+          au,
+          S.user.id,
+          S.staff,
+        ),
+      );
+    // o que o outro lado escreveu passa a contar como lido
+    if (ms.some((m) => m.autor_id !== S.user.id && !m.lida_em))
+      sb.from('nx_treino_msgs')
+        .update({ lida_em: new Date().toISOString() })
+        .eq('ref', ref)
+        .neq('autor_id', S.user.id)
+        .is('lida_em', null)
+        .then(
+          () => {
+            avisar();
+            if (S.staff && typeof ctTirarDaLista === 'function') ctTirarDaLista([ref]);
+          },
+          () => {},
+        );
+  };
+  await carregar();
+  if (rap)
+    rap.querySelectorAll('.chip').forEach(
+      (c) =>
+        (c.onclick = () => {
+          ta.value = c.textContent === 'Fiquei com uma dúvida' ? 'Fiquei com uma dúvida: ' : c.textContent;
+          ta.focus();
+        }),
+    );
+  // áudio na conversa (aluno e treinador); some 2 dias depois de ouvido ou 7 depois de enviado
+  const mic = f.querySelector('.fio-mic');
+  if (mic)
+    bindAudio(
+      el,
+      alunoId,
+      async () => {
+        await carregar();
+        avisar();
+      },
+      null,
+      { btn: mic, tabela: 'nx_treino_msgs', linha: { ref, titulo: titulo || null }, aviso: 'treino_msg' },
+    );
   f.onsubmit = async (e) => {
     e.preventDefault();
+    const bt = f.querySelector('[type=submit]');
     const texto = ta.value.trim();
-    if (!texto) return toast('Escreva a resposta.', true);
-    const env = f.querySelector('[type=submit]');
-    env.disabled = true;
-    env.textContent = 'Enviando…';
+    if (!texto) return;
+    bt.disabled = true;
     const { data, error } = await sb
       .from('nx_treino_msgs')
-      .insert({
-        org_id: a.org_id || S.org.id,
-        aluno_id: S.user.id,
-        ref: a.ref,
-        titulo: box.dataset.taT || a.titulo || null,
-        texto: `Sobre o seu áudio: ${texto}`,
-      })
+      .insert({ org_id: S.org.id, aluno_id: alunoId, ref, titulo: titulo || null, texto })
       .select('id')
       .single();
-    if (error) {
-      env.disabled = false;
-      env.textContent = 'Tentar de novo';
-      return toast('Não foi possível enviar. Verifique a internet.', true);
-    }
-    notificar('treino_msg', data && data.id);
-    enviado();
+    bt.disabled = false;
+    if (error) return toast('Não foi possível enviar. Verifique a internet.', true);
+    ta.value = '';
+    notificar('treino_msg', data.id);
+    await carregar();
+    avisar();
   };
 }
 
@@ -75854,40 +75907,54 @@ async function taCarregar(raiz) {
   try {
     boxes.forEach((b) => (b.dataset.taOk = '1'));
     const refs = [...new Set(boxes.map((b) => b.dataset.ta))];
-    const [{ data }, equipe] = await Promise.all([
-      sb.from('nx_treino_audios').select('*').in('ref', refs).order('criado_em', { ascending: true }),
-      carregarEquipe().catch(() => []),
+    const [ra, rm] = await Promise.all([
+      sb.from('nx_treino_audios').select('id,ref,autor_id,ouvido_em').in('ref', refs),
+      sb.from('nx_treino_msgs').select('id,ref,autor_id,lida_em').in('ref', refs),
     ]);
-    const lista = data || [];
-    let urls = {};
-    if (lista.length) {
-      const r = await sb.storage
-        .from('nx-audios')
-        .createSignedUrls(
-          lista.map((a) => a.path),
-          3600,
-        )
-        .catch(() => ({ data: [] }));
-      (r.data || []).forEach((u, i) => u && u.signedUrl && (urls[lista[i].id] = u.signedUrl));
-    }
     boxes.forEach((box) => {
-      const meus = lista.filter((a) => a.ref === box.dataset.ta);
-      box.innerHTML =
-        meus.map((a) => taPlayerHTML(a, urls[a.id], equipe)).join('') +
-        (S.staff
-          ? `<button type="button" class="ta-gravar">${TA_IC}<span><b>${meus.length ? 'Mandar outro áudio' : 'Mandar áudio para o aluno'}</b><small>Feedback falado do treino, até 3 minutos</small></span></button>`
-          : '');
-      box.hidden = !box.innerHTML;
-      meus.forEach((a) => {
-        const c = box.querySelector(`[data-ta-id="${a.id}"]`);
-        if (c) {
-          taBindPlayer(c, a);
-          taBindTranscricao(c, a);
-          if (!S.staff) taBindResposta(c, a, box);
+      const ref = box.dataset.ta;
+      const au = (ra.data || []).filter((a) => a.ref === ref),
+        ms = (rm.data || []).filter((m) => m.ref === ref);
+      const c = fioContagem(ms, au, S.user.id, S.staff);
+      // novidade abre a conversa sozinha (menos nas listas com vários treinos e se a pessoa já ocultou)
+      if (c.novas && !FIO_FECHADO.has(ref) && !box.closest('[data-sessao]')) FIO_ABERTO.add(ref);
+      const aberto = FIO_ABERTO.has(ref);
+      box.innerHTML = `<button type="button" class="fio-cab${c.novas ? ' novo' : ''}" aria-expanded="${aberto}">${CT_IC}<span class="grow"><b>Conversa do treino</b><small>${fioResumo(c, S.staff)}</small></span><i class="fio-acao">${aberto ? 'Ocultar' : 'Mostrar'}</i></button>
+        <div class="fio-corpo"${aberto ? '' : ' hidden'}></div>${
+          S.staff
+            ? `<button type="button" class="ta-gravar">${TA_IC}<span><b>${au.length ? 'Mandar outro áudio' : 'Mandar áudio para o aluno'}</b><small>Feedback falado do treino, até 3 minutos</small></span></button>`
+            : ''
+        }`;
+      box.hidden = false;
+      const cab = box.querySelector('.fio-cab'),
+        corpo = box.querySelector('.fio-corpo');
+      const abrir = () =>
+        ctFio(corpo, ref, box.dataset.taAl, box.dataset.taT, {
+          semMic: S.staff,
+          aoMudar: (k) => {
+            cab.querySelector('small').textContent = fioResumo(k, S.staff);
+            cab.classList.toggle('novo', !!k.novas);
+          },
+        }).catch((e) => console.error(e));
+      if (aberto) abrir();
+      cab.onclick = () => {
+        const vai = corpo.hidden;
+        corpo.hidden = !vai;
+        cab.setAttribute('aria-expanded', String(vai));
+        cab.querySelector('.fio-acao').textContent = vai ? 'Ocultar' : 'Mostrar';
+        if (vai) {
+          FIO_ABERTO.add(ref);
+          FIO_FECHADO.delete(ref);
+          abrir();
+        } else {
+          FIO_ABERTO.delete(ref);
+          FIO_FECHADO.add(ref);
+          corpo.querySelectorAll('audio').forEach((x) => x.pause());
+          corpo.innerHTML = '';
         }
-      });
+      };
       const g = box.querySelector('.ta-gravar');
-      if (g) g.onclick = () => taGravar(box.dataset.ta, box.dataset.taAl, box.dataset.taT);
+      if (g) g.onclick = () => taGravar(ref, box.dataset.taAl, box.dataset.taT);
     });
   } catch (e) {
     console.error(e);
@@ -75901,15 +75968,6 @@ new MutationObserver(() => {
   clearTimeout(taObsT);
   taObsT = setTimeout(() => taCarregar(document), 300);
 }).observe(document.getElementById('app'), { childList: true, subtree: true });
-// o áudio fica dentro de cartões clicáveis (lista de treinos de força): tocar não abre o cartão
-document.addEventListener(
-  'click',
-  (e) => {
-    if (e.target.closest('.ta-box') && e.target.closest('[data-sessao]')) e.stopPropagation();
-  },
-  true,
-);
-
 /* ---------- gravação (só a equipe) ---------- */
 function taTipo() {
   if (!window.MediaRecorder) return '';
@@ -76233,6 +76291,8 @@ function taGravar(ref, alunoId, titulo) {
     } catch {}
     fechar();
     toast('Áudio enviado! O aluno recebe o aviso e ouve no treino.');
+    FIO_ABERTO.add(ref);
+    FIO_FECHADO.delete(ref);
     document.querySelectorAll(`[data-ta="${ref}"]`).forEach((b) => b.removeAttribute('data-ta-ok'));
     taCarregar(document);
     if (typeof contarNaoVistos === 'function')
@@ -103255,7 +103315,7 @@ const CN_BASE = [
     c: 'app',
     q: ['Apresentação e tema Nexos 2027'],
     k: 'O vídeo da Nexos e o visual novo do app.',
-    x: 'Ao abrir o app aparece o cartão Apresentação Nexos 2027. Toque em Ver a apresentação. Se preferir deixar para depois, toque em Agora não: o vídeo continua em Mais › Apresentação Nexos 2027. O vídeo tem 3 min 55 s, passa com a tela deitada e tem som. Um toque na tela mostra os botões de pausar, voltar 10 segundos, avançar 10 segundos, a barra do tempo e o Voltar. Assista até o fim, sem pular. Quando o vídeo termina, o app abre no tema Nexos 2027, com o Chat da Nexos e o Caderno do atleta. O tema novo já está liberado para todos: quem não assistir recebe ele do mesmo jeito, na primeira vez que abrir o app. Para voltar ao visual de antes, toque em Editar perfil › Aparência e escolha Nexos 2026. Para',
+    x: 'Ao abrir o app aparece o cartão Apresentação Nexos 2027. Toque em Ver a apresentação. Se preferir deixar para depois, toque em Agora não: o vídeo continua em Mais › Apresentação Nexos 2027. O vídeo tem 3 min 55 s, passa com a tela deitada e tem som. Um toque na tela mostra os botões de pausar, voltar 10 segundos, avançar 10 segundos, a barra do tempo e o Voltar. Assista até o fim, sem pular. Quando o vídeo termina, o app abre no tema Nexos 2027, com o Chat da Nexos e o Caderno do atleta. O tema novo já está liberado para todos: quem não assistir recebe ele do mesmo jeito, na primeira vez que abrir o app. Para voltar ao visual de antes, toque em Editar perfil › Aparência e escolha Nexos 2026.',
     r: 'O vídeo da Nexos e o visual novo do app. Ao abrir o app aparece o cartão Apresentação Nexos 2027. Toque em Ver a apresentação. Se preferir deixar para depois, toque em Agora não: o vídeo continua em Mais ›… O vídeo tem 3 min 55 s, passa com a tela deitada e tem som. Um toque na tela mostra os botões de pausar, voltar 10 segundos, avançar 10 segundos, a…',
     f: '',
     aj: 'a-tema-2027',
@@ -103700,8 +103760,8 @@ const CN_BASE = [
     c: 'app',
     q: ['Conversa do treino'],
     k: 'Tire dúvidas e conte como foi, dentro do próprio treino.',
-    x: 'No treino de corrida da tela Hoje , na corrida feita ou no treino de força registrado, toque em Conversa do treino . Escreva a dúvida ou como foi e toque em Enviar . O seu treinador recebe na hora e responde ali mesmo, quantas vezes for preciso. O número no botão mostra quantas mensagens a conversa tem; quando fica destacado, há resposta nova para você ler. Para mandar um áudio, toque no microfone ao lado do campo, fale e toque na seta para enviar, ou na lixeira para apagar. Os áudios somem 2 dias depois de ouvidos, ou 7 dias depois de enviados, e no lugar fica Áudio expirado . A conversa do treino é separada da conversa geral com o treinador, que continua em Treinador .',
-    r: 'Tire dúvidas e conte como foi, dentro do próprio treino. No treino de corrida da tela Hoje , na corrida feita ou no treino de força registrado, toque em Conversa do treino . Escreva a dúvida ou como foi e toque em Enviar . O seu treinador recebe na hora e responde ali mesmo, quantas vezes for preciso.',
+    x: 'No treino de corrida da tela Hoje , na corrida feita ou no treino de força registrado, toque em Conversa do treino . Na corrida feita e no treino de força ela fica recolhida: toque em Mostrar para abrir e em Ocultar para recolher. Quando chega novidade, ela já abre sozinha. As mensagens e os áudios do seu treinador aparecem juntos, em ordem de horário. Escreva a dúvida ou como foi e toque em Enviar . O seu treinador recebe na hora e responde ali mesmo, quantas vezes for preciso. O cabeçalho mostra quantas mensagens a conversa tem; quando fica destacado, há novidade para você ler ou ouvir. Para mandar um áudio, toque no microfone ao lado do campo, fale e toque na seta para enviar, ou na lixei',
+    r: 'Tire dúvidas e conte como foi, dentro do próprio treino. No treino de corrida da tela Hoje , na corrida feita ou no treino de força registrado, toque em Conversa do treino . Na corrida feita e no treino de força ela fica… As mensagens e os áudios do seu treinador aparecem juntos, em ordem de horário. Escreva a dúvida ou como foi e toque em Enviar . O seu…',
     f: '',
     aj: 'a-conversa-treino',
     h: '#/planilha',
@@ -103710,8 +103770,8 @@ const CN_BASE = [
     c: 'app',
     q: ['Áudio do treinador'],
     k: 'Ouça o feedback falado do seu treinador no próprio treino.',
-    x: 'Quando o seu treinador manda um áudio sobre o treino, chega uma notificação. Toque nela e o app abre o treino. O áudio fica logo abaixo de Conversa do treino , na corrida feita ou no treino de força. Toque no botão de tocar para ouvir. Toque em qualquer parte da onda para avançar ou voltar. O botão 1x troca a velocidade para 1,5x e 2x. Áudio que você ainda não ouviu aparece com a marca Novo . Ao ouvir, o seu treinador fica sabendo. Para responder, toque em Responder ao treinador , logo abaixo do áudio. Escolha uma resposta pronta ou escreva a sua e toque em Enviar resposta . Para responder falando, toque no microfone, fale e toque na seta para enviar, ou na lixeira para apagar. A resposta va',
-    r: 'Ouça o feedback falado do seu treinador no próprio treino. Quando o seu treinador manda um áudio sobre o treino, chega uma notificação. Toque nela e o app abre o treino. O áudio fica logo abaixo de Conversa do treino , na corrida feita ou no treino de força. Toque no botão de tocar para ouvir.',
+    x: 'Quando o seu treinador manda um áudio sobre o treino, chega uma notificação. Toque nela e o app abre o treino. O áudio fica dentro da Conversa do treino , na corrida feita ou no treino de força, junto com as mensagens. Toque no botão de tocar para ouvir. Toque em qualquer parte da onda para avançar ou voltar. O botão 1x troca a velocidade para 1,5x e 2x. Áudio que você ainda não ouviu aparece com a marca Novo . Ao ouvir, o seu treinador fica sabendo. Para responder, use o campo no fim da conversa. Escolha uma resposta pronta ou escreva a sua e toque em Enviar . Para responder falando, toque no microfone, fale e toque na seta para enviar, ou na lixeira para apagar. A resposta fica na mesma co',
+    r: 'Ouça o feedback falado do seu treinador no próprio treino. Quando o seu treinador manda um áudio sobre o treino, chega uma notificação. Toque nela e o app abre o treino. O áudio fica dentro da Conversa do treino , na corrida feita ou no treino de força, junto com as mensagens. Toque no botão de tocar para ouvir.',
     f: '',
     aj: 'a-audio-treino',
     h: '#/planilha',
