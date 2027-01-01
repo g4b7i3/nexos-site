@@ -36,10 +36,12 @@ if (qi < 0 || qf < 0) throw new Error('Bloco puro do enquadramento não encontra
 const Q = new Function(src.slice(qi, qf) + ';return quadroDividir;')();
 let d = Q(1.4, undefined, undefined);
 ok(d.camera === null && Math.abs(d.digital - 1.4) < 1e-9, 'sem zoom na câmera, o filtro aproxima tudo');
-d = Q(0.6, undefined, undefined);
-ok(d.camera === null && d.digital === 1, 'sem zoom na câmera não dá para abrir: fica normal');
-d = Q(0.6, 0.5, 4);
-ok(d.camera === 0.6 && d.digital === 1, 'lente aberta usa só a câmera');
+d = Q(0.72, undefined, undefined);
+ok(d.camera === null && Math.abs(d.digital - 0.72) < 1e-9, 'sem zoom na câmera, o filtro afasta a imagem dentro do quadro');
+d = Q(0.72, 1, 4);
+ok(d.camera === 1 && Math.abs(d.digital - 0.72) < 1e-9, 'câmera que só começa em 1x: o filtro afasta');
+d = Q(0.72, 0.5, 4);
+ok(d.camera === 0.72 && d.digital === 1, 'com lente aberta, o longe usa só a câmera');
 d = Q(1.9, 1, 1.5);
 ok(d.camera === 1.5 && Math.abs(d.digital - 1.9 / 1.5) < 1e-9, 'o que a câmera não alcança, o filtro completa');
 d = Q(1, 1, 4);

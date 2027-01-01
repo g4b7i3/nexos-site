@@ -455,8 +455,18 @@ uniform float fTemp; uniform float fSat; uniform float fCon; uniform float fPb; 
 void main(){
   // nariz mais fino: dentro de um oval em volta do nariz, cada ponto busca a cor um pouco mais longe do centro
   // (na horizontal), o que encolhe o nariz para dentro. Na borda do oval o efeito é zero, então não aparece emenda
-  // aproximação pelo filtro (quando a câmera não tem zoom próprio): mostra só o meio da imagem, ampliado
-  vec2 uvz = (uv0 - 0.5) / max(zf, 1.0) + 0.5;
+  // enquadramento pelo filtro (quando a câmera não tem zoom próprio): acima de 1 mostra só o meio da imagem, ampliado;
+  // abaixo de 1 a imagem fica menor no quadro (você mais longe) e a sobra em volta é a própria imagem desfocada e escura
+  vec2 uvz = (uv0 - 0.5) / max(zf, 0.4) + 0.5;
+  if (zf < 0.999 && (uvz.x < 0.0 || uvz.x > 1.0 || uvz.y < 0.0 || uvz.y > 1.0)) {
+    vec3 a = vec3(0.0);
+    for (int i = 0; i < 12; i++) {
+      float an = float(i) * 0.5236;
+      for (int j = 1; j <= 2; j++) a += texture2D(t, clamp(uv0 * 0.8 + 0.1 + vec2(cos(an), sin(an)) * 0.04 * float(j), 0.0, 1.0)).rgb;
+    }
+    gl_FragColor = vec4(a / 24.0 * 0.5, 1.0);
+    return;
+  }
   vec2 uv = uvz;
   if (ns > 0.001) {
     vec2 d = (uvz - nc) / nr; float r2 = dot(d, d);
@@ -549,17 +559,18 @@ $('fx-bts').addEventListener('click', (e) => {
 });
 
 /* ---------- enquadramento: mais aberto, normal, perto ou bem perto ----------
-   Usa o zoom da própria câmera quando o celular oferece; o que faltar é completado pelo filtro, que amplia o meio da
-   imagem. "Aberto" só existe onde a câmera da frente tem zoom menor que 1x (lente grande-angular): mostra mais do
-   ambiente, com um pouco menos de definição. */
-const QUADROS = { aberto: { nome: 'Aberta', z: 0.6 }, normal: { nome: 'Normal', z: 1 }, perto: { nome: 'Perto', z: 1.4 }, bemperto: { nome: 'Bem perto', z: 1.9 } };
+   Usa o zoom da própria câmera quando o celular oferece; o que faltar é completado pelo filtro. "Longe" usa a lente
+   grande-angular da frente onde ela existe (mostra mais do ambiente); onde não existe, o filtro deixa a imagem menor
+   dentro do quadro, com a sobra desfocada em volta: você aparece mais longe, mas o ambiente mostrado é o mesmo. */
+const QUADROS = { aberto: { nome: 'Longe', z: 0.72 }, normal: { nome: 'Normal', z: 1 }, perto: { nome: 'Perto', z: 1.4 }, bemperto: { nome: 'Bem perto', z: 1.9 } };
 const quadro = { digital: 1, temAberto: false };
 /* quadro:puro:inicio */
-/** reparte o zoom pedido entre a câmera (dentro do que ela aceita) e o filtro (só para aproximar) */
+/** reparte o zoom pedido entre a câmera (dentro do que ela aceita) e o filtro (o que a câmera não alcançar) */
 function quadroDividir(pedido, min, max) {
-  if (!(min > 0) || !(max > 0)) return { camera: null, digital: Math.max(1, pedido) };
+  if (!(min > 0) || !(max > 0)) return { camera: null, digital: pedido };
   const camera = Math.min(max, Math.max(min, pedido));
-  return { camera, digital: Math.max(1, pedido / camera) };
+  const digital = pedido / camera;
+  return { camera, digital: Math.abs(digital - 1) < 0.01 ? 1 : digital };
 }
 /* quadro:puro:fim */
 async function aplicarQuadro() {
@@ -572,19 +583,18 @@ async function aplicarQuadro() {
     const d = quadroDividir(q.z, z.min, z.max);
     if (d.camera) await v.applyConstraints({ advanced: [{ zoom: d.camera }] });
     quadro.digital = d.digital;
-  } catch (e) { console.error(e); quadro.digital = Math.max(1, q.z); }
+  } catch (e) { console.error(e); quadro.digital = q.z; }
   fxAtualizar();
 }
 function desenharQuadros() {
-  $('qd-bts').innerHTML = Object.keys(QUADROS).filter((k) => k !== 'aberto' || quadro.temAberto)
+  $('qd-bts').innerHTML = Object.keys(QUADROS)
     .map((k) => `<button type="button" data-qd="${k}" aria-pressed="${conf.quadro === k}">${QUADROS[k].nome}</button>`).join('');
 }
 $('qd-bts').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (gravador && gravador.state === 'recording') return; // no meio da gravação o enquadramento não troca
   conf.quadro = b.dataset.qd; gravar(CONF, conf);
-  if (conf.quadro === 'aberto') avisoLay('Lente aberta: um pouco menos de definição');
-  aplicarQuadro();
+  aplicarQuadro().then(() => { if (conf.quadro === 'aberto' && quadro.temAberto) avisoLay('Lente aberta: um pouco menos de definição'); });
 });
 
 /* ---------- nariz mais fino: acha o rosto na imagem (biblioteca face-api, MIT, em /teleprompter/lib) ---------- */
@@ -707,7 +717,7 @@ function fxQuadro(_agora, meta) {
 // liga ou desliga conforme o ajuste (durante a gravação não troca, para não cortar o vídeo)
 function fxAtualizar() {
   const f = filtroAtual(), temTom = !!(f.temp || f.sat || f.con || f.pb || f.vig || f.tom || f.luz);
-  const querer = (conf.pele > 0 || conf.realce > 0 || conf.nariz > 0 || temTom || quadro.digital > 1.001) && !!fluxo && !!fxCriar();
+  const querer = (conf.pele > 0 || conf.realce > 0 || conf.nariz > 0 || temTom || Math.abs(quadro.digital - 1) > 0.001) && !!fluxo && !!fxCriar();
   $('qd-faixa').hidden = !fluxo;
   if (typeof desenharQuadros === 'function') desenharQuadros();
   $('fx-faixa').hidden = !fluxo || fx === false;
@@ -885,7 +895,6 @@ async function ligarCam() {
       ['focusMode', 'exposureMode', 'whiteBalanceMode'].forEach((m) => { if ((cap[m] || []).includes('continuous')) adv[m] = 'continuous'; });
       if (Object.keys(adv).length) await v.applyConstraints({ advanced: [adv] });
     } catch {}
-    if (conf.quadro === 'aberto' && !(fluxo.getVideoTracks()[0].getCapabilities && (fluxo.getVideoTracks()[0].getCapabilities().zoom || {}).min < 0.95)) conf.quadro = 'normal';
     $('cam').srcObject = fluxo; $('tp').classList.add('com-cam'); await aplicarQuadro(); return true;
   } catch (e) {
     console.error(e);
