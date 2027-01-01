@@ -609,7 +609,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20270101010529';
+const NX_BUILD = 'v20270101011318';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -106567,7 +106567,8 @@ function anoNovoMostrar() {
       <h2>Feliz Ano Novo${nome ? `,<br>${esc(nome)}` : ''}</h2>
       <p class="an-tx">Que este seja o ano das maiores conquistas da sua vida até aqui.</p>
       <p class="an-lema">Treine para a vida.</p>
-      <button type="button" class="an-ir" data-an>Começar 2027</button></div>`;
+      <button type="button" class="an-ir" data-an>Começar 2027</button>
+      <button type="button" class="an-vid">Baixar vídeo</button></div>`;
   document.body.appendChild(el);
   document.documentElement.classList.add('trava-scroll');
   const cv = el.querySelector('canvas'),
@@ -106712,6 +106713,316 @@ function anoNovoMostrar() {
   document.addEventListener('keydown', tecla);
   document.addEventListener('visibilitychange', visivel);
   el.addEventListener('click', (e) => e.target.closest('[data-an]') && fechar());
+  // o vídeo é um extra: se algo nele falhar, a tela de Ano Novo continua igual
+  try {
+    an27VideoLigar(el.querySelector('.an-vid'), nome);
+  } catch (e) {
+    console.error(e);
+    const bv = el.querySelector('.an-vid');
+    if (bv) bv.hidden = true;
+  }
+}
+
+/* ---------- vídeo do Feliz Ano Novo para o aluno baixar e postar ----------
+   Formato de story (720 × 1280), 6 segundos, sem som. Onde o navegador grava MP4 (iPhone e Chrome recente) o vídeo sai
+   com o nome do aluno; onde não grava, o aluno recebe o vídeo pronto, sem nome (app/img/ano-novo-2027.mp4). */
+const AN27_VID = { W: 720, H: 1280, SEG: 6, PRONTO: 'img/ano-novo-2027.mp4', ARQ: 'feliz-ano-novo-nexos.mp4' };
+const AN27_FRASE = 'Que este seja o ano das maiores conquistas da sua vida até aqui.';
+/** sorteio com semente: a mesma semente desenha sempre os mesmos fogos (é assim que o vídeo pronto foi gerado) */
+function an27Sorteio(s) {
+  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+}
+/** quebra um texto em linhas que cabem na largura dada */
+function an27Linhas(cx, texto, larg) {
+  const linhas = [];
+  let atual = '';
+  texto.split(' ').forEach((p) => {
+    const t = atual ? atual + ' ' + p : p;
+    if (atual && cx.measureText(t).width > larg) {
+      linhas.push(atual);
+      atual = p;
+    } else atual = t;
+  });
+  if (atual) linhas.push(atual);
+  return linhas;
+}
+/** monta a cena do vídeo em um canvas; devolve avancar(k), com k em quadros de 1/60 s */
+function an27Cena(cv, o) {
+  const { W, H } = AN27_VID;
+  cv.width = W;
+  cv.height = H;
+  const cx = cv.getContext('2d');
+  const ceu = document.createElement('canvas');
+  ceu.width = W;
+  ceu.height = H;
+  const cc = ceu.getContext('2d');
+  const rnd = an27Sorteio(o.semente || 2027);
+  const cores = [o.p1, o.p3, '#ffffff', '#ffd27a'];
+  let foguetes = [],
+    brasas = [],
+    espera = 0;
+  const estourar = (x, y, cor) => {
+    const n = 70 + Math.floor(rnd() * 34),
+      forca = 620 * (0.0125 + rnd() * 0.009);
+    for (let i = 0; i < n; i++) {
+      const ang = (Math.PI * 2 * i) / n + rnd() * 0.25,
+        v = forca * (0.45 + rnd() * 0.6);
+      brasas.push({
+        x,
+        y,
+        vx: Math.cos(ang) * v,
+        vy: Math.sin(ang) * v,
+        vida: 1,
+        gasto: 0.011 + rnd() * 0.009,
+        r: 2.4 + rnd() * 2.4,
+        cor: rnd() < 0.2 ? '#ffffff' : cor,
+      });
+    }
+  };
+  const subir = () =>
+    foguetes.push({
+      x: W * (0.12 + rnd() * 0.76),
+      y: H + 8,
+      vy: -H * (0.013 + rnd() * 0.004),
+      alvo: H * (0.08 + rnd() * 0.26),
+      cor: cores[Math.floor(rnd() * cores.length)],
+    });
+  const fundo = cx.createRadialGradient(W / 2, H * 1.08, 0, W / 2, H * 1.08, H * 0.75);
+  fundo.addColorStop(0, o.fundo || '#12306f');
+  fundo.addColorStop(1, '#030816');
+  const texto = () => {
+    cx.textAlign = 'center';
+    cx.textBaseline = 'alphabetic';
+    if (o.simb) {
+      const lw = 190,
+        lh = (lw * o.simb.naturalHeight) / (o.simb.naturalWidth || 1) || 100;
+      cx.globalAlpha = 0.92;
+      cx.drawImage(o.simb, (W - lw) / 2, 372 - lh, lw, lh);
+      cx.globalAlpha = 1;
+    }
+    // o "2027" ocupa quase toda a largura, sem passar dela
+    let t27 = 216;
+    cx.font = `800 ${t27}px ${o.fH}`;
+    while (cx.measureText('2027').width > W - 70 && t27 > 90) cx.font = `800 ${(t27 -= 4)}px ${o.fH}`;
+    const g = cx.createLinearGradient(0, 570 - t27 * 0.78, 0, 570);
+    g.addColorStop(0.3, '#ffffff');
+    g.addColorStop(1, o.p1);
+    cx.shadowColor = o.brilho || 'rgba(70,214,255,.45)';
+    cx.shadowBlur = 70;
+    cx.fillStyle = g;
+    cx.fillText('2027', W / 2, 570);
+    cx.shadowBlur = 0;
+    cx.fillStyle = '#ffffff';
+    cx.font = `800 58px ${o.fH}`;
+    let y = 682;
+    if (o.nome) {
+      cx.fillText('Feliz Ano Novo,', W / 2, y);
+      y += 74;
+      let tam = 58;
+      cx.font = `800 ${tam}px ${o.fH}`;
+      while (cx.measureText(o.nome).width > W - 90 && tam > 30) cx.font = `800 ${(tam -= 2)}px ${o.fH}`;
+      cx.fillText(o.nome, W / 2, y);
+    } else cx.fillText('Feliz Ano Novo', W / 2, (y += 30));
+    cx.font = `500 33px ${o.fB}`;
+    cx.fillStyle = 'rgba(255,255,255,.84)';
+    y += 76;
+    an27Linhas(cx, AN27_FRASE, 560).forEach((l) => {
+      cx.fillText(l, W / 2, y);
+      y += 50;
+    });
+    cx.font = `700 31px ${o.fB}`;
+    cx.fillStyle = o.p1;
+    cx.fillText('Treine para a vida.', W / 2, y + 22);
+    cx.font = `600 24px ${o.fB}`;
+    cx.fillStyle = 'rgba(255,255,255,.55)';
+    cx.fillText('Nexos Performance e Saúde', W / 2, H - 84);
+  };
+  return (k) => {
+    espera -= k;
+    if (espera <= 0 && foguetes.length < 5) {
+      subir();
+      if (rnd() < 0.5) subir();
+      espera = 18 + rnd() * 26;
+    }
+    foguetes = foguetes.filter((f) => {
+      f.y += f.vy * k;
+      f.vy *= Math.pow(0.985, k);
+      if (f.y > f.alvo && f.vy < -1.2) return true;
+      estourar(f.x, f.y, f.cor);
+      return false;
+    });
+    brasas = brasas.filter((b) => {
+      b.x += b.vx * k;
+      b.y += b.vy * k;
+      b.vx *= Math.pow(0.972, k);
+      b.vy = b.vy * Math.pow(0.972, k) + 0.08 * k;
+      b.vida -= b.gasto * k;
+      return b.vida > 0;
+    });
+    cc.globalCompositeOperation = 'destination-out';
+    cc.globalAlpha = 1;
+    cc.fillStyle = `rgba(0,0,0,${Math.min(1, 0.2 * k)})`;
+    cc.fillRect(0, 0, W, H);
+    cc.globalCompositeOperation = 'lighter';
+    foguetes.forEach((f) => {
+      cc.globalAlpha = 0.9;
+      cc.fillStyle = f.cor;
+      cc.fillRect(f.x - 2, f.y, 4, 18);
+    });
+    brasas.forEach((b) => {
+      cc.globalAlpha = Math.max(0, Math.min(1, b.vida * 1.4));
+      cc.fillStyle = b.cor;
+      cc.beginPath();
+      cc.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      cc.fill();
+    });
+    cx.globalCompositeOperation = 'source-over';
+    cx.globalAlpha = 1;
+    cx.fillStyle = '#030816';
+    cx.fillRect(0, 0, W, H);
+    cx.fillStyle = fundo;
+    cx.fillRect(0, 0, W, H);
+    cx.drawImage(ceu, 0, 0);
+    texto();
+  };
+}
+/** cores, fontes e símbolo que a cena usa, tirados da tela */
+async function an27Opcoes(nome) {
+  const cs = getComputedStyle(document.documentElement);
+  const fH = cs.getPropertyValue('--f-h').trim() || 'system-ui, sans-serif',
+    fB = cs.getPropertyValue('--f-b').trim() || 'system-ui, sans-serif';
+  const simb = await new Promise((ok) => {
+    const im = new Image();
+    im.onload = () => ok(im);
+    im.onerror = () => ok(null);
+    im.src = 'icons/simbolo.svg';
+  });
+  if (document.fonts && document.fonts.load)
+    await Promise.all([
+      document.fonts.load(`800 58px ${fH}`),
+      document.fonts.load(`500 33px ${fB}`),
+      document.fonts.load(`700 31px ${fB}`),
+    ]).catch(() => {});
+  return {
+    nome,
+    simb,
+    fH,
+    fB,
+    p1: cs.getPropertyValue('--p1').trim() || '#46d6ff',
+    p3: cs.getPropertyValue('--p3').trim() || '#2f6bff',
+  };
+}
+/** formato de MP4 que este navegador grava, ou '' se não grava */
+function an27Formato() {
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return '';
+  return (
+    ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4'].find((m) => {
+      try {
+        return MediaRecorder.isTypeSupported(m);
+      } catch {
+        return false;
+      }
+    }) || ''
+  );
+}
+/** grava o vídeo com o nome do aluno; demora os 6 segundos do vídeo. Rejeita se o navegador não conseguir */
+async function an27Gravar(nome, aoAndar) {
+  const formato = an27Formato();
+  if (!formato) throw new Error('sem gravador de mp4');
+  const cv = document.createElement('canvas');
+  const avancar = an27Cena(cv, await an27Opcoes(nome));
+  avancar(1);
+  const rec = new MediaRecorder(cv.captureStream(30), { mimeType: formato, videoBitsPerSecond: 5e6 });
+  const partes = [];
+  rec.ondataavailable = (e) => e.data && e.data.size && partes.push(e.data);
+  return new Promise((ok, erro) => {
+    let raf = 0,
+      ini = 0,
+      antes = 0;
+    // se a gravação travar (app em segundo plano, por exemplo), desiste em vez de deixar o botão preso
+    const limite = setTimeout(() => {
+      cancelAnimationFrame(raf);
+      try {
+        rec.stop();
+      } catch {}
+      erro(new Error('gravação demorou demais'));
+    }, 15000);
+    rec.onerror = () => {
+      clearTimeout(limite);
+      cancelAnimationFrame(raf);
+      erro(new Error('gravador falhou'));
+    };
+    rec.onstop = () => {
+      clearTimeout(limite);
+      const blob = new Blob(partes, { type: 'video/mp4' });
+      blob.size > 20000 ? ok(blob) : erro(new Error('vídeo vazio'));
+    };
+    const quadro = (agora) => {
+      if (!ini) ini = antes = agora;
+      avancar(Math.min(3, (agora - antes) / 16.67) || 1);
+      antes = agora;
+      const seg = (agora - ini) / 1000;
+      if (aoAndar) aoAndar(Math.max(0, Math.ceil(AN27_VID.SEG - seg)));
+      if (seg >= AN27_VID.SEG) return rec.stop();
+      raf = requestAnimationFrame(quadro);
+    };
+    rec.start();
+    raf = requestAnimationFrame(quadro);
+  });
+}
+/** o vídeo pronto, sem nome, para o navegador que não grava MP4 */
+async function an27Pronto() {
+  const r = await fetch(AN27_VID.PRONTO);
+  if (!r.ok) throw new Error('vídeo pronto não carregou');
+  const b = await r.blob();
+  return new Blob([b], { type: 'video/mp4' });
+}
+function an27VideoLigar(bt, nome) {
+  if (!bt) return;
+  let blob = null,
+    ocupado = false;
+  const entregar = async () => {
+    const file = new File([blob], AN27_VID.ARQ, { type: 'video/mp4' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; // a pessoa fechou a tela de compartilhar
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = AN27_VID.ARQ;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  };
+  bt.onclick = async () => {
+    if (ocupado) return;
+    // o segundo toque entrega: compartilhar precisa de um toque recente, e gerar o vídeo leva alguns segundos
+    if (blob) return entregar().catch((e) => console.error(e));
+    ocupado = true;
+    bt.disabled = true;
+    bt.textContent = 'Gerando vídeo…';
+    try {
+      try {
+        blob = await an27Gravar(nome, (s) => (bt.textContent = `Gerando vídeo… ${s} s`));
+      } catch (e) {
+        console.warn('Ano Novo: vídeo com nome não saiu, usando o pronto.', e);
+        blob = await an27Pronto();
+      }
+      bt.textContent = 'Salvar ou compartilhar vídeo';
+      bt.classList.add('pronto');
+    } catch (e) {
+      console.error(e);
+      bt.textContent = 'Baixar vídeo';
+      toast('Não deu para gerar o vídeo agora. Tente de novo.', true);
+    }
+    bt.disabled = false;
+    ocupado = false;
+  };
 }
 
 ;/* js/31zz29-agentes.js */
