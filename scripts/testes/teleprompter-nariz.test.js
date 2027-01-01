@@ -29,4 +29,19 @@ ok(Math.abs(s.c[0] - 0.5) < 1e-9 && Math.abs(s.r[1] - 0.15) < 1e-9, 'a suavizaç
 // o filtro só deforma dentro do oval e com força limitada
 ok(/\(conf\.nariz \/ 10\) \* 0\.34/.test(src), 'a força máxima do nariz mudou');
 ok(/if \(r2 < 1\.0\)/.test(src), 'o efeito precisa ficar só dentro do oval');
-console.log('Teleprompter, nariz fino: conferido.');
+// enquadramento: o zoom pedido é repartido entre a câmera e o filtro
+const qi = src.indexOf('/* quadro:puro:inicio'),
+  qf = src.indexOf('/* quadro:puro:fim');
+if (qi < 0 || qf < 0) throw new Error('Bloco puro do enquadramento não encontrado');
+const Q = new Function(src.slice(qi, qf) + ';return quadroDividir;')();
+let d = Q(1.4, undefined, undefined);
+ok(d.camera === null && Math.abs(d.digital - 1.4) < 1e-9, 'sem zoom na câmera, o filtro aproxima tudo');
+d = Q(0.6, undefined, undefined);
+ok(d.camera === null && d.digital === 1, 'sem zoom na câmera não dá para abrir: fica normal');
+d = Q(0.6, 0.5, 4);
+ok(d.camera === 0.6 && d.digital === 1, 'lente aberta usa só a câmera');
+d = Q(1.9, 1, 1.5);
+ok(d.camera === 1.5 && Math.abs(d.digital - 1.9 / 1.5) < 1e-9, 'o que a câmera não alcança, o filtro completa');
+d = Q(1, 1, 4);
+ok(d.camera === 1 && d.digital === 1, 'normal é 1x sem filtro');
+console.log('Teleprompter, nariz fino e enquadramento: conferido.');
