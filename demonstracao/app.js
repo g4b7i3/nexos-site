@@ -609,7 +609,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20270101013315';
+const NX_BUILD = 'v20270101015048';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -99225,11 +99225,13 @@ function orbitaMais() {
   try {
     sel = Math.min(vivos.length - 1, +sessionStorage.getItem('nx-orbita-setor') || 0);
   } catch {}
-  const passo = Math.min(26, 124 / (vivos.length - 1)),
-    ini = (-passo * (vivos.length - 1)) / 2;
+  // com seis setores ou mais o arco vira roleta (gira com o dedo, como na Hoje do treinador): cinco aparecem
+  // por vez, bem espaçados, e os outros chegam ao girar. Com menos que isso cabem todos e o arco fica parado.
+  const gira = vivos.length >= 6;
+  const passo = gira ? 24 : Math.min(26, 124 / (vivos.length - 1)),
+    ini = gira ? -48 : (-passo * (vivos.length - 1)) / 2;
   const arco = document.createElement('section');
-  // com nove setores as bolinhas encostam uma na outra: ficam um pouco menores
-  arco.className = `ob-arco${vivos.length > 8 ? ' ob-denso' : ''}`;
+  arco.className = `ob-arco${!gira && vivos.length > 8 ? ' ob-denso' : ''}`;
   arco.setAttribute('aria-label', 'Setores');
   arco.innerHTML =
     `<div class="ob-sol"><div><img src="icons/simbolo.svg" alt=""><small>setor</small><b id="ob-sol-n"></b></div></div>` +
@@ -99266,10 +99268,14 @@ function orbitaMais() {
     pinta();
   });
   pinta();
+  // a roleta abre com o setor escolhido à vista
+  if (gira) orbitaRoleta(arco, passo, ini, S.staff ? 'nx-orbita-giro-mais-eq' : 'nx-orbita-giro-mais', sel);
 }
 // Roleta: os atalhos giram em volta do símbolo quando o dedo arrasta para cima ou para baixo (ou com a rodinha do mouse).
 // A volta é sem fim: o atalho que some embaixo volta por cima. passo = graus entre um atalho e outro; ini = ângulo do primeiro
-function orbitaRoleta(arco, passo, ini) {
+// chave = onde o giro fica guardado durante a visita; foco = atalho que precisa estar à vista ao abrir (opcional)
+function orbitaRoleta(arco, passo, ini, chave, foco) {
+  chave = chave || 'nx-orbita-giro2';
   const its = [...arco.querySelectorAll('.ob-pla')],
     n = its.length,
     volta = n * passo,
@@ -99277,8 +99283,14 @@ function orbitaRoleta(arco, passo, ini) {
   if (n < 2) return;
   let off = 0;
   try {
-    off = +sessionStorage.getItem('nx-orbita-giro2') || 0;
+    off = +sessionStorage.getItem(chave) || 0;
   } catch {}
+  if (foco != null) {
+    // se o atalho em foco estiver escondido com o giro guardado, a roleta abre com ele no meio
+    let a = ini + foco * passo + off;
+    a = ((((a + volta / 2) % volta) + volta) % volta) - volta / 2;
+    if (Math.abs(a) > 50) off = Math.round(-(ini + foco * passo) / passo) * passo;
+  }
   const pinta = () => {
     its.forEach((el, i) => {
       // ângulo do atalho, sempre entre -volta/2 e +volta/2
@@ -99295,7 +99307,7 @@ function orbitaRoleta(arco, passo, ini) {
   };
   const guarda = () => {
     try {
-      sessionStorage.setItem('nx-orbita-giro2', String(Math.round(off)));
+      sessionStorage.setItem(chave, String(Math.round(off)));
     } catch {}
   };
   let quadro = 0;
