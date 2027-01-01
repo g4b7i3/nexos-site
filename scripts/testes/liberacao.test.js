@@ -21,7 +21,15 @@ assert.strictEqual(iso(dia(ano, 'ANO27_INI')), '2027-1-1 0:0');
 assert.strictEqual(iso(dia(ano, 'ANO27_FIM')), '2027-2-1 0:0');
 // só para quem já era aluno antes da virada, uma vez por conta
 assert(/criado_em\)\.getTime\(\) >= ANO27_INI\) return false/.test(ano), 'falta a trava de aluno novo');
-assert(/n27Marcar\('ano27'\)/.test(ano), 'falta marcar o Ano Novo na conta');
+// a marca na conta é gravada ao fechar a tela (não ao aparecer), com a chave ano27b
+assert(
+  /const ANO27_VISTO = 'ano27b'/.test(ano) && /n27Marcar\(ANO27_VISTO\)/.test(ano),
+  'falta marcar o Ano Novo na conta',
+);
+assert(
+  !/anoNovoMostrar\(true\);[^}]*n27Marcar|n27Marcar\([^)]*\);\s*anoNovoMostrar/.test(ano),
+  'a marca não pode ser gravada antes de a pessoa fechar a tela',
+);
 // as travas antigas por conta de teste não podem voltar
 fs.readdirSync(path.join(raiz, 'app/js')).forEach((f) =>
   assert(!/ORBITA_IDS/.test(ler('app/js/' + f)), `${f} ainda usa a lista de contas de teste`),

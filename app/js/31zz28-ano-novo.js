@@ -4,21 +4,24 @@
    aluno antes da virada. Para conferir como ficou a qualquer momento: #/anonovo. */
 const ANO27_INI = new Date(2027, 0, 1).getTime();
 const ANO27_FIM = new Date(2027, 1, 1).getTime();
-const ANO27_LOCAL = 'nx-ano-2027';
+// A tela só conta como vista quando a pessoa fecha (Começar 2027 ou X). Na virada ela era marcada ao aparecer, e o app,
+// ao se atualizar sozinho logo depois de abrir, recarregava e a tela sumia sem voltar. Por isso a marca mudou de nome
+// (ano27b): quem perdeu a tela na primeira hora vê de novo.
+const ANO27_LOCAL = 'nx-ano-2027b';
+const ANO27_VISTO = 'ano27b';
 /** chamado na tela Hoje; devolve true enquanto a tela está aberta, para segurar os outros avisos */
 function anoNovoTalvez() {
   if (document.querySelector('.an-tela')) return true;
   if (!S.user || !S.me || S.staff || S.espiar || (typeof DEMO_ON !== 'undefined' && DEMO_ON)) return false;
   const agora = Date.now();
   if (agora < ANO27_INI || agora >= ANO27_FIM) return false;
-  if ((S.me.vistos || {}).ano27 || store.get(ANO27_LOCAL)) return false;
+  if ((S.me.vistos || {})[ANO27_VISTO] || store.get(ANO27_LOCAL)) return false;
   if (new Date(S.me.criado_em).getTime() >= ANO27_INI) return false;
-  store.set(ANO27_LOCAL, 1);
-  n27Marcar('ano27');
-  anoNovoMostrar();
+  anoNovoMostrar(true);
   return true;
 }
-function anoNovoMostrar() {
+/** marcar = true quando é a abertura de verdade (não a prévia em #/anonovo): fechar a tela grava que a pessoa viu */
+function anoNovoMostrar(marcar) {
   if (document.querySelector('.an-tela')) return;
   const nome = S.me ? S.me.apelido || firstName(S.me.nome) : '';
   const el = document.createElement('div');
@@ -159,6 +162,15 @@ function anoNovoMostrar() {
     antes = 0;
   };
   function fechar() {
+    if (marcar) {
+      marcar = false;
+      try {
+        store.set(ANO27_LOCAL, 1);
+        n27Marcar(ANO27_VISTO);
+      } catch (e) {
+        console.error(e);
+      }
+    }
     cancelAnimationFrame(raf);
     window.removeEventListener('resize', reMedir);
     document.removeEventListener('keydown', tecla);

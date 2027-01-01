@@ -493,7 +493,7 @@ const podeRecarregar = () => {
   if (telaEditando) return false;
   const gps = store.get('nx-gps', null);
   if (gps && (gps.estado === 'correndo' || gps.estado === 'pausado')) return false;
-  if (!$sheet.hidden || document.querySelector('.replay, .retro')) return false;
+  if (!$sheet.hidden || document.querySelector('.replay, .retro, .an-tela')) return false;
   const a = document.activeElement;
   return !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 };
@@ -502,7 +502,8 @@ const podeRecarregar = () => {
 const podeRecarregarNaTroca = () => {
   const gps = store.get('nx-gps', null);
   if (gps && (gps.estado === 'correndo' || gps.estado === 'pausado')) return false;
-  return !document.querySelector('.grv, .replay, .retro');
+  // a tela de Feliz Ano Novo também segura: recarregar com ela aberta fazia a tela sumir na cara do aluno
+  return !document.querySelector('.grv, .replay, .retro, .an-tela');
 };
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') saiuEm = Date.now();
