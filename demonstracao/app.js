@@ -609,7 +609,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20270101011318';
+const NX_BUILD = 'v20270101012738';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -106724,9 +106724,9 @@ function anoNovoMostrar() {
 }
 
 /* ---------- vídeo do Feliz Ano Novo para o aluno baixar e postar ----------
-   Formato de story (720 × 1280), 6 segundos, sem som. Onde o navegador grava MP4 (iPhone e Chrome recente) o vídeo sai
+   Formato de story (720 × 1280), 15 segundos, sem som. Onde o navegador grava MP4 (iPhone e Chrome recente) o vídeo sai
    com o nome do aluno; onde não grava, o aluno recebe o vídeo pronto, sem nome (app/img/ano-novo-2027.mp4). */
-const AN27_VID = { W: 720, H: 1280, SEG: 6, PRONTO: 'img/ano-novo-2027.mp4', ARQ: 'feliz-ano-novo-nexos.mp4' };
+const AN27_VID = { W: 720, H: 1280, SEG: 15, PRONTO: 'img/ano-novo-2027.mp4', ARQ: 'feliz-ano-novo-nexos.mp4' };
 const AN27_FRASE = 'Que este seja o ano das maiores conquistas da sua vida até aqui.';
 /** sorteio com semente: a mesma semente desenha sempre os mesmos fogos (é assim que o vídeo pronto foi gerado) */
 function an27Sorteio(s) {
@@ -106925,7 +106925,7 @@ function an27Formato() {
     }) || ''
   );
 }
-/** grava o vídeo com o nome do aluno; demora os 6 segundos do vídeo. Rejeita se o navegador não conseguir */
+/** grava o vídeo com o nome do aluno; demora os 15 segundos do vídeo. Rejeita se o navegador não conseguir */
 async function an27Gravar(nome, aoAndar) {
   const formato = an27Formato();
   if (!formato) throw new Error('sem gravador de mp4');
@@ -106946,7 +106946,7 @@ async function an27Gravar(nome, aoAndar) {
         rec.stop();
       } catch {}
       erro(new Error('gravação demorou demais'));
-    }, 15000);
+    }, 35000);
     rec.onerror = () => {
       clearTimeout(limite);
       cancelAnimationFrame(raf);
