@@ -189,8 +189,9 @@ function anoNovoMostrar() {
 }
 
 /* ---------- vídeo do Feliz Ano Novo para o aluno baixar e postar ----------
-   Formato de story (720 × 1280), 15 segundos, sem som. Onde o navegador grava MP4 (iPhone e Chrome recente) o vídeo sai
-   com o nome do aluno; onde não grava, o aluno recebe o vídeo pronto, sem nome (app/img/ano-novo-2027.mp4). */
+   Formato de story (720 × 1280), 15 segundos, sem som. Onde o aparelho tem codificador de vídeo (a maioria dos celulares
+   atuais) o vídeo sai com o nome do aluno; onde não tem, o aluno recebe o vídeo pronto, sem nome
+   (app/img/ano-novo-2027.mp4). */
 const AN27_VID = { W: 720, H: 1280, SEG: 15, PRONTO: 'img/ano-novo-2027.mp4', ARQ: 'feliz-ano-novo-nexos.mp4' };
 const AN27_FRASE = 'Que este seja o ano das maiores conquistas da sua vida até aqui.';
 /** sorteio com semente: a mesma semente desenha sempre os mesmos fogos (é assim que o vídeo pronto foi gerado) */
@@ -377,63 +378,83 @@ async function an27Opcoes(nome) {
     p3: cs.getPropertyValue('--p3').trim() || '#2f6bff',
   };
 }
-/** formato de MP4 que este navegador grava, ou '' se não grava */
-function an27Formato() {
-  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return '';
-  return (
-    ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4'].find((m) => {
-      try {
-        return MediaRecorder.isTypeSupported(m);
-      } catch {
-        return false;
-      }
-    }) || ''
-  );
+/** carrega a biblioteca que monta o arquivo MP4 (app/lib/mp4-muxer.js, licença MIT), só na hora de usar */
+let an27LibP = null;
+function an27Lib() {
+  if (window.Mp4Muxer) return Promise.resolve();
+  if (!an27LibP)
+    an27LibP = new Promise((ok, erro) => {
+      const sc = document.createElement('script');
+      sc.src = 'lib/mp4-muxer.js';
+      sc.onload = () => (window.Mp4Muxer ? ok() : erro(new Error('biblioteca de vídeo não abriu')));
+      sc.onerror = () => {
+        an27LibP = null;
+        erro(new Error('biblioteca de vídeo não carregou'));
+      };
+      document.head.appendChild(sc);
+    });
+  return an27LibP;
 }
-/** grava o vídeo com o nome do aluno; demora os 15 segundos do vídeo. Rejeita se o navegador não conseguir */
+/** monta o vídeo com o nome do aluno, quadro a quadro, em MP4 comum (o que Instagram e WhatsApp aceitam).
+    Não depende do relógio: são sempre 15 s exatos, e costuma ficar pronto em menos tempo que isso.
+    Rejeita se o navegador não tiver o codificador; aí entra o vídeo pronto. */
 async function an27Gravar(nome, aoAndar) {
-  const formato = an27Formato();
-  if (!formato) throw new Error('sem gravador de mp4');
+  if (!window.VideoEncoder || !window.VideoFrame) throw new Error('sem codificador de vídeo');
+  const { W, H, SEG } = AN27_VID,
+    FPS = 30,
+    total = SEG * FPS;
+  const cfgs = ['avc1.42001f', 'avc1.42E01F', 'avc1.4d001f', 'avc1.640028'].map((codec) => ({
+    codec,
+    width: W,
+    height: H,
+    bitrate: 3500000,
+    framerate: FPS,
+  }));
+  let cfg = null;
+  for (const c of cfgs) {
+    const r = await VideoEncoder.isConfigSupported(c).catch(() => null);
+    if (r && r.supported) {
+      cfg = c;
+      break;
+    }
+  }
+  if (!cfg) throw new Error('este aparelho não codifica H.264');
+  await an27Lib();
   const cv = document.createElement('canvas');
   const avancar = an27Cena(cv, await an27Opcoes(nome));
-  avancar(1);
-  const rec = new MediaRecorder(cv.captureStream(30), { mimeType: formato, videoBitsPerSecond: 5e6 });
-  const partes = [];
-  rec.ondataavailable = (e) => e.data && e.data.size && partes.push(e.data);
-  return new Promise((ok, erro) => {
-    let raf = 0,
-      ini = 0,
-      antes = 0;
-    // se a gravação travar (app em segundo plano, por exemplo), desiste em vez de deixar o botão preso
-    const limite = setTimeout(() => {
-      cancelAnimationFrame(raf);
-      try {
-        rec.stop();
-      } catch {}
-      erro(new Error('gravação demorou demais'));
-    }, 35000);
-    rec.onerror = () => {
-      clearTimeout(limite);
-      cancelAnimationFrame(raf);
-      erro(new Error('gravador falhou'));
-    };
-    rec.onstop = () => {
-      clearTimeout(limite);
-      const blob = new Blob(partes, { type: 'video/mp4' });
-      blob.size > 20000 ? ok(blob) : erro(new Error('vídeo vazio'));
-    };
-    const quadro = (agora) => {
-      if (!ini) ini = antes = agora;
-      avancar(Math.min(3, (agora - antes) / 16.67) || 1);
-      antes = agora;
-      const seg = (agora - ini) / 1000;
-      if (aoAndar) aoAndar(Math.max(0, Math.ceil(AN27_VID.SEG - seg)));
-      if (seg >= AN27_VID.SEG) return rec.stop();
-      raf = requestAnimationFrame(quadro);
-    };
-    rec.start();
-    raf = requestAnimationFrame(quadro);
+  const alvo = new window.Mp4Muxer.ArrayBufferTarget();
+  const mux = new window.Mp4Muxer.Muxer({
+    target: alvo,
+    video: { codec: 'avc', width: W, height: H, frameRate: FPS },
+    fastStart: 'in-memory',
   });
+  let falha = null;
+  const enc = new VideoEncoder({
+    output: (pedaco, meta) => mux.addVideoChunk(pedaco, meta),
+    error: (e) => (falha = e),
+  });
+  enc.configure(cfg);
+  const ini = Date.now();
+  for (let i = 0; i < total; i++) {
+    if (falha) throw falha;
+    if (Date.now() - ini > 90000) throw new Error('vídeo demorou demais');
+    avancar(60 / FPS);
+    const q = new VideoFrame(cv, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
+    enc.encode(q, { keyFrame: i % 60 === 0 });
+    q.close();
+    // dá fôlego ao codificador e à tela (o botão mostra o andamento)
+    if (enc.encodeQueueSize > 6 || i % 10 === 0) {
+      if (aoAndar) aoAndar(Math.round((i / total) * 100));
+      await new Promise((r) => setTimeout(r, enc.encodeQueueSize > 6 ? 30 : 0));
+    }
+  }
+  await enc.flush();
+  if (falha) throw falha;
+  enc.close();
+  mux.finalize();
+  const blob = new Blob([alvo.buffer], { type: 'video/mp4' });
+  if (blob.size < 50000) throw new Error('vídeo vazio');
+  return blob;
 }
 /** o vídeo pronto, sem nome, para o navegador que não grava MP4 */
 async function an27Pronto() {
@@ -473,7 +494,7 @@ function an27VideoLigar(bt, nome) {
     bt.textContent = 'Gerando vídeo…';
     try {
       try {
-        blob = await an27Gravar(nome, (s) => (bt.textContent = `Gerando vídeo… ${s} s`));
+        blob = await an27Gravar(nome, (p) => (bt.textContent = `Gerando vídeo… ${p}%`));
       } catch (e) {
         console.warn('Ano Novo: vídeo com nome não saiu, usando o pronto.', e);
         blob = await an27Pronto();
