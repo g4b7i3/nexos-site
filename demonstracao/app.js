@@ -609,7 +609,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20270101010029';
+const NX_BUILD = 'v20270101010529';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -106565,7 +106565,7 @@ function anoNovoMostrar() {
       <img class="an-simb" src="icons/simbolo.svg" alt="">
       <p class="an-ano" aria-hidden="true">2027</p>
       <h2>Feliz Ano Novo${nome ? `,<br>${esc(nome)}` : ''}</h2>
-      <p class="an-tx">Que 2027 seja o ano das maiores conquistas da sua vida até aqui.</p>
+      <p class="an-tx">Que este seja o ano das maiores conquistas da sua vida até aqui.</p>
       <p class="an-lema">Treine para a vida.</p>
       <button type="button" class="an-ir" data-an>Começar 2027</button></div>`;
   document.body.appendChild(el);

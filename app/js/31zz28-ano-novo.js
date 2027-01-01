@@ -30,7 +30,7 @@ function anoNovoMostrar() {
       <img class="an-simb" src="icons/simbolo.svg" alt="">
       <p class="an-ano" aria-hidden="true">2027</p>
       <h2>Feliz Ano Novo${nome ? `,<br>${esc(nome)}` : ''}</h2>
-      <p class="an-tx">Que 2027 seja o ano das maiores conquistas da sua vida até aqui.</p>
+      <p class="an-tx">Que este seja o ano das maiores conquistas da sua vida até aqui.</p>
       <p class="an-lema">Treine para a vida.</p>
       <button type="button" class="an-ir" data-an>Começar 2027</button></div>`;
   document.body.appendChild(el);
