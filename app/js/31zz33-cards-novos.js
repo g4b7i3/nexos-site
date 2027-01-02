@@ -1994,7 +1994,7 @@ function cnNovidadeMostrar() {
 }
 function viewNovidadeCards() {
   const fig = (k) =>
-    `<figure><img src="/app/img/cards27/${k}.jpg" alt="Card ${NVC[k][0]}" loading="lazy" width="432" height="576"><figcaption><b>${NVC[k][0]}</b><span>${NVC[k][1]}</span></figcaption></figure>`;
+    `<figure><img src="/app/img/cards27/${k}.jpg?v=2" alt="Card ${NVC[k][0]}" loading="lazy" width="432" height="576"><figcaption><b>${NVC[k][0]}</b><span>${NVC[k][1]}</span></figcaption></figure>`;
   const total = Object.keys(NVC).length;
   const ja = Date.now() >= CN_DIA;
   const slides = [
