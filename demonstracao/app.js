@@ -609,7 +609,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20270102015412';
+const NX_BUILD = 'v20270102102118';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -11946,20 +11946,20 @@ const DIST_REC = [
 function melhoresDaCorrida(c) {
   const out = {};
   if (!c || c.tipo === 'esteira' || !c.distancia_m || !c.duracao_s) return out;
-  const sp = (c.parciais || []).filter((p) => !p.parcial && p.seg > 0).map((p) => p.seg);
+  // km marcado com salto de GPS ("gps": o relógio devolveu distância de uma vez) não entra em recorde: vira um buraco,
+  // e nenhuma soma de km passa por ele
+  const sp = (c.parciais || []).filter((p) => !p.parcial && p.seg > 0).map((p) => (p.gps ? null : p.seg));
   DIST_REC.forEach(([d]) => {
     let best = null;
     // distância quebrada (meia, maratona): soma os km inteiros e ajusta pela fração
     const n = Math.floor(d);
-    if (sp.length >= n) {
-      let s = sp.slice(0, n).reduce((a, b) => a + b, 0);
-      best = s;
-      for (let i = n; i < sp.length; i++) {
-        s += sp[i] - sp[i - n];
-        if (s < best) best = s;
-      }
-      if (n !== d) best = (best * d) / n;
+    for (let i = 0; i + n <= sp.length; i++) {
+      const trecho = sp.slice(i, i + n);
+      if (trecho.includes(null)) continue;
+      const soma = trecho.reduce((a, b) => a + b, 0);
+      if (best == null || soma < best) best = soma;
     }
+    if (best != null && n !== d) best = (best * d) / n;
     const dm = d * 1000;
     if (best == null && c.distancia_m >= dm * 0.995 && c.distancia_m <= dm * 1.03)
       best = (c.duracao_s * dm) / c.distancia_m;
