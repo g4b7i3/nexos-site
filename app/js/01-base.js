@@ -2,7 +2,7 @@
    Parte 1 de 31: os arquivos de app/js são carregados em ordem pelo index.html e dividem o mesmo escopo. */
 'use strict';
 // versão publicada do código (scripts/versao.sh troca a cada commit; igual à de app/versao.json)
-const NX_BUILD = 'v20270101231447';
+const NX_BUILD = 'v20270102015412';
 
 const SUPABASE_URL = 'https://gbcshtmesawpokuwiaxb.supabase.co';
 const SUPABASE_KEY =
@@ -1404,7 +1404,8 @@ async function router() {
     if (!a) {
       // a entrada do tema novo redesenha a tela sozinha; o Feliz Ano Novo passa na frente dos outros avisos
       if (n27EntradaTalvez()) return;
-      if (!anoNovoTalvez()) {
+      // depois do Ano Novo vem a novidade dos cards; os outros avisos esperam a próxima abertura
+      if (!anoNovoTalvez() && !cnNovidadeTalvez()) {
         apresPopupTalvez();
         lojaPopupTalvez();
         retroPopupTalvez();

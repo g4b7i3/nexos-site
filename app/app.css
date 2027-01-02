@@ -45186,6 +45186,142 @@ div.cd.cd-solto {
   color: #06122e;
   font: 700 1rem var(--f-h);
 }
+/* novidade dos cards de 2027 ao abrir o app */
+.cnv-pop {
+  position: fixed;
+  inset: 0;
+  z-index: 72;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
+  background: rgba(3, 8, 22, 0.66);
+  animation: ap-entra 0.3s ease-out;
+}
+.cnv-c {
+  position: relative;
+  width: min(100%, 440px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 20px 18px 18px;
+  border-radius: 26px;
+  border: 1px solid rgba(120, 160, 255, 0.22);
+  background: #0f1d42;
+  color: #fff;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.cnv-x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #dfe8ff;
+  font-size: 1rem;
+}
+.cnv-leque {
+  position: relative;
+  height: 196px;
+  margin: 2px 0 14px;
+}
+.cnv-leque img {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 128px;
+  height: 171px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+.cnv-leque img:nth-child(1) {
+  transform: translateX(-118%) rotate(-9deg);
+}
+.cnv-leque img:nth-child(2) {
+  z-index: 2;
+  transform: translateX(-50%) translateY(-4px) scale(1.06);
+}
+.cnv-leque img:nth-child(3) {
+  transform: translateX(18%) rotate(9deg);
+}
+.cnv-sobre {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #46d6ff;
+}
+.cnv-c h2 {
+  margin: 4px 0 0;
+  font: 800 1.45rem/1.16 var(--f-h);
+  color: #fff;
+}
+.cnv-onde {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.cnv-onde b {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+  color: #9fb0d0;
+}
+.cnv-passos {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.cnv-passos span {
+  flex: 1;
+  padding: 9px 4px;
+  border-radius: 10px;
+  background: #16295c;
+  text-align: center;
+  line-height: 1.2;
+}
+.cnv-passos i {
+  font-style: normal;
+  color: #46d6ff;
+}
+.cnv-bts {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+.cnv-bt {
+  flex: 1;
+  min-height: 48px;
+  border: 0;
+  border-radius: 999px;
+  background: #2f6bff;
+  color: #fff;
+  font: 800 0.92rem var(--f-b);
+}
+.cnv-bt.sec {
+  flex: 0.7;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: none;
+  color: #dfe8ff;
+  font-weight: 700;
+}
+.cnv-x:focus-visible,
+.cnv-bt:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cnv-pop {
+    animation: none;
+  }
+}
 .an-vid {
   display: block;
   margin: 14px auto 0;

@@ -41,3 +41,48 @@ for (const f of ['app/index.html', 'treinador/index.html']) {
   assert(a > 0 && a < u, `${f}: o arquivo do Ano Novo precisa vir antes do 32-erros-inicio.js`);
 }
 console.log('Liberação do tema 2027 e Feliz Ano Novo: datas conferidas.');
+
+// novidade dos cards ao abrir o app: regra de quando aparece e marca só ao fechar
+{
+  const fs2 = require('fs'),
+    path2 = require('path');
+  const cn = fs2.readFileSync(path2.join(__dirname, '../../app/js/31zz33-cards-novos.js'), 'utf8');
+  const ini = cn.indexOf('function cnvDeve'),
+    fim = cn.indexOf('function cnNovidadeTalvez');
+  if (ini < 0 || fim < 0) throw new Error('Regra da novidade dos cards não encontrada');
+  const deve = new Function(cn.slice(ini, fim) + ';return cnvDeve;')();
+  const base = {
+    aluno: true,
+    demo: false,
+    agora: 10,
+    inicio: 5,
+    fim: 20,
+    vistoConta: false,
+    vistoLocal: false,
+    aberta: false,
+  };
+  const confere = (c, m) => {
+    if (!c) {
+      console.error('Novidade dos cards: FALHOU ' + m);
+      process.exit(1);
+    }
+  };
+  confere(deve(base) === true, 'aluno no período vê');
+  confere(deve({ ...base, agora: 4 }) === false, 'antes da liberação não aparece');
+  confere(deve({ ...base, agora: 20 }) === false, 'depois do fim não aparece');
+  confere(deve({ ...base, aluno: false }) === false, 'equipe não vê');
+  confere(deve({ ...base, demo: true }) === false, 'demonstração não vê');
+  confere(
+    deve({ ...base, vistoConta: true }) === false && deve({ ...base, vistoLocal: true }) === false,
+    'quem já fechou não vê de novo',
+  );
+  confere(deve({ ...base, aberta: true }) === false, 'não abre por cima de outra');
+  const mostrar = cn.slice(cn.indexOf('function cnNovidadeMostrar'), cn.indexOf('function viewNovidadeCards'));
+  confere(/const fechar = [\s\S]*n27Marcar\('cards27'\)/.test(mostrar), 'a marca precisa ser gravada ao fechar');
+  confere(
+    !/n27Marcar/.test(cn.slice(fim, cn.indexOf('function cnNovidadeMostrar'))),
+    'a marca não pode ser gravada ao aparecer',
+  );
+  confere(/const CN_DIA = new Date\(2027, 0, 2\)/.test(cn), 'a data de liberação dos cards mudou');
+  console.log('Novidade dos cards: conferida.');
+}

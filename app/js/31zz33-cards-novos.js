@@ -1915,6 +1915,83 @@ const NVC_GRUPOS = [
   ['bilhete', 'carimbo'],
   ['creditos', 'pista', 'placa'],
 ];
+/* ---------- novidade ao abrir o app: os cards de 2027 chegaram ----------
+   Aparece uma vez por aluno, na tela Hoje, a partir do dia da liberação (CN_DIA) e até 31 de janeiro. Mostra três dos
+   modelos e onde eles ficam. Só conta como vista quando a pessoa fecha a janela (a marca vai para a conta, chave cards27). */
+const CNV_LOCAL = 'nx-cards27-visto';
+const CNV_FIM = new Date(2027, 1, 1).getTime();
+/** decide se a novidade aparece agora (regra pura, para o teste) */
+function cnvDeve(o) {
+  return !!(
+    o.aluno &&
+    !o.demo &&
+    o.agora >= o.inicio &&
+    o.agora < o.fim &&
+    !o.vistoConta &&
+    !o.vistoLocal &&
+    !o.aberta
+  );
+}
+function cnNovidadeTalvez() {
+  let local = null;
+  try {
+    local = store.get(CNV_LOCAL);
+  } catch {}
+  if (
+    !cnvDeve({
+      aluno: !!(S.user && S.me && !S.staff && !S.espiar),
+      demo: !!window.NX_DEMO,
+      agora: Date.now(),
+      inicio: CN_DIA,
+      fim: CNV_FIM,
+      vistoConta: !!(S.me && (S.me.vistos || {}).cards27),
+      vistoLocal: !!local,
+      aberta: !!document.querySelector('.cnv-pop, .an-tela'),
+    })
+  )
+    return false;
+  try {
+    cnNovidadeMostrar();
+  } catch (e) {
+    console.error(e);
+    return false;
+  }
+  return true;
+}
+function cnNovidadeMostrar() {
+  const total = Object.keys(NVC).length;
+  const el = document.createElement('div');
+  el.className = 'cnv-pop';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', 'Novidade: cards novos para a sua corrida');
+  el.innerHTML = `<div class="cnv-c">
+    <button type="button" class="cnv-x" data-cnv="fechar" aria-label="Fechar">✕</button>
+    <div class="cnv-leque" aria-hidden="true">${['constel', 'capitulo', 'globo'].map((k) => `<img src="/app/img/cards27/${k}.jpg" alt="" width="432" height="576">`).join('')}</div>
+    <p class="cnv-sobre">Novidade no app</p>
+    <h2>${total} cards novos para a sua corrida</h2>
+    <div class="cnv-onde"><b>Onde ficam</b><div class="cnv-passos"><span>Termine a corrida</span><i>›</i><span>Toque em Compartilhar</span><i>›</i><span>Modelos 2027</span></div></div>
+    <div class="cnv-bts"><button type="button" class="cnv-bt sec" data-cnv="fechar">Agora não</button><button type="button" class="cnv-bt" data-cnv="ver">Ver os modelos</button></div>
+  </div>`;
+  document.body.appendChild(el);
+  const fechar = (ver) => {
+    try {
+      store.set(CNV_LOCAL, 1);
+      n27Marcar('cards27');
+    } catch (e) {
+      console.error(e);
+    }
+    el.remove();
+    if (ver) location.hash = '#/novidade-cards';
+  };
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cnv]');
+    if (b) return fechar(b.dataset.cnv === 'ver');
+    if (e.target === el) fechar(false);
+  });
+  const bt = el.querySelector('[data-cnv="ver"]');
+  if (bt) bt.focus({ preventScroll: true });
+}
 function viewNovidadeCards() {
   const fig = (k) =>
     `<figure><img src="/app/img/cards27/${k}.jpg" alt="Card ${NVC[k][0]}" loading="lazy" width="432" height="576"><figcaption><b>${NVC[k][0]}</b><span>${NVC[k][1]}</span></figcaption></figure>`;
